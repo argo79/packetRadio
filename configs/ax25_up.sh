@@ -42,6 +42,25 @@ port_open() {
   (exec 3<>"/dev/tcp/${KISS_HOST}/${KISS_PORT}") 2>/dev/null
 }
 
+# --- rileva il MODEM (baud) della Direwolf in ascolto sulla KISS ---
+detect_baud() {
+  local pid="" cmdline conf baud
+  pid=$(ss -ltnp 2>/dev/null | grep -E "[:.]${KISS_PORT}[[:space:]]" | grep -oE 'pid=[0-9]+' | head -n1 | cut -d= -f2 || true)
+  if [ -z "${pid:-}" ] && command -v fuser >/dev/null 2>&1; then
+    pid=$(fuser "${KISS_PORT}/tcp" 2>/dev/null | grep -oE '[0-9]+' | head -n1 || true)
+  fi
+  if [ -z "${pid:-}" ] && command -v pgrep >/dev/null 2>&1; then
+    pid=$(pgrep -x direwolf 2>/dev/null | head -n1 || true)
+  fi
+  [ -n "${pid:-}" ] || return 1
+  cmdline=$(tr '\000' ' ' < "/proc/${pid}/cmdline" 2>/dev/null || true)
+  conf=$(printf '%s' "$cmdline" | sed -n 's/.*[[:space:]]-c[[:space:]]\([^[:space:]]*\).*/\1/p')
+  [ -n "${conf:-}" ] && [ -f "$conf" ] || return 2
+  baud=$(grep -iE '^[[:space:]]*MODEM[[:space:]]+' "$conf" | head -n1 | awk '{print $2}')
+  case "${baud:-}" in ''|*[!0-9]*) return 3 ;; esac
+  printf '%s' "$baud"
+}
+
 ax25_down() {
   echo "[*] Smonto ${AXPORT}..."
   ip link set "$AXPORT" down 2>/dev/null || true
@@ -58,6 +77,23 @@ ax25_up() {
     echo "    Avvia prima:  start_packet   (1200/APRS)   oppure"
     echo "                  direwolf -c ${SCRIPT_DIR}/direwolf-packet-2400.conf   (2400)"
     exit 1
+  fi
+
+  # --- BAUD: "auto" = dal MODEM della Direwolf; oppure forzato in packetnet.conf ---
+  if [ "${BAUD:-auto}" = "auto" ]; then
+    det="$(detect_baud || true)"
+    if [ -z "${det:-}" ]; then
+      echo "[!] Non riesco a leggere il MODEM della Direwolf in esecuzione."
+      echo "    Avvia Direwolf oppure forza BAUD=1200/2400 in packetnet.conf."
+      exit 1
+    fi
+    BAUD="$det"
+    echo "[*] MODEM rilevato da Direwolf: ${BAUD} baud"
+  else
+    det="$(detect_baud || true)"
+    if [ -n "${det:-}" ] && [ "$det" != "$BAUD" ]; then
+      echo "[!] Attenzione: packetnet.conf BAUD=${BAUD} ma Direwolf e' a MODEM ${det}."
+    fi
   fi
 
   # chiude eventuale sessione precedente

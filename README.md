@@ -30,7 +30,7 @@ start_packet                # avvia Direwolf + bridge; log: /tmp/direwolf-<user>
 
 ## Packet radio / AMPRNet (IP su AX.25)
 
-- `configs/packetnet.conf` — parametri del link IP (nominativo/SSID, IP nodo `44.61.16.1`, subnet `/28`, baud `1200`/`2400`, frequenza).
+- `configs/packetnet.conf` — parametri del link IP (nominativo/SSID, IP nodo `44.61.16.1`, subnet `/28`, frequenza, `BAUD="auto"` = rilevato dal `MODEM` della Direwolf in esecuzione; forzabile a `1200`/`2400`).
 - `configs/ax25_up.sh` — `sudo configs/ax25_up.sh [up|down]`: `socat` PTY + `kissattach` → interfaccia `ax0` con IP `44.61.16.1/28` (kernel AX.25, interoperabile).
 - `configs/direwolf-packet-2400.conf` — Direwolf in `MODEM 2400` (QPSK) per la modalità packet 2400, senza iGate.
 

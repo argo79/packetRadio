@@ -1,0 +1,25 @@
+# =============================================================
+#  direwolf.conf.example — Digirig Lite + Baofeng (1200 baud)
+#  Copia in ~/direwolf.conf e adatta i valori al tuo sistema.
+# =============================================================
+
+# --- Scheda audio del Digirig ---
+# Trova il numero con:  aplay -l
+ADEVICE plughw:1,0
+
+ACHANNELS 1
+CHANNEL 0
+
+# --- Nominativo radioamatoriale (obbligatorio per trasmettere) ---
+MYCALL N0CALL
+
+# --- PTT: Digirig Lite usa il GPIO3 del codec CM108 (niente porta seriale) ---
+# Auto-riconoscimento; se fallisce: PTT CM108 /dev/hidraw0  (elenco: comando `cm108`)
+PTT CM108
+
+# --- Porte per i client (KISS / AGWPE) ---
+KISSPORT 8001
+AGWPORT 8000
+
+# --- Beacon APRS (facoltativo) ---
+# PBEACON delay=0:30 every=30:00 symbol="digi" lat=45.0000N long=009.0000E comment="Digirig Baofeng"

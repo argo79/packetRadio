@@ -1,0 +1,5 @@
+# Digirig Lite (AB13X USB Audio, vendor 001f:0b21) - accesso HID per PTT CM108
+# Da installare in /etc/udev/rules.d/ (come radice):
+#   sudo cp configs/99-digirig-lite.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="001f", ATTRS{idProduct}=="0b21", GROUP="audio", MODE="0660"

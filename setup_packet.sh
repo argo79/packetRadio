@@ -1,0 +1,337 @@
+#!/usr/bin/env bash
+#===============================================================================
+#  setup_packet.sh — Packet Radio Toolkit installer (Linux)
+#===============================================================================
+#  Installa e predispone tutto il necessario per fare packet radio con un
+#  soundcard TNC (es. Digirig Lite + Baofeng), coprendo i punti 3–8:
+#
+#     3. Direwolf            software TNC / APRS / iGate / KISS
+#     4. Stack AX.25         ax25-tools, ax25-apps, linpac, soundmodem
+#     5. tncattach           IP sopra packet radio (KISS -> interfaccia di rete)
+#     6. Reticulum (RNS)     mesh networking via KISS
+#     7. Pat                 e-mail Winlink over packet
+#     8. Extra               QtTermTCP, FLdigi, WSJT-X, Xastir
+#
+#  Target : Debian / Ubuntu (testato su Ubuntu 24.04 x86_64)
+#  Uso    : bash setup_packet.sh [OPZIONI]
+#
+#   --minimal    salta gli extra pesanti (fldigi, wsjtx, xastir)
+#   --dry-run    mostra il piano di installazione senza eseguire nulla
+#   -h|--help    mostra questo aiuto
+#===============================================================================
+
+set -euo pipefail
+
+# ------------------------------- Configurazione ------------------------------
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUILD_DIR="${HOME}/packetradio-src"
+REAL_USER="${SUDO_USER:-$USER}"
+
+# Colori (solo se stdout è un terminale)
+if [[ -t 1 ]]; then
+  C_RED=$'\033[0;31m'; C_GRN=$'\033[0;32m'; C_YEL=$'\033[0;33m'
+  C_CYN=$'\033[0;36m'; C_BLD=$'\033[1m'; C_RST=$'\033[0m'
+else
+  C_RED=""; C_GRN=""; C_YEL=""; C_CYN=""; C_BLD=""; C_RST=""
+fi
+
+info()  { printf '%s\n' "${C_CYN}[INFO]${C_RST} $*"; }
+ok()    { printf '%s\n' "${C_GRN}[ OK ]${C_RST} $*"; }
+warn()  { printf '%s\n' "${C_YEL}[WARN]${C_RST} $*"; }
+err()   { printf '%s\n' "${C_RED}[ERR ]${C_RST} $*"; }
+step()  { printf '\n%s\n' "${C_BLD}==> $*${C_RST}"; }
+
+have()  { command -v "$1" >/dev/null 2>&1; }
+
+# ------------------------------- Argomenti -----------------------------------
+MINIMAL=0
+DRY_RUN=0
+
+usage() {
+  cat <<EOF
+Uso: bash setup_packet.sh [OPZIONI]
+
+Installa il toolkit packet radio (Direwolf, AX.25, tncattach, Reticulum,
+Pat/Winlink, QtTermTCP ed extra) per un soundcard TNC su Linux.
+
+Opzioni:
+  --minimal    salta gli extra pesanti (fldigi, wsjtx, xastir)
+  --dry-run    mostra il piano senza eseguire nulla
+  -h, --help   mostra questo aiuto
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --minimal) MINIMAL=1 ;;
+    --dry-run) DRY_RUN=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) err "Opzione sconosciuta: $1"; usage; exit 2 ;;
+  esac
+  shift
+done
+
+# ------------------------------- Piano (dry-run) -----------------------------
+plan() {
+  cat <<EOF
+
+  Piano di installazione (utente: ${REAL_USER}):
+
+   1. apt update + pacchetti core:
+      direwolf, ax25-tools, ax25-apps, libax25(-dev), soundmodem, linpac,
+      git, build-essential, curl, wget, ca-certificates, pipx, net-tools,
+      usbutils, librerie Qt5 (per QtTermTCP)
+   2. Extra (saltati con --minimal): fldigi, wsjtx, xastir
+   3. Gruppi utente: dialout (seriale), audio (ALSA)
+   4. tncattach     compilato da sorgente -> /usr/local/sbin
+   5. Pat (Winlink) .deb da GitHub releases
+   6. QtTermTCP     binario da cantab.net -> /usr/local/bin
+   7. Reticulum rns via pipx -> ~/.local/bin/rnsd
+   8. Template      direwolf.conf.example in ${SCRIPT_DIR}
+
+EOF
+}
+
+if [[ ${DRY_RUN} -eq 1 ]]; then
+  plan
+  exit 0
+fi
+
+if [[ ${EUID} -eq 0 ]]; then
+  warn "Script eseguito come root: rns/pipx verranno installati per root."
+  warn "Preferisci eseguirlo come utente normale (sudo verrà chiesto al bisogno)."
+fi
+
+# ------------------------------- Funzioni di installazione -------------------
+CORE_PKGS="direwolf ax25-tools ax25-apps libax25 libax25-dev soundmodem linpac git build-essential curl wget ca-certificates pipx net-tools usbutils psmisc socat libqt5serialport5 libqt5core5a libqt5gui5 libqt5widgets5"
+EXTRA_PKGS="fldigi wsjtx xastir"
+
+install_tncattach() {
+  step "tncattach (IP over packet radio)"
+  if have tncattach; then ok "tncattach già presente ($(command -v tncattach))"; return 0; fi
+  mkdir -p "${BUILD_DIR}"
+  if [[ ! -d "${BUILD_DIR}/tncattach" ]]; then
+    git clone --depth 1 https://github.com/markqvist/tncattach.git "${BUILD_DIR}/tncattach"
+  fi
+  ( cd "${BUILD_DIR}/tncattach" && make && sudo make install )
+  ok "tncattach installato: $(command -v tncattach)"
+}
+
+install_pat() {
+  step "Pat (Winlink — e-mail over packet)"
+  if have pat; then ok "pat già presente"; return 0; fi
+  local patarch
+  case "$(uname -m)" in
+    x86_64)  patarch="amd64" ;;
+    aarch64) patarch="arm64" ;;
+    armv7l)  patarch="armhf" ;;
+    *)       patarch="amd64"; warn "Architettura sconosciuta, assumo amd64" ;;
+  esac
+  info "Scarico l'ultima release di Pat (${patarch})..."
+  local json url
+  json=$(curl -fsSL https://api.github.com/repos/la5nta/pat/releases/latest) || {
+    warn "Impossibile contattare GitHub. Installa Pat manualmente da https://github.com/la5nta/pat/releases"
+    return 0
+  }
+  url=$(printf '%s' "$json" | sed -n "s/.*\"browser_download_url\": \"\([^\"]*linux_${patarch}\\.deb\)\".*/\\1/p" | head -n1)
+  if [[ -z "$url" ]]; then
+    warn "Nessun .deb trovato per ${patarch}. Installa manualmente da https://github.com/la5nta/pat/releases"
+    return 0
+  fi
+  info "Download: ${url}"
+  if curl -fL "$url" -o /tmp/pat.deb; then
+    if sudo apt-get install -y /tmp/pat.deb; then
+      ok "Pat installato ($(pat version 2>/dev/null || true))"
+    else
+      warn "Installazione .deb di Pat fallita."
+    fi
+  else
+    warn "Download Pat fallito. Installa manualmente da https://github.com/la5nta/pat/releases"
+  fi
+}
+
+install_qttermtcp() {
+  step "QtTermTCP (terminale packet)"
+  if have qttermtcp; then ok "qttermtcp già presente"; return 0; fi
+  local qfile
+  case "$(uname -m)" in
+    x86_64)       qfile="QtTermTCP64" ;;
+    aarch64|arm*) qfile="piQtTermTCP64" ;;
+    *)            qfile="QtTermTCP64" ;;
+  esac
+  local url="https://www.cantab.net/users/john.wiseman/Downloads/${qfile}"
+  info "Download: ${url}"
+  if curl -fL "$url" -o /tmp/QtTermTCP; then
+    chmod +x /tmp/QtTermTCP
+    sudo install -m 0755 /tmp/QtTermTCP /usr/local/bin/qttermtcp
+    local missing
+    missing=$(ldd /usr/local/bin/qttermtcp 2>/dev/null | grep -i "not found" || true)
+    if [[ -n "$missing" ]]; then
+      warn "Librerie mancanti per QtTermTCP (installa i pacchetti Qt corrispondenti):"
+      printf '%s\n' "$missing" | sed 's/^/      /'
+    fi
+    ok "QtTermTCP installato in /usr/local/bin/qttermtcp"
+  else
+    warn "Download QtTermTCP fallito. Scarica manualmente da https://www.cantab.net/users/john.wiseman/Downloads/"
+  fi
+}
+
+install_reticulum() {
+  step "Reticulum (RNS) via pipx"
+  if ! have pipx; then
+    info "pipx non trovato, lo installo..."
+    sudo apt-get install -y pipx
+  fi
+  pipx ensurepath >/dev/null 2>&1 || true
+  if [[ -x "${HOME}/.local/bin/rnsd" ]] || have rnsd; then
+    ok "rns già installato"
+    return 0
+  fi
+  info "Installazione di rns (può richiedere qualche minuto)..."
+  pipx install rns
+  ok "Reticulum installato (rnsd in ~/.local/bin)"
+}
+
+install_start_script() {
+  step "Installo start_packet.sh in /usr/local/bin/start_packet"
+  local src="${SCRIPT_DIR}/configs/start_packet.sh"
+  if [[ -f "$src" ]]; then
+    sudo install -m 0755 "$src" /usr/local/bin/start_packet
+    ok "start_packet installato: /usr/local/bin/start_packet"
+  else
+    warn "non trovato $src (salto)"
+  fi
+}
+
+install_yaac() {
+  step "YAAC (client APRS) + Java"
+  have java  || sudo apt-get install -y default-jre
+  have unzip || sudo apt-get install -y unzip
+  local dir="${HOME}/yaac"
+  if [[ ! -f "${dir}/YAAC.jar" ]]; then
+    info "Scarico YAAC (~45 MB) da ka2ddo.org..."
+    curl -fL --retry 2 -o /tmp/YAAC.zip https://www.ka2ddo.org/ka2ddo/YAAC.zip
+    mkdir -p "$dir"
+    if have unzip; then unzip -o -q /tmp/YAAC.zip -d "$dir"; else python3 -m zipfile -e /tmp/YAAC.zip "$dir"; fi
+  fi
+  local launcher="${HOME}/.local/bin/yaac"
+  mkdir -p "$(dirname "$launcher")"
+  cat > "$launcher" <<'EOF'
+#!/usr/bin/env bash
+YAAC_DIR="${YAAC_DIR:-$HOME/yaac}"
+cd "$YAAC_DIR" && exec java -jar "$YAAC_DIR/YAAC.jar" "$@"
+EOF
+  chmod +x "$launcher"
+  sudo install -m 0755 "$launcher" /usr/local/bin/yaac 2>/dev/null || true
+  ok "YAAC pronto: comando 'yaac' (jar in ${dir})"
+}
+
+write_direwolf_template() {
+  step "Template di configurazione Direwolf"
+  local f="${SCRIPT_DIR}/direwolf.conf.example"
+  if [[ -e "$f" ]]; then ok "Template già presente: $f"; return 0; fi
+  cat > "$f" <<'EOF'
+# =============================================================
+#  direwolf.conf.example — Digirig Lite + Baofeng (1200 baud)
+#  Copia in ~/direwolf.conf e adatta i valori al tuo sistema.
+# =============================================================
+
+# --- Scheda audio del Digirig ---
+# Trova il numero con:  aplay -l
+ADEVICE plughw:1,0
+
+ACHANNELS 1
+CHANNEL 0
+
+# --- Nominativo radioamatoriale (obbligatorio per trasmettere) ---
+MYCALL N0CALL
+
+# --- PTT: Digirig Lite usa il GPIO3 del codec CM108 (niente porta seriale) ---
+# Auto-riconoscimento; se fallisce: PTT CM108 /dev/hidraw0  (elenco: comando `cm108`)
+PTT CM108
+
+# --- Porte per i client (KISS / AGWPE) ---
+KISSPORT 8001
+AGWPORT 8000
+
+# --- Beacon APRS (facoltativo) ---
+# PBEACON delay=0:30 every=30:00 symbol="digi" lat=45.0000N long=009.0000E comment="Digirig Baofeng"
+EOF
+  ok "Creato: $f"
+}
+
+summary() {
+  cat <<EOF
+
+====================================================================
+  Installazione completata. Riepilogo e prossimi passi:
+====================================================================
+ 1) Collega il Digirig e individua i device:
+       aplay -l        # scheda audio (aggiorna ADEVICE in ~/direwolf.conf)
+       cm108           # (se serve) elenca gli HID /dev/hidraw* per il PTT
+
+ 2) Avvia Direwolf (config pronta in ~/direwolf.conf):
+       nano ~/direwolf.conf          # controlla ADEVICE e MYCALL
+       direwolf -c ~/direwolf.conf   # avvia e verifica che decodifichi
+
+ 3) Rami d'uso (con Direwolf attivo):
+    - KISS  TCP 8001  -> QtTermTCP / tncattach / Reticulum (via socat)
+    - AGWPE TCP 8000  -> Pat/Winlink
+    - Reticulum :  socat pty,raw,echo=0,link=/tmp/kiss-direwolf tcp:127.0.0.1:8001 &
+                   poi enabled=yes nell'interfaccia KISS e avvia rnsd
+    - IP packet :  sudo tncattach -T -H localhost -P 8001 --ethernet --mtu 576 --noipv6 --ipv4 10.92.0.10/24
+    - Winlink   :  pat configure  (ax25 engine = agwpe -> localhost:8000)
+
+ 4) Se hai aggiunto i gruppi ora, esci e rientra (oppure: newgrp dialout).
+
+====================================================================
+EOF
+}
+
+# ------------------------------- Esecuzione ----------------------------------
+main() {
+  step "Aggiornamento indici apt"
+  sudo apt-get update
+
+  step "Installazione pacchetti core"
+  sudo apt-get install -y ${CORE_PKGS}
+
+  if [[ ${MINIMAL} -eq 0 ]]; then
+    step "Installazione extra (fldigi, wsjtx, xastir)"
+    set +e
+    sudo apt-get install -y ${EXTRA_PKGS}
+    local rc=$?
+    set -e
+    [[ $rc -eq 0 ]] || warn "Alcuni pacchetti extra non installati (verifica i repository universe/multiverse)."
+  else
+    info "Modalità --minimal: salto gli extra."
+  fi
+
+  step "Gruppi utente (dialout per seriale, audio per ALSA)"
+  sudo usermod -aG dialout,audio "${REAL_USER}" 2>/dev/null || true
+  ok "Utente '${REAL_USER}' aggiunto a dialout,audio (ri-loggati per applicare)"
+
+  step "Regola udev PTT (Digirig Lite AB13X 001f:0b21 -> hidraw al gruppo audio)"
+  local rule=/etc/udev/rules.d/99-digirig-lite.rules
+  if [[ ! -f "$rule" ]]; then
+    printf '%s\n' 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="001f", ATTRS{idProduct}=="0b21", GROUP="audio", MODE="0660"' | sudo tee "$rule" >/dev/null
+    sudo udevadm control --reload-rules || true
+    sudo udevadm trigger || true
+    ok "Regola udev installata: $rule"
+  else
+    ok "Regola udev già presente: $rule"
+  fi
+
+  install_tncattach
+  install_pat
+  install_qttermtcp
+  install_reticulum
+
+  install_start_script
+  install_yaac
+  write_direwolf_template
+
+  summary
+}
+
+main

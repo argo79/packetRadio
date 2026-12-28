@@ -27,3 +27,15 @@ start_packet                # avvia Direwolf + bridge; log: /tmp/direwolf-<user>
 - **1200 baud AFSK**; per il 9600 serve una radio con porta dati 9600 completa (discriminatore + modulatore).
 - **IP su radio (ethernet/TAP)**: `sudo tncattach -T -H localhost -P 8001 --ethernet --mtu 576 --noipv6 --ipv4 <ip>/24 -s <CALLSIGN> -t 600 -v`
 - **APRS iGate**: `IGSERVER euro.aprs2.net` + `IGLOGIN <CALLSIGN> <passcode>`.
+
+## Packet radio / AMPRNet (IP su AX.25)
+
+- `configs/packetnet.conf` — parametri del link IP (nominativo/SSID, IP nodo `44.61.16.1`, subnet `/28`, baud `1200`/`2400`, frequenza).
+- `configs/ax25_up.sh` — `sudo configs/ax25_up.sh [up|down]`: `socat` PTY + `kissattach` → interfaccia `ax0` con IP `44.61.16.1/28` (kernel AX.25, interoperabile).
+- `configs/direwolf-packet-2400.conf` — Direwolf in `MODEM 2400` (QPSK) per la modalità packet 2400, senza iGate.
+
+Flusso d'uso:
+- **1200 baud** (default): `~/direwolf.conf` (APRS 1200, stessa radio) + `sudo configs/ax25_up.sh`.
+- **2400 baud**: `direwolf -c configs/direwolf-packet-2400.conf` (radio su 144.300) + `sudo configs/ax25_up.sh`.
+
+Note: nessun gateway/tunnel AMPRNet (solo RF); 2400 QPSK è audio → ok col Digirig.

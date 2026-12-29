@@ -1,0 +1,41 @@
+# packetnet.conf.example — TEMPLATE parametri rete packet radio / AMPRNet
+# ---------------------------------------------------------------------------
+# Copialo in packetnet.conf e metti i TUOI valori:
+#     cp configs/packetnet.conf.example configs/packetnet.conf
+# (packetnet.conf e' in .gitignore: i valori personali restano locali)
+# ---------------------------------------------------------------------------
+
+CALLSIGN="N0CALL"          # <- il TUO nominativo radioamatoriale
+SSID="12"                  # SSID del nodo AX.25/IP
+
+# Radio / modem. La FREQUENZA si imposta sulla radio (Direwolf non la cambia).
+FREQ_MHZ="144.300"
+# BAUD: "auto" = rileva il MODEM dalla Direwolf in ascolto sulla KISS
+#       (1200 -> ~/direwolf.conf APRS; 2400 -> direwolf-packet-2400.conf)
+#       oppure forza 1200 / 2400.
+BAUD="auto"
+
+# AMPRNet (il TUO blocco/subnet). Nessun gateway/tunnel: solo RF.
+NODE_IP="44.0.0.1"         # <- il TUO IP AMPRNet per questo nodo
+SUBNET="44.0.0.0/28"       # <- la TUA subnet (prefisso usato per l'indirizzo)
+PEER_IP="44.0.0.2"         # <- IP del capo opposto (per hint test / ARP statica)
+# PEER_CALLSIGN="N0CALL-13" # <- nominativo del peer (opzionale: abilita ARP statica)
+
+# Tempi di trasmissione (kissparms). Valori per radio FM VHF/portatili.
+TXDELAY="300"              # ms — preamble prima dei dati
+TXTAIL="30"                # ms — coda dopo i dati
+PERSIST="128"              # 0-255 — CSMA
+SLOTTIME="100"             # ms — CSMA slot
+
+# Filtro rumore (multicast/broadcast/IPv6 in uscita su ax0): 1=attivo (default), 0=disattivo
+FILTER_MULTICAST="1"
+
+# Interfaccia AX.25 (kernel) creata da kissattach
+AXPORT="ax0"
+PACLEN="256"
+WINDOW="4"
+
+# KISS di Direwolf (stessa radio) e PTY per kissattach
+KISS_HOST="127.0.0.1"
+KISS_PORT="8001"
+SOCAT_PTY="/tmp/kiss-ax25"

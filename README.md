@@ -30,12 +30,12 @@ start_packet                # avvia Direwolf + bridge; log: /tmp/direwolf-<user>
 
 ## Packet radio / AMPRNet (IP su AX.25)
 
-- `configs/packetnet.conf` — parametri del link IP (nominativo/SSID, IP nodo `44.61.16.1`, subnet `/28`, frequenza, `BAUD="auto"` = rilevato dal `MODEM` della Direwolf in esecuzione; forzabile a `1200`/`2400`).
-- `configs/ax25_up.sh` — `sudo configs/ax25_up.sh [up|down]`: `socat` PTY + `kissattach` → interfaccia `ax0` con IP `44.61.16.1/28` (kernel AX.25, interoperabile).
+- `configs/packetnet.conf.example` — **template** dei parametri del link IP (nominativo/SSID, IP nodo, subnet, peer, `BAUD="auto"` = rilevato dal `MODEM` di Direwolf, tempi TX, `FILTER_MULTICAST`). Copialo in `configs/packetnet.conf` e metti i **tuoi** valori (è in `.gitignore`).
+- `configs/ax25_up.sh` — `sudo configs/ax25_up.sh [up|down]`: legge `packetnet.conf`; `socat` PTY + `kissattach` → interfaccia AX.25 `ax0` col tuo IP; applica i tempi TX via `kissparms` (CRC none + TXDELAY/TXTAIL/PERSIST/SLOTTIME) e il **filtro rumore** (multicast/broadcast/IPv6 in uscita: default ON, `FILTER_MULTICAST=0` per disattivarlo); ARP statica opzionale (`PEER_CALLSIGN`).
 - `configs/direwolf-packet-2400.conf` — Direwolf in `MODEM 2400` (QPSK) per la modalità packet 2400, senza iGate.
 
 Flusso d'uso:
-- **1200 baud** (default): `~/direwolf.conf` (APRS 1200, stessa radio) + `sudo configs/ax25_up.sh`.
+- **1200 baud**: `~/direwolf.conf` (APRS 1200, stessa radio) + `sudo configs/ax25_up.sh`.
 - **2400 baud**: `direwolf -c configs/direwolf-packet-2400.conf` (radio su 144.300) + `sudo configs/ax25_up.sh`.
 
-Note: nessun gateway/tunnel AMPRNet (solo RF); 2400 QPSK è audio → ok col Digirig.
+Note: nessun gateway/tunnel AMPRNet (solo RF); 2400 QPSK è audio → ok col Digirig. Per riabilitare multicast/broadcast (es. `mcast_test.py`) metti `FILTER_MULTICAST=0`.

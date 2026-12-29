@@ -2,45 +2,55 @@
 ###############################################################################
 #  ax25_up.sh — porta su il link IP packet radio (kernel AX.25 via kissattach)
 ###############################################################################
-#  Legge i parametri da configs/packetnet.conf e:
+#  Legge i parametri da configs/packetnet.conf (copia da packetnet.conf.example
+#  se manca) e:
 #    1) socat PTY  <-> KISS TCP di Direwolf (stessa radio)
-#    2) kissattach -> interfaccia AX.25 (es. ax0) col nominativo IU3IOK-12
-#    3) assegna NODE_IP (44.61.16.1/28) e route sulla subnet
+#    2) kissattach -> interfaccia AX.25 (ax0) col nominativo CALLSIGN-SSID
+#    3) kissparms  -> CRC none + tempi TX (TXDELAY/TXTAIL/PERSIST/SLOTTIME)
+#    4) filtro rumore (multicast/broadcast/IPv6 in uscita su ax0) - default ON
+#    5) assegna NODE_IP/PREFIX + ARP statica opzionale (PEER_CALLSIGN)
 #
 #  Uso:  sudo configs/ax25_up.sh [up|down]
-#
-#  Prerequisiti:
-#    - Direwolf in esecuzione con KISS su 127.0.0.1:8001 e MODEM coerente con
-#      BAUD in packetnet.conf:
-#        1200 -> ~/direwolf.conf (APRS 1200)
-#        2400 -> configs/direwolf-packet-2400.conf
-#    - pacchetti: ax25-tools (kissattach), socat
 ###############################################################################
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
 CONFIG="${SCRIPT_DIR}/packetnet.conf"
+EXAMPLE="${SCRIPT_DIR}/packetnet.conf.example"
 
-# Serve root (kissattach, ip, axports). Rilancia con sudo se necessario.
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   exec sudo bash "$SELF" "$@"
 fi
 
-[ -f "$CONFIG" ] || { echo "[!] manca $CONFIG"; exit 1; }
+if [[ ! -f "$CONFIG" ]]; then
+  echo "[!] Manca $CONFIG"
+  if [[ -f "$EXAMPLE" ]]; then
+    cp "$EXAMPLE" "$CONFIG"
+    echo "    Creato $CONFIG dal template: MODIFICA i TUOI valori (CALLSIGN, NODE_IP, SUBNET, PEER_IP, ...) e riprova."
+  else
+    echo "    Template $EXAMPLE non trovato."
+  fi
+  exit 1
+fi
 # shellcheck disable=SC1090
 source "$CONFIG"
 
+# default se mancano nel config
+: "${BAUD:=auto}"; : "${AXPORT:=ax0}"; : "${PACLEN:=256}"; : "${WINDOW:=4}"
+: "${KISS_HOST:=127.0.0.1}"; : "${KISS_PORT:=8001}"; : "${SOCAT_PTY:=/tmp/kiss-ax25}"
+: "${TXDELAY:=300}"; : "${TXTAIL:=30}"; : "${PERSIST:=128}"; : "${SLOTTIME:=100}"
+: "${FILTER_MULTICAST:=1}"; : "${PEER_IP:=}"; : "${PEER_CALLSIGN:=}"
+
 PREFIX="${SUBNET#*/}"
 PIDFILE="/tmp/kiss-${AXPORT}.socat.pid"
+NFT_TABLE="ax25filter"
 ACTION="${1:-up}"
 
 command -v socat      >/dev/null 2>&1 || { echo "[!] socat mancante (sudo apt install socat)"; exit 1; }
 command -v kissattach >/dev/null 2>&1 || { echo "[!] kissattach mancante (sudo apt install ax25-tools)"; exit 1; }
 
-port_open() {
-  (exec 3<>"/dev/tcp/${KISS_HOST}/${KISS_PORT}") 2>/dev/null
-}
+port_open() { (exec 3<>"/dev/tcp/${KISS_HOST}/${KISS_PORT}") 2>/dev/null; }
 
 # --- rileva il MODEM (baud) della Direwolf in ascolto sulla KISS ---
 detect_baud() {
@@ -61,8 +71,35 @@ detect_baud() {
   printf '%s' "$baud"
 }
 
+# --- filtro rumore: blocca multicast/broadcast/IPv6 in uscita su AXPORT ---
+filter_on() {
+  sysctl -w "net.ipv6.conf.${AXPORT}.disable_ipv6=1" >/dev/null 2>&1 || true
+  if command -v nft >/dev/null 2>&1; then
+    nft list table inet "$NFT_TABLE" >/dev/null 2>&1 || nft add table inet "$NFT_TABLE"
+    nft "add chain inet $NFT_TABLE output { type filter hook output priority 0; }" 2>/dev/null || true
+    nft flush chain inet "$NFT_TABLE" output 2>/dev/null || true
+    nft add rule inet "$NFT_TABLE" output oifname "$AXPORT" ip daddr 224.0.0.0/4 drop
+    nft add rule inet "$NFT_TABLE" output oifname "$AXPORT" ip daddr 255.255.255.255/32 drop
+    echo "[*] Filtro multicast/broadcast/IPv6 attivo su ${AXPORT} (nft)."
+  elif command -v iptables >/dev/null 2>&1; then
+    iptables -C OUTPUT -o "$AXPORT" -d 224.0.0.0/4 -j DROP 2>/dev/null || iptables -I OUTPUT -o "$AXPORT" -d 224.0.0.0/4 -j DROP
+    iptables -C OUTPUT -o "$AXPORT" -d 255.255.255.255/32 -j DROP 2>/dev/null || iptables -I OUTPUT -o "$AXPORT" -d 255.255.255.255/32 -j DROP
+    echo "[*] Filtro multicast/broadcast/IPv6 attivo su ${AXPORT} (iptables)."
+  else
+    echo "[!] Ne' nft ne' iptables: filtro non applicato."
+  fi
+}
+filter_off() {
+  if command -v nft >/dev/null 2>&1; then nft delete table inet "$NFT_TABLE" 2>/dev/null || true; fi
+  if command -v iptables >/dev/null 2>&1; then
+    iptables -D OUTPUT -o "$AXPORT" -d 224.0.0.0/4 -j DROP 2>/dev/null || true
+    iptables -D OUTPUT -o "$AXPORT" -d 255.255.255.255/32 -j DROP 2>/dev/null || true
+  fi
+}
+
 ax25_down() {
   echo "[*] Smonto ${AXPORT}..."
+  filter_off
   ip link set "$AXPORT" down 2>/dev/null || true
   pkill -f "kissattach .*${AXPORT}" 2>/dev/null || true
   pkill -f "socat .*${SOCAT_PTY}"   2>/dev/null || true
@@ -74,66 +111,70 @@ ax25_down() {
 ax25_up() {
   if ! port_open; then
     echo "[!] Direwolf KISS non in ascolto su ${KISS_HOST}:${KISS_PORT}."
-    echo "    Avvia prima:  start_packet   (1200/APRS)   oppure"
-    echo "                  direwolf -c ${SCRIPT_DIR}/direwolf-packet-2400.conf   (2400)"
+    echo "    Avvia prima:  start_packet  (1200/APRS)  oppure  direwolf -c ${SCRIPT_DIR}/direwolf-packet-2400.conf  (2400)"
     exit 1
   fi
 
-  # --- BAUD: "auto" = dal MODEM della Direwolf; oppure forzato in packetnet.conf ---
-  if [ "${BAUD:-auto}" = "auto" ]; then
+  if [ "${BAUD}" = "auto" ]; then
     det="$(detect_baud || true)"
     if [ -z "${det:-}" ]; then
-      echo "[!] Non riesco a leggere il MODEM della Direwolf in esecuzione."
-      echo "    Avvia Direwolf oppure forza BAUD=1200/2400 in packetnet.conf."
+      echo "[!] Non riesco a leggere il MODEM della Direwolf. Avviala o forza BAUD=1200/2400."
       exit 1
     fi
-    BAUD="$det"
-    echo "[*] MODEM rilevato da Direwolf: ${BAUD} baud"
+    BAUD="$det"; echo "[*] MODEM rilevato da Direwolf: ${BAUD} baud"
   else
     det="$(detect_baud || true)"
     if [ -n "${det:-}" ] && [ "$det" != "$BAUD" ]; then
-      echo "[!] Attenzione: packetnet.conf BAUD=${BAUD} ma Direwolf e' a MODEM ${det}."
+      echo "[!] Attenzione: BAUD=${BAUD} in packetnet.conf ma Direwolf e' a MODEM ${det}."
     fi
   fi
 
-  # chiude eventuale sessione precedente
   ip link show "$AXPORT" >/dev/null 2>&1 && ax25_down
 
-  # moduli kernel AX.25 (best effort)
   modprobe ax25  2>/dev/null || true
   modprobe mkiss 2>/dev/null || true
 
-  # voce /etc/ax25/axports (nome interfaccia, nominativo, baud, paclen, window)
   mkdir -p /etc/ax25
   [ -f /etc/ax25/axports ] || : > /etc/ax25/axports
   sed -i "/^${AXPORT}[[:space:]]/d" /etc/ax25/axports
-  echo "${AXPORT} ${CALLSIGN}-${SSID} ${BAUD} ${PACLEN} ${WINDOW} RRP-ITALY ${FREQ_MHZ}MHz packet" >> /etc/ax25/axports
+  echo "${AXPORT} ${CALLSIGN}-${SSID} ${BAUD} ${PACLEN} ${WINDOW} ${FREQ_MHZ}MHz packet" >> /etc/ax25/axports
   echo "[*] axports: $(grep "^${AXPORT}[[:space:]]" /etc/ax25/axports)"
 
-  # socat PTY <-> KISS TCP (staccato dal terminale)
   rm -f "$SOCAT_PTY"
   setsid socat "pty,raw,echo=0,link=${SOCAT_PTY}" "tcp:${KISS_HOST}:${KISS_PORT}" </dev/null >/dev/null 2>&1 &
   echo $! > "$PIDFILE"
   for _ in $(seq 1 25); do [ -e "$SOCAT_PTY" ] && break; sleep 0.2; done
   [ -e "$SOCAT_PTY" ] || { echo "[!] PTY ${SOCAT_PTY} non creata"; exit 1; }
 
-  # kissattach -> interfaccia AX.25
   kissattach "$SOCAT_PTY" "$AXPORT"
-  # mkiss (CRC auto) usa il campo 'channel' del KISS in modo non standard -> Direwolf
-  # lo rifiuta ("Invalid transmit channel"). Imposto CRC none sul porto AX.25.
-  command -v kissparms >/dev/null 2>&1 && kissparms -c 1 -p "$AXPORT" 2>/dev/null || true
-  sleep 0.5
 
-  # IP + interfaccia up
+  [ "${FILTER_MULTICAST}" = "1" ] && filter_on
+
   ip link set "$AXPORT" up
   ip addr flush dev "$AXPORT" 2>/dev/null || true
   ip addr add "${NODE_IP}/${PREFIX}" dev "$AXPORT"
 
+  # kissparms: CRC none (evita "Invalid transmit channel") + tempi TX
+  if command -v kissparms >/dev/null 2>&1; then
+    kissparms -c 1 -t "$TXDELAY" -l "$TXTAIL" -r "$PERSIST" -s "$SLOTTIME" -f n -p "$AXPORT" 2>/dev/null || true
+  fi
+  sleep 0.5
+
+  # ARP statica opzionale
+  if [ -n "${PEER_IP}" ] && [ -n "${PEER_CALLSIGN}" ]; then
+    if arp -H ax25 -s "$PEER_IP" "$PEER_CALLSIGN" dev "$AXPORT" 2>/dev/null; then
+      echo "[*] ARP statica: ${PEER_IP} -> ${PEER_CALLSIGN}"
+    else
+      echo "[!] ARP statica non impostata (${PEER_IP}/${PEER_CALLSIGN})."
+    fi
+  fi
+
   echo
   echo "[OK] Link packet attivo (kernel AX.25):"
   ip -br addr show "$AXPORT"
-  echo "     IP ${NODE_IP}/${PREFIX}   nominativo ${CALLSIGN}-${SSID}   MODEM atteso ${BAUD} baud @ ${FREQ_MHZ} MHz"
-  echo "     Test:  ping -I ${AXPORT} ${NODE_IP%.*}.2"
+  echo "     IP ${NODE_IP}/${PREFIX}   nominativo ${CALLSIGN}-${SSID}   MODEM ${BAUD} baud @ ${FREQ_MHZ} MHz"
+  echo "     TX: txdelay=${TXDELAY}ms txtail=${TXTAIL}ms persist=${PERSIST} slottime=${SLOTTIME}ms  filtro=${FILTER_MULTICAST}"
+  [ -n "${PEER_IP}" ] && echo "     Test:  ping -I ${AXPORT} ${PEER_IP}"
 }
 
 case "$ACTION" in

@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 *.log
+# config personale (IP/callsign dell'utente): usa packetnet.conf.example come template
+configs/packetnet.conf

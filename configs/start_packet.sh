@@ -29,6 +29,13 @@ DW_LOG="${TMPDIR:-/tmp}/direwolf-${USER}.log"
 START_RNS=0
 START_PAT=0
 
+# Se manca il gruppo 'audio' (serve per il PTT CM108 su hidraw), rilancia sotto 'sg audio'
+if [[ " $(id -nG) " != *" audio "* ]] && command -v sg >/dev/null 2>&1; then
+  echo "[*] Gruppo 'audio' non attivo: rilancio con 'sg audio'..."
+  # shellcheck disable=SC2046
+  exec sg audio -c "exec bash $(printf '%q' "$(readlink -f "$0")") $(printf '%q ' "$@")"
+fi
+
 for a in "$@"; do
   case "$a" in
     --rns) START_RNS=1 ;;

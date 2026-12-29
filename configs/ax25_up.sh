@@ -119,6 +119,9 @@ ax25_up() {
 
   # kissattach -> interfaccia AX.25
   kissattach "$SOCAT_PTY" "$AXPORT"
+  # mkiss (CRC auto) usa il campo 'channel' del KISS in modo non standard -> Direwolf
+  # lo rifiuta ("Invalid transmit channel"). Imposto CRC none sul porto AX.25.
+  command -v kissparms >/dev/null 2>&1 && kissparms -c 1 -p "$AXPORT" 2>/dev/null || true
   sleep 0.5
 
   # IP + interfaccia up

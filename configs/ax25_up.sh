@@ -8,7 +8,8 @@
 #    2) kissattach -> interfaccia AX.25 (ax0) col nominativo CALLSIGN-SSID
 #    3) kissparms  -> CRC none + tempi TX (TXDELAY/TXTAIL/PERSIST/SLOTTIME)
 #    4) filtro rumore (multicast/broadcast/IPv6 in uscita su ax0) - default ON
-#    5) assegna NODE_IP/PREFIX + ARP statica opzionale (PEER_CALLSIGN)
+#    5) tuning ARP/neigh per link lento (retrans/reachable/solicit)
+#    6) assegna NODE_IP/PREFIX + ARP statica opzionale (PEER_CALLSIGN)
 #
 #  Uso:  sudo configs/ax25_up.sh [up|down]
 ###############################################################################
@@ -36,11 +37,12 @@ fi
 # shellcheck disable=SC1090
 source "$CONFIG"
 
-# default se mancano nel config
 : "${BAUD:=auto}"; : "${AXPORT:=ax0}"; : "${PACLEN:=256}"; : "${WINDOW:=4}"
 : "${KISS_HOST:=127.0.0.1}"; : "${KISS_PORT:=8001}"; : "${SOCAT_PTY:=/tmp/kiss-ax25}"
 : "${TXDELAY:=300}"; : "${TXTAIL:=30}"; : "${PERSIST:=128}"; : "${SLOTTIME:=100}"
 : "${FILTER_MULTICAST:=1}"; : "${PEER_IP:=}"; : "${PEER_CALLSIGN:=}"
+: "${ARP_RETRANS_MS:=5000}"; : "${ARP_MCAST_SOLICIT:=5}"; : "${ARP_UCAST_SOLICIT:=5}"
+: "${ARP_REACHABLE_MS:=300000}"; : "${ARP_GC_STALE:=300}"
 
 PREFIX="${SUBNET#*/}"
 PIDFILE="/tmp/kiss-${AXPORT}.socat.pid"
@@ -52,7 +54,6 @@ command -v kissattach >/dev/null 2>&1 || { echo "[!] kissattach mancante (sudo a
 
 port_open() { (exec 3<>"/dev/tcp/${KISS_HOST}/${KISS_PORT}") 2>/dev/null; }
 
-# --- rileva il MODEM (baud) della Direwolf in ascolto sulla KISS ---
 detect_baud() {
   local pid="" cmdline conf baud
   pid=$(ss -ltnp 2>/dev/null | grep -E "[:.]${KISS_PORT}[[:space:]]" | grep -oE 'pid=[0-9]+' | head -n1 | cut -d= -f2 || true)
@@ -71,7 +72,6 @@ detect_baud() {
   printf '%s' "$baud"
 }
 
-# --- filtro rumore: blocca multicast/broadcast/IPv6 in uscita su AXPORT ---
 filter_on() {
   sysctl -w "net.ipv6.conf.${AXPORT}.disable_ipv6=1" >/dev/null 2>&1 || true
   if command -v nft >/dev/null 2>&1; then
@@ -95,6 +95,15 @@ filter_off() {
     iptables -D OUTPUT -o "$AXPORT" -d 224.0.0.0/4 -j DROP 2>/dev/null || true
     iptables -D OUTPUT -o "$AXPORT" -d 255.255.255.255/32 -j DROP 2>/dev/null || true
   fi
+}
+
+tune_neigh() {
+  # ARP/neighbour: a 1200 baud l'ARP round-trip e' ~2s (default 1s ->troppo corto)
+  sysctl -w "net.ipv4.neigh.${AXPORT}.retrans_time_ms=${ARP_RETRANS_MS}" >/dev/null 2>&1 || true
+  sysctl -w "net.ipv4.neigh.${AXPORT}.mcast_solicit=${ARP_MCAST_SOLICIT}" >/dev/null 2>&1 || true
+  sysctl -w "net.ipv4.neigh.${AXPORT}.ucast_solicit=${ARP_UCAST_SOLICIT}" >/dev/null 2>&1 || true
+  sysctl -w "net.ipv4.neigh.${AXPORT}.base_reachable_time_ms=${ARP_REACHABLE_MS}" >/dev/null 2>&1 || true
+  sysctl -w "net.ipv4.neigh.${AXPORT}.gc_stale_time=${ARP_GC_STALE}" >/dev/null 2>&1 || true
 }
 
 ax25_down() {
@@ -154,13 +163,13 @@ ax25_up() {
   ip addr flush dev "$AXPORT" 2>/dev/null || true
   ip addr add "${NODE_IP}/${PREFIX}" dev "$AXPORT"
 
-  # kissparms: CRC none (evita "Invalid transmit channel") + tempi TX
+  tune_neigh
+
   if command -v kissparms >/dev/null 2>&1; then
     kissparms -c 1 -t "$TXDELAY" -l "$TXTAIL" -r "$PERSIST" -s "$SLOTTIME" -f n -p "$AXPORT" 2>/dev/null || true
   fi
   sleep 0.5
 
-  # ARP statica opzionale
   if [ -n "${PEER_IP}" ] && [ -n "${PEER_CALLSIGN}" ]; then
     if arp -H ax25 -s "$PEER_IP" "$PEER_CALLSIGN" dev "$AXPORT" 2>/dev/null; then
       echo "[*] ARP statica: ${PEER_IP} -> ${PEER_CALLSIGN}"

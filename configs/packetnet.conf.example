@@ -27,6 +27,13 @@ TXTAIL="30"                # ms — coda dopo i dati
 PERSIST="128"              # 0-255 — CSMA
 SLOTTIME="100"             # ms — CSMA slot
 
+# Tuning ARP/neighbour per link lento (evita "Destination Host Unreachable")
+ARP_RETRANS_MS="5000"      # ms tra i tentativi ARP
+ARP_MCAST_SOLICIT="5"      # tentativi ARP broadcast
+ARP_UCAST_SOLICIT="5"      # tentativi ARP unicast
+ARP_REACHABLE_MS="300000"  # 5 min: la entry resta REACHABLE
+ARP_GC_STALE="300"
+
 # Filtro rumore (multicast/broadcast/IPv6 in uscita su ax0): 1=attivo (default), 0=disattivo
 FILTER_MULTICAST="1"
 

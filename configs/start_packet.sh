@@ -32,8 +32,10 @@ START_PAT=0
 # Se manca il gruppo 'audio' (serve per il PTT CM108 su hidraw), rilancia sotto 'sg audio'
 if [[ " $(id -nG) " != *" audio "* ]] && command -v sg >/dev/null 2>&1; then
   echo "[*] Gruppo 'audio' non attivo: rilancio con 'sg audio'..."
-  # shellcheck disable=SC2046
-  exec sg audio -c "exec bash $(printf '%q' "$(readlink -f "$0")") $(printf '%q ' "$@")"
+  _self="$(readlink -f "$0")"
+  _cmd="$(printf '%q' "$_self")"
+  for _a in "$@"; do _cmd+=" $(printf '%q' "$_a")"; done
+  exec sg audio -c "exec bash ${_cmd}"
 fi
 
 for a in "$@"; do

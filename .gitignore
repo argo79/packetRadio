@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 *.log
+*.egg-info/
 # Config PERSONALI (creati dai *.example al primo avvio; modificabili dall'utente).
 # Non vanno in git: cosi' un git pull non sovrascrive/rompe la config dell'utente.
 configs/packetnet.conf

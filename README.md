@@ -18,6 +18,7 @@ Nel repo ci sono **solo script generici e template `*.example`**. Al primo avvio
 - `configs/99-digirig-lite.rules` — regola udev HID PTT.
 - `configs/pat-setup.sh` — setup interattivo di Pat (dati + periferica/trasporto → `~/.config/pat/config.json`).
 - `configs/pat-check.sh` — diagnosi rapida Pat+Direwolf (config, processi, AGWPE 8000, listener, log).
+- `packetradio/` — **packetRadio Control** (app di controllo): core Python + CLI + TUI + GUI desktop cyber. Vedi [`docs/CONTROL.md`](docs/CONTROL.md).
 - **Template** (copiati al primo avvio): `configs/*.example` (direwolf, direwolf-packet-2400, packetnet, pat-config, reticulum-kiss-interface).
 
 ## Avvio rapido
@@ -27,6 +28,18 @@ bash setup_packet.sh        # installa tutto + crea i config dai template (chied
 # modifica i TUOI valori: ~/direwolf.conf (MYCALL, ADEVICE), configs/packetnet.conf (IP/callsign), ...
 start_packet                # avvia Direwolf + bridge; log: /tmp/direwolf-<user>.log
 ```
+
+## packetRadio Control (dashboard app)
+
+App di controllo unica (core Python + CLI + TUI + GUI desktop tema cyber):
+
+```bash
+python3 -m packetradio gui      # dashboard desktop (Tkinter, verde/arancio neon)
+python3 -m packetradio tui      # TUI terminale (serve: pipx install textual)
+python3 -m packetradio status   # stato componenti (direwolf, pat, ax0, rnsd, yaac)
+python3 -m packetradio config init && python3 -m packetradio gen   # profilo unico -> config personali
+```
+Dettagli: [`docs/CONTROL.md`](docs/CONTROL.md).
 
 ## Note
 

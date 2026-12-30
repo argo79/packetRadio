@@ -247,6 +247,7 @@ install_configs() {
   chmod +x "$cdir/pat-setup.sh" 2>/dev/null || true
   info "Pat/Winlink: lancia  configs/pat-setup.sh  (interattivo: dati + periferica) per configurare ~/.config/pat/config.json."
   info "Reticulum: aggiungi configs/reticulum-kiss-interface.txt.example a ~/.reticulum/config (cambiando il callsign)."
+  info "App di controllo:  python3 -m packetradio gui   (vedi docs/CONTROL.md)."
 }
 
 summary() {

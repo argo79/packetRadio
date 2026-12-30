@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "packetradio-control"
+version = "0.1.0"
+description = "Dashboard/CLI/TUI/GUI per il toolkit packet radio (Direwolf, AX.25/IP, Pat, Reticulum, YAAC)"
+requires-python = ">=3.9"
+
+[project.optional-dependencies]
+tui = ["textual>=0.60"]
+
+[project.scripts]
+packetradio = "packetradio.cli:main"
+"packetradio-tui" = "packetradio.tui:main"
+"packetradio-gui" = "packetradio.gui:main"
+
+[tool.setuptools]
+packages = ["packetradio", "packetradio.core"]

@@ -1,0 +1,48 @@
+#==============================================================================
+#  direwolf.conf.example — APRS 1200 (Digirig/CM108) — TEMPLATE
+#  Copialo in ~/direwolf.conf e metti i TUOI valori (cerca "<<<").
+#  (setup_packet.sh lo copia già in ~/direwolf.conf al primo avvio.)
+#==============================================================================
+#  PTT: Digirig Lite/Mobile usa il GPIO3 del CM108 -> "PTT CM108" (niente seriale).
+#  Regola udev CM108 già nel pacchetto direwolf; serve l'utente nel gruppo audio.
+#  PRIMA DI AVVIARE:
+#    1) collega l'interfaccia audio
+#    2) aplay -l  -> trova la scheda e aggiorna ADEVICE
+#    3) direwolf -c ~/direwolf.conf
+#==============================================================================
+
+# --- Scheda audio (verifica con: aplay -l) ---
+ADEVICE  plughw:1,0
+
+ACHANNELS 1
+CHANNEL 0
+
+# --- Nominativo <<< IL TUO ---
+MYCALL  N0CALL
+
+# --- Modem 1200 baud AFSK (VHF/UHF) ---
+MODEM 1200
+
+# --- PTT: GPIO3 del CM108 ---
+PTT  CM108
+# Se non commuta: PTT CM108 /dev/hidraw0   (elenco con: cm108)
+
+# --- Porte client (KISS / AGWPE) ---
+KISSPORT  8001
+AGWPORT   8000
+
+# --- IGate APRS (RX-only) ---
+# IGLOGIN = nominativo + passcode APRS-IS (<<< IL TUO passcode)
+IGSERVER  euro.aprs2.net
+IGLOGIN   N0CALL 00000
+IGTXLIMIT 6 10
+
+# --- Posizione iGate su APRS-IS (NON trasmette in aria) ---
+# Coordinate in gradi^minuti <<< LE TUE. Overlay R = solo ricezione.
+#PBEACON sendto=IG delay=0:30 every=60:00 symbol="igate" overlay=R lat=00^00.00N long=000^00.00E comment="N0CALL iGate"
+
+# --- Beacon RF (TRASMETTE in aria: richiede PTT + radio in TX) ---
+#PBEACON delay=1 every=30 overlay=R symbol="igate" lat=00^00.00N long=000^00.00E comment="N0CALL iGate"
+
+# --- Digipeater (facoltativo) ---
+#DIGIPEAT 0 0 ^WIDE[3-7]-[1-7]$ ^WIDE[12]-[12]$

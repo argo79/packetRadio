@@ -2,22 +2,27 @@
 
 Strumenti e configurazioni per operare in packet radio (APRS, AX.25, Reticulum via KISS, Winlink/Pat, IP over packet) con un'interfaccia audio USB (es. Digirig Lite/Mobile) su Linux.
 
+## Come funziona (template → file personali)
+
+Nel repo ci sono **solo script generici e template `*.example`**. Al primo avvio `setup_packet.sh` **crea i file personali dai template** e ti dice di modificarli con i **tuoi** dati (nominativo, IP, coordinate, passcode…). I file personali sono in **`.gitignore`** → un `git pull` non li tocca mai.
+
+- **Nel repo (generici):** gli script + i template `configs/*.example`.
+- **Personali (creati al primo avvio, in `.gitignore`):** `~/direwolf.conf`, `configs/direwolf-packet-2400.conf`, `~/.wl2k/config.json`, `configs/packetnet.conf`, `configs/reticulum-kiss-interface.txt` (snippet).
+
 ## Contenuto
 
-- `setup_packet.sh` — installer: direwolf, ax25-tools, soundmodem, linpac, socat, pat, tncattach, qttermtcp, Reticulum (`rns`), YAAC (+Java), regola udev PTT, launcher `start_packet`.
-- `configs/direwolf.conf` — configurazione Direwolf (PTT CM108, 1200 baud, iGate APRS, KISS 8001, AGWPE 8000).
-- `configs/start_packet.sh` — avvia Direwolf + bridge `socat` (libera la scheda audio da PipeWire/PulseAudio), attende la porta KISS, log in `/tmp/direwolf-$USER.log`.
-- `configs/pat-config.json` — configurazione Pat (Winlink) via AGWPE.
-- `configs/reticulum-kiss-interface.txt` — interfaccia `AX25KISSInterface` per Reticulum (da aggiungere a `~/.reticulum/config`).
-- `configs/99-digirig-lite.rules` — regola udev per l'accesso HID al PTT.
-- `configs/mcast_test.py` — test multicast IPv4 sull'interfaccia `tnc0` (tncattach in modalità ethernet/TAP).
-- `direwolf.conf.example` — esempio di configurazione.
+- `setup_packet.sh` — installer: direwolf, ax25-tools, soundmodem, linpac, socat, pat, tncattach, qttermtcp, Reticulum (`rns`), YAAC (+Java), regola udev PTT, launcher `start_packet`, e **creazione dei config personali dai template**.
+- `configs/start_packet.sh` — avvia Direwolf + bridge `socat` (libera la scheda audio da PipeWire/PulseAudio), attende la KISS, log in `/tmp/direwolf-$USER.log`; opzioni `--packet2400`, `--conf`, `--rns`, `--pat`, `-h`.
+- `configs/ax25_up.sh` — `sudo configs/ax25_up.sh [up|down]`: link IP su AX.25 (`ax0`) da `packetnet.conf` (kissattach + tempi TX + filtro rumore + tuning ARP).
+- `configs/mcast_test.py` — test multicast IPv4 (tncattach ethernet/TAP).
+- `configs/99-digirig-lite.rules` — regola udev HID PTT.
+- **Template** (copiati al primo avvio): `configs/*.example` (direwolf, direwolf-packet-2400, packetnet, pat-config, reticulum-kiss-interface).
 
 ## Avvio rapido
 
 ```bash
-bash setup_packet.sh        # installa tutto (chiede sudo)
-# collega l'interfaccia audio, individua la scheda (aplay -l), aggiorna ADEVICE in ~/direwolf.conf
+bash setup_packet.sh        # installa tutto + crea i config dai template (chiede sudo)
+# modifica i TUOI valori: ~/direwolf.conf (MYCALL, ADEVICE), configs/packetnet.conf (IP/callsign), ...
 start_packet                # avvia Direwolf + bridge; log: /tmp/direwolf-<user>.log
 ```
 
@@ -32,10 +37,10 @@ start_packet                # avvia Direwolf + bridge; log: /tmp/direwolf-<user>
 
 - `configs/packetnet.conf.example` — **template** dei parametri del link IP (nominativo/SSID, IP nodo, subnet, peer, `BAUD="auto"` = rilevato dal `MODEM` di Direwolf, tempi TX, `FILTER_MULTICAST`). Copialo in `configs/packetnet.conf` e metti i **tuoi** valori (è in `.gitignore`).
 - `configs/ax25_up.sh` — `sudo configs/ax25_up.sh [up|down]`: legge `packetnet.conf`; `socat` PTY + `kissattach` → interfaccia AX.25 `ax0` col tuo IP; applica i tempi TX via `kissparms` (CRC none + TXDELAY/TXTAIL/PERSIST/SLOTTIME) e il **filtro rumore** (multicast/broadcast/IPv6 in uscita: default ON, `FILTER_MULTICAST=0` per disattivarlo); ARP statica opzionale (`PEER_CALLSIGN`).
-- `configs/direwolf-packet-2400.conf` — Direwolf in `MODEM 2400` (QPSK) per la modalità packet 2400, senza iGate.
+- `configs/direwolf-packet-2400.conf.example` — template Direwolf `MODEM 2400` (QPSK) packet, no iGate (creato in `configs/direwolf-packet-2400.conf` al primo avvio).
 
 Flusso d'uso:
-- **1200 baud**: `~/direwolf.conf` (APRS 1200, stessa radio) + `sudo configs/ax25_up.sh`.
-- **2400 baud**: `direwolf -c configs/direwolf-packet-2400.conf` (radio su 144.300) + `sudo configs/ax25_up.sh`.
+- **1200 baud**: `start_packet` (APRS 1200, stessa radio) + `sudo configs/ax25_up.sh`.
+- **2400 baud**: `start_packet --packet2400` (radio su 144.300) + `sudo configs/ax25_up.sh` (auto-rileva 2400).
 
 Note: nessun gateway/tunnel AMPRNet (solo RF); 2400 QPSK è audio → ok col Digirig. Per riabilitare multicast/broadcast (es. `mcast_test.py`) metti `FILTER_MULTICAST=0`.

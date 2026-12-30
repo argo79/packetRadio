@@ -226,38 +226,25 @@ EOF
   ok "YAAC pronto: comando 'yaac' (jar in ${dir})"
 }
 
-write_direwolf_template() {
-  step "Template di configurazione Direwolf"
-  local f="${SCRIPT_DIR}/direwolf.conf.example"
-  if [[ -e "$f" ]]; then ok "Template già presente: $f"; return 0; fi
-  cat > "$f" <<'EOF'
-# =============================================================
-#  direwolf.conf.example — Digirig Lite + Baofeng (1200 baud)
-#  Copia in ~/direwolf.conf e adatta i valori al tuo sistema.
-# =============================================================
+copy_template() {
+  local tpl="$1" dst="$2"
+  if [[ -f "$dst" ]]; then
+    ok "config già presente: $dst"
+  else
+    mkdir -p "$(dirname "$dst")"
+    cp "$tpl" "$dst"
+    warn "creato $dst dal template → MODIFICA i tuoi valori (MYCALL / IP / coordinate / passcode)."
+  fi
+}
 
-# --- Scheda audio del Digirig ---
-# Trova il numero con:  aplay -l
-ADEVICE plughw:1,0
-
-ACHANNELS 1
-CHANNEL 0
-
-# --- Nominativo radioamatoriale (obbligatorio per trasmettere) ---
-MYCALL N0CALL
-
-# --- PTT: Digirig Lite usa il GPIO3 del codec CM108 (niente porta seriale) ---
-# Auto-riconoscimento; se fallisce: PTT CM108 /dev/hidraw0  (elenco: comando `cm108`)
-PTT CM108
-
-# --- Porte per i client (KISS / AGWPE) ---
-KISSPORT 8001
-AGWPORT 8000
-
-# --- Beacon APRS (facoltativo) ---
-# PBEACON delay=0:30 every=30:00 symbol="digi" lat=45.0000N long=009.0000E comment="Digirig Baofeng"
-EOF
-  ok "Creato: $f"
+install_configs() {
+  step "Configurazioni personali (template → file)"
+  local cdir="${SCRIPT_DIR}/configs"
+  copy_template "$cdir/direwolf.conf.example"             "$HOME/direwolf.conf"
+  copy_template "$cdir/direwolf-packet-2400.conf.example" "$cdir/direwolf-packet-2400.conf"
+  copy_template "$cdir/pat-config.json.example"           "$HOME/.wl2k/config.json"
+  copy_template "$cdir/packetnet.conf.example"            "$cdir/packetnet.conf"
+  info "Reticulum: aggiungi configs/reticulum-kiss-interface.txt.example a ~/.reticulum/config (cambiando il callsign)."
 }
 
 summary() {
@@ -329,7 +316,7 @@ main() {
 
   install_start_script
   install_yaac
-  write_direwolf_template
+  install_configs
 
   summary
 }

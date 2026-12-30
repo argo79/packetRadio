@@ -1,5 +1,10 @@
 __pycache__/
 *.pyc
 *.log
-# config personale (IP/callsign dell'utente): usa packetnet.conf.example come template
+# Config PERSONALI (creati dai *.example al primo avvio; modificabili dall'utente).
+# Non vanno in git: cosi' un git pull non sovrascrive/rompe la config dell'utente.
 configs/packetnet.conf
+configs/direwolf.conf
+configs/direwolf-packet-2400.conf
+configs/pat-config.json
+configs/reticulum-kiss-interface.txt

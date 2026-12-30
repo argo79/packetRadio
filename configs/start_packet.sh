@@ -70,7 +70,17 @@ done
 
 command -v direwolf >/dev/null 2>&1 || { echo "[!] direwolf non installato (esegui setup_packet.sh)"; exit 1; }
 command -v socat    >/dev/null 2>&1 || { echo "[!] socat non installato (sudo apt install socat)"; exit 1; }
-[ -f "$CONF" ] || { echo "[!] manca $CONF"; exit 1; }
+if [ ! -f "$CONF" ]; then
+  _tpl="${CONF}.example"
+  [ -f "$_tpl" ] || _tpl="${SCRIPT_DIR}/direwolf.conf.example"
+  if [ -f "$_tpl" ]; then
+    cp "$_tpl" "$CONF"
+    echo "[!] Creato $CONF dal template ($_tpl): MODIFICA i tuoi valori (MYCALL, ADEVICE, ...) e rilancia."
+  else
+    echo "[!] manca $CONF"
+  fi
+  exit 1
+fi
 
 PIDS=()
 cleanup() {

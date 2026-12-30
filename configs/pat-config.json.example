@@ -1,12 +1,12 @@
 {
-  "mycall": "IU3IOK",
+  "mycall": "N0CALL",
   "secure_login_password": "",
   "auxiliary_addresses": [],
-  "locator": "JN65CO",
+  "locator": "",
   "auto_download_size_limit": -1,
   "service_codes": ["PUBLIC", "MERCURY", "DATA2G", "MODEM73", "AETHER", "IONHF", "VARDEFM"],
   "http_addr": "localhost:8080",
-  "motd": ["IU3IOK - packet radio via Digirig Lite + Baofeng"],
+  "motd": ["N0CALL - packet radio via Digirig"],
   "connect_aliases": {
     "telnet": "telnet://{mycall}:CMSTelnet@cms.winlink.org:8772/wl2k"
   },

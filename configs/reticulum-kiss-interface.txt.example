@@ -1,0 +1,23 @@
+
+  # ---------------------------------------------------------------------------
+  #  Reticulum su packet radio via Direwolf (Digirig) — TEMPLATE
+  #  Aggiungi questo blocco sotto [interfaces] in ~/.reticulum/config.
+  #  Metti il TUO nominativo in "callsign" (<<<) e enabled = yes quando usi.
+  #  Le interfacce KISS di RNS sono solo seriali: serve il bridge
+  #    socat pty,raw,echo=0,link=/tmp/kiss-direwolf tcp:127.0.0.1:8001
+  # ---------------------------------------------------------------------------
+  [[Digirig via Direwolf]]
+    type = AX25KISSInterface
+    enabled = no
+    callsign = N0CALL
+    ssid = 0
+    port = /tmp/kiss-direwolf
+    speed = 1200
+    databits = 8
+    parity = none
+    stopbits = 1
+    flow_control = false
+    preamble = 150
+    txtail = 10
+    persistence = 200
+    slottime = 20

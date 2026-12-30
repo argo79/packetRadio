@@ -247,7 +247,39 @@ install_configs() {
   chmod +x "$cdir/pat-setup.sh" 2>/dev/null || true
   info "Pat/Winlink: lancia  configs/pat-setup.sh  (interattivo: dati + periferica) per configurare ~/.config/pat/config.json."
   info "Reticulum: aggiungi configs/reticulum-kiss-interface.txt.example a ~/.reticulum/config (cambiando il callsign)."
-  info "App di controllo:  python3 -m packetradio gui   (vedi docs/CONTROL.md)."
+  info "App di controllo:  packetradio-gui  (oppure packetradio / packetradio-tui; vedi docs/CONTROL.md)."
+}
+
+install_app() {
+  step "packetRadio Control (comandi: packetradio / packetradio-gui / packetradio-tui)"
+  if ! have pipx; then
+    info "pipx non trovato, lo installo..."
+    sudo apt-get install -y pipx
+  fi
+  pipx ensurepath >/dev/null 2>&1 || true
+  if command -v packetradio >/dev/null 2>&1 || [[ -x "${HOME}/.local/bin/packetradio" ]]; then
+    ok "comandi packetradio* già installati"
+  else
+    info "Installazione app (pipx install -e ${SCRIPT_DIR})..."
+    pipx install -e "${SCRIPT_DIR}" || warn "pipx install fallito (riprova a mano: pipx install -e ${SCRIPT_DIR})"
+  fi
+  pipx inject packetradio-control textual >/dev/null 2>&1 || true
+
+  local bin="${HOME}/.local/bin/packetradio-gui"
+  [[ -x "$bin" ]] || bin="$(command -v packetradio-gui 2>/dev/null || true)"
+  local appdir="${HOME}/.local/share/applications"
+  mkdir -p "$appdir"
+  cat > "${appdir}/packetradio-gui.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=packetRadio Control
+Comment=Dashboard packet radio (GUI)
+Exec=${bin}
+Terminal=false
+Categories=HamRadio;Network;
+EOF
+  ok "GUI nel menu applicazioni: packetradio-gui.desktop (doppio clic)"
+  info "Comandi: packetradio (CLI) · packetradio-gui (GUI) · packetradio-tui (terminale)"
 }
 
 summary() {
@@ -320,6 +352,7 @@ main() {
   install_start_script
   install_yaac
   install_configs
+  install_app
 
   summary
 }

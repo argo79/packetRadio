@@ -28,11 +28,18 @@ python3 -m packetradio status     # stato di tutti i componenti
 
 Oppure installa i comandi (`packetradio`, `packetradio-tui`, `packetradio-gui`):
 ```bash
-pipx install -e .            # oppure: python3 -m pip install --user -e .
+bash setup_packet.sh         # installa anche l'app: comandi + icona desktop GUI
+# in alternativa a mano:  pipx install -e .  &&  pipx inject packetradio-control textual
+```
+Dopo l'installazione i comandi sono su PATH (nessun `python3 -m`):
+```bash
+packetradio status
+packetradio-gui      # GUI (anche doppio clic su "packetRadio Control")
+packetradio-tui      # TUI
 ```
 Dipendenze:
 - **GUI**: Tkinter (`sudo apt install python3-tk`) — nessun'altra dipendenza.
-- **TUI**: `pipx install textual` (opzionale; su Termux: `pip install textual`).
+- **TUI**: `pipx inject packetradio-control textual` (lo fa già `setup_packet.sh`).
 
 ## Profilo unico (`~/.config/packetradio/config.json`, permessi 0600)
 

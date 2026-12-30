@@ -295,7 +295,7 @@ def main() -> int:
 
     def do_gen() -> str:
         res = gen.generate_all(cfg)
-        return "; ".join(f"{'scritto' if ch else 'ok'} {p.name}" for p, ch in res)
+        return "; ".join(f"{st} {p.name}" for p, st in res)
 
     def import_cfg() -> None:
         from .core import importer

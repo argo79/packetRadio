@@ -66,9 +66,11 @@ def cmd_gen(args, cfg) -> int:
         if not any_diff:
             print("nessuna differenza: i file sono gia' allineati al profilo")
         return 0
-    res = gen.generate_all(cfg)
-    for path, changed in res:
-        print(f"  {'scritto' if changed else 'invariato'}  {path}")
+    res = gen.generate_all(cfg, overwrite=getattr(args, "overwrite", False))
+    for path, status in res:
+        print(f"  {status:16s} {path}")
+    if any(st.startswith("saltato") for _, st in res):
+        print("  (file esistenti NON sovrascritti; usa '--overwrite' per rigenerarli)")
     return 0
 
 
@@ -198,8 +200,10 @@ def build_parser() -> argparse.ArgumentParser:
     cg = csub.add_parser("get"); cg.add_argument("key")
     cs = csub.add_parser("set"); cs.add_argument("key"); cs.add_argument("value")
 
-    sp = sub.add_parser("gen", help="rigenera i config personali dal profilo")
+    sp = sub.add_parser("gen", help="genera i file personali mancanti (NON sovrascrive gli esistenti)")
     sp.add_argument("--dry-run", action="store_true", help="mostra le differenze senza scrivere")
+    sp.add_argument("--overwrite", action="store_true",
+                    help="sovrascrive i file esistenti (con backup automatico)")
     sub.add_parser("import", help="importa i valori dai file esistenti nel profilo")
     sub.add_parser("tools", help="elenco tool e stato")
     sub.add_parser("up", help="avvia direwolf (+ autostart)")

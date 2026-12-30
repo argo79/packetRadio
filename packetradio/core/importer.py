@@ -32,7 +32,8 @@ def _sh(text: str) -> dict:
 def import_into(cfg: dict) -> dict:
     """Riempie ``cfg`` con i valori trovati nei file personali esistenti (merge)."""
     home = Path.home()
-    repo = Path(__file__).resolve().parents[2]
+    from .gen import repo_root
+    repo = repo_root()
 
     # --- direwolf.conf ---
     dw = home / "direwolf.conf"

@@ -60,10 +60,12 @@ python3 -m packetradio gen
 ```
 (override del repo per test: `PACKETRADIO_ROOT=/tmp/x`).
 
-> **Regola**: il profilo è la sorgente; questi file sono **generati** (non si
-> modificano a mano). `gen` fa **backup** in `~/.local/state/packetradio/backup/`,
-> `--dry-run` mostra il diff, e non scrive `IGLOGIN` se il passcode è vuoto.
-> `packetradio import` riporta nel profilo i valori già presenti nei file esistenti.
+> **Regola**: il profilo è la sorgente; questi file sono **generati**.
+> `packetradio gen` **non sovrascrive mai un file esistente**: se `~/direwolf.conf`
+> (o gli altri) esiste già, lo lascia intatto e **importa** i suoi valori nel profilo.
+> Crea solo i file mancanti. Per riscrivere davvero usa `packetradio gen --overwrite`
+> (con **backup** automatico in `~/.local/state/packetradio/backup/`).
+> `--dry-run` mostra il diff; senza passcode non scrive `IGLOGIN`.
 
 ## Comandi CLI principali
 
@@ -79,7 +81,8 @@ python3 -m packetradio gen
 | `packetradio ptt-off` | forza PTT OFF (GPIO basso) — sblocca la radio se il PTT resta chiuso |
 | `packetradio tone [--seconds N]` | tono di test (1 kHz) sulla scheda audio configurata |
 | `packetradio import` | importa i valori dai file esistenti (direwolf/packetnet/pat/reticulum) nel profilo |
-| `packetradio gen` | rigenera i config personali dal profilo (backup automatico) |
+| `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
+| `packetradio gen --overwrite` | sovrascrive i file esistenti (con backup automatico) |
 | `packetradio gen --dry-run` | mostra il diff senza scrivere nulla |
 | `packetradio config ...` | mostra/modifica il profilo |
 | `packetradio gui` / `tui` | apre la dashboard desktop / terminale |

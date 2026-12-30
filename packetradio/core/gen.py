@@ -65,32 +65,62 @@ def _ptt(audio: dict) -> str:
 def render_direwolf(cfg: dict) -> str:
     i, a, ap = cfg["identity"], cfg["audio"], cfg["aprs"]
     mycall_aprs = i.get("callsign_aprs") or call_with_ssid(i.get("callsign"), i.get("ssid"))
+    passcode = str(i.get("aprs_passcode") or "").strip()
     out = [
-        "# direwolf.conf — generato da packetRadio Control",
-        f"# nominativo: {mycall_aprs}",
+        "#==============================================================================",
+        "#  direwolf.conf — generato da packetRadio Control",
+        f"#  nominativo: {mycall_aprs}",
+        "#  NOTA: la sorgente e' il profilo (~/.config/packetradio/config.json).",
+        "#        rigenera con:  packetradio gen --overwrite",
+        "#==============================================================================",
+        "",
+        "# --- Scheda audio (Digirig = codec CM108). Verifica con: aplay -l ---",
         f"ADEVICE  {a['device']}",
+        "",
+        "# 1 radio -> mono",
         f"ACHANNELS {a['channels']}",
         "CHANNEL 0",
+        "",
+        "# --- Nominativo ---",
         f"MYCALL  {mycall_aprs}",
+        "",
+        "# --- Modem (1200 AFSK / 2400 QPSK) ---",
         f"MODEM {a['modem']}",
+        "",
+        "# --- PTT (CM108 = GPIO del codec; opz. numero + /dev/hidrawN) ---",
         f"PTT  {_ptt(a)}",
+        "",
+        "# --- Porte client: KISS 8001 (kissattach/Reticulum), AGWPE 8000 (Pat) ---",
         "KISSPORT  8001",
         "AGWPORT   8000",
     ]
     if ap.get("enabled"):
-        out.append(f"IGSERVER  {ap['igserver']}")
-        passcode = str(i.get("aprs_passcode") or "").strip()
+        out += [
+            "",
+            "# --- IGate APRS (RX) ---",
+            f"IGSERVER  {ap['igserver']}",
+        ]
         if passcode:
             out.append(f"IGLOGIN   {i['callsign']} {passcode}")
         else:
             out.append("# IGLOGIN omesso: passcode APRS mancante nel profilo "
                        "(impostalo o lancia 'packetradio import')")
-        out.append("IGTXLIMIT 6 10")
-        out.append('PBEACON sendto=IG delay=0:30 every=60:00 symbol="igate" overlay=R '
-                   f'lat={ap["lat"]} long={ap["lon"]} comment="{mycall_aprs} {ap["comment"]}"')
+        out += [
+            "IGTXLIMIT 6 10",
+            "",
+            "# --- Posizione (coordinate del profilo; overlay R = solo RX in IG) ---",
+            'PBEACON sendto=IG delay=0:30 every=60:00 symbol="igate" overlay=R '
+            f'lat={ap["lat"]} long={ap["lon"]} comment="{mycall_aprs} {ap["comment"]}"',
+        ]
         if ap.get("beacon_rf"):
-            out.append('PBEACON delay=1 every=30 overlay=R symbol="igate" '
-                       f'lat={ap["lat"]} long={ap["lon"]} comment="{mycall_aprs} {ap["comment"]}"')
+            out += [
+                "",
+                "# --- Beacon RF (TRASMETTE in aria) ---",
+                'PBEACON delay=1 every=30 overlay=R symbol="igate" '
+                f'lat={ap["lat"]} long={ap["lon"]} comment="{mycall_aprs} {ap["comment"]}"',
+            ]
+    out += ["", "# --- Digipeater (facoltativo) ---",
+            "#DIGIPEAT 0 0 ^WIDE[3-7]-[1-7]$ ^WIDE[12]-[12]$"]
     return "\n".join(out) + "\n"
 
 
@@ -228,11 +258,13 @@ def _backup(paths) -> "Path | None":
     return dest if saved else None
 
 
-def generate_all(cfg: dict, dry_run: bool = False, backup: bool = True):
-    """Rigenera i file personali dal profilo.
+def generate_all(cfg: dict, dry_run: bool = False, overwrite: bool = False):
+    """Genera/aggiorna i file personali dal profilo.
 
-    dry_run=True: non scrive; ritorna {path: (vecchio, nuovo)}.
-    altrimenti: backup automatico; ritorna [(path, cambiato)].
+    - dry_run=True: non scrive; ritorna {path: (vecchio, nuovo)}.
+    - overwrite=False (DEFAULT SICURO): i file che esistono gia' NON vengono
+      toccati (i loro valori vengono importati nel profilo); crea solo i mancanti.
+    - overwrite=True: backup + sovrascrive tutti; ritorna [(path, stato)].
     """
     contents = render_all(cfg)
     if dry_run:
@@ -246,9 +278,32 @@ def generate_all(cfg: dict, dry_run: bool = False, backup: bool = True):
                     old = ""
             diffs[Path(p)] = (old, new)
         return diffs
-    if backup:
-        _backup(contents.keys())
+
     result = []
+    if not overwrite:
+        any_existing = False
+        for p, text in contents.items():
+            p = Path(p)
+            if p.exists():
+                any_existing = True
+                result.append((p, "saltato (esiste)"))
+                continue
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            if p.name == "config.json" and p.parent.name == "pat":
+                try:
+                    os.chmod(p, 0o600)
+                except OSError:
+                    pass
+            result.append((p, "creato"))
+        if any_existing:
+            from . import importer
+            from . import config as _C
+            importer.import_into(cfg)
+            _C.save_config(cfg)
+        return result
+
+    _backup(contents.keys())
     for p, text in contents.items():
         p = Path(p)
         changed = _write_if_changed(p, text)
@@ -257,5 +312,5 @@ def generate_all(cfg: dict, dry_run: bool = False, backup: bool = True):
                 os.chmod(p, 0o600)
             except OSError:
                 pass
-        result.append((p, changed))
+        result.append((p, "aggiornato" if changed else "invariato"))
     return result

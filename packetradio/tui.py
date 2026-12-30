@@ -225,7 +225,7 @@ def main() -> int:
         def action_gen(self) -> None:
             try:
                 res = gen.generate_all(self.cfg)
-                msg = "; ".join(f"{'scritto' if ch else 'ok'} {p.name}" for p, ch in res)
+                msg = "; ".join(f"{st} {p.name}" for p, st in res)
                 self.notify(msg[:120])
             except Exception as e:  # noqa: BLE001
                 self.notify(f"gen ERRORE: {e}")

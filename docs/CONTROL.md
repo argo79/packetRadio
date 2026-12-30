@@ -59,9 +59,11 @@ python3 -m packetradio config show
 
 ## Generare i file personali
 
-`gen` scrive (compatibili con gli script esistenti):
-`~/direwolf.conf`, `configs/direwolf-packet-2400.conf`, `configs/packetnet.conf`,
-`~/.config/pat/config.json`, `configs/reticulum-kiss-interface.txt`.
+`gen` scrive (compatibili con gli script esistenti) — **tutti fuori dal repo**, in home:
+`~/direwolf.conf`, `~/.config/packetradio/direwolf-packet-2400.conf`,
+`~/.config/packetradio/packetnet.conf`, `~/.config/pat/config.json`,
+`~/.config/packetradio/reticulum-kiss-interface.txt`.
+(Così `git pull` non può MAI cancellarli.)
 ```bash
 python3 -m packetradio gen
 ```
@@ -90,6 +92,7 @@ python3 -m packetradio gen
 | `packetradio ax25 up\|down\|status` | AX.25 / packet IP (`ax0`): attiva / disattiva via `configs/ax25_up.sh` (sudo) |
 | `packetradio lang [it\|en\|ru]` | mostra/imposta la lingua dell'interfaccia (`ui.lang`) |
 | `packetradio import` | importa i valori dai file esistenti (direwolf/packetnet/pat/reticulum) nel profilo |
+| `packetradio backup` | copia tutti i file personali in `~/.local/state/packetradio/backup/<data>/` |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
 | `packetradio gen --overwrite` | sovrascrive i file esistenti (con backup automatico) |
 | `packetradio gen --dry-run` | mostra il diff senza scrivere nulla |

@@ -55,7 +55,9 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --packet2400) CONF="${SCRIPT_DIR}/direwolf-packet-2400.conf" ;;
+    --packet2400)
+      CONF="${HOME}/.config/packetradio/direwolf-packet-2400.conf"
+      [[ -f "$CONF" ]] || CONF="${SCRIPT_DIR}/direwolf-packet-2400.conf" ;;
     --conf)
       shift
       [[ $# -gt 0 ]] || { echo "[!] --conf richiede un file"; exit 2; }

@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from .config import call_with_ssid
+from .config import CONFIG_DIR, call_with_ssid
 
 PAT_SCHEMA = {
     "version_reporting_disabled": False,
@@ -212,15 +212,15 @@ def render_reticulum(cfg: dict) -> str:
     ]) + "\n"
 
 
-def targets(cfg: dict) -> dict:
-    """Mappa logica -> percorso del file personale."""
-    root, h = repo_root(), home()
+def targets(cfg: dict | None = None) -> dict:
+    """Mappa logica -> percorso del file personale (in home, FUORI dal repo)."""
+    h = home()
     return {
         "direwolf": h / "direwolf.conf",
-        "direwolf2400": root / "configs" / "direwolf-packet-2400.conf",
-        "packetnet": root / "configs" / "packetnet.conf",
+        "direwolf2400": CONFIG_DIR / "direwolf-packet-2400.conf",
+        "packetnet": CONFIG_DIR / "packetnet.conf",
         "pat": h / ".config" / "pat" / "config.json",
-        "reticulum": root / "configs" / "reticulum-kiss-interface.txt",
+        "reticulum": CONFIG_DIR / "reticulum-kiss-interface.txt",
     }
 
 
@@ -314,3 +314,9 @@ def generate_all(cfg: dict, dry_run: bool = False, overwrite: bool = False):
                 pass
         result.append((p, "aggiornato" if changed else "invariato"))
     return result
+
+
+def backup_personal():
+    """Snapshot di tutti i file personali (+ profilo) in ~/.local/state/packetradio/backup/."""
+    files = [CONFIG_DIR / "config.json"] + list(targets().values())
+    return _backup(files)

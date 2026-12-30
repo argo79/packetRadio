@@ -85,7 +85,9 @@ def import_into(cfg: dict) -> dict:
                     cfg["aprs"]["beacon_rf"] = True
 
     # --- configs/packetnet.conf ---
-    pn = repo / "configs" / "packetnet.conf"
+    pn = C.CONFIG_DIR / "packetnet.conf"
+    if not pn.is_file():
+        pn = repo / "configs" / "packetnet.conf"
     if pn.is_file():
         d = _sh(pn.read_text(errors="replace"))
         if d.get("CALLSIGN"):
@@ -143,7 +145,9 @@ def import_into(cfg: dict) -> dict:
             cfg["winlink"]["password"] = p["secure_login_password"]
 
     # --- configs/reticulum-kiss-interface.txt ---
-    rns = repo / "configs" / "reticulum-kiss-interface.txt"
+    rns = C.CONFIG_DIR / "reticulum-kiss-interface.txt"
+    if not rns.is_file():
+        rns = repo / "configs" / "reticulum-kiss-interface.txt"
     if rns.is_file():
         t = rns.read_text(errors="replace")
         if re.search(r"enabled\s*=\s*yes", t):

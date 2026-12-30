@@ -16,8 +16,18 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
-CONFIG="${SCRIPT_DIR}/packetnet.conf"
+
+# home dell'utente operatore (anche dopo 'sudo')
+U_HOME="${HOME}"
+if [[ -n "${SUDO_USER:-}" ]]; then
+  U_HOME="$(getent passwd "${SUDO_USER}" | cut -d: -f6)"
+fi
+CONFIG="${U_HOME}/.config/packetradio/packetnet.conf"
+LEGACY_CONFIG="${SCRIPT_DIR}/packetnet.conf"
 EXAMPLE="${SCRIPT_DIR}/packetnet.conf.example"
+if [[ ! -f "$CONFIG" && -f "$LEGACY_CONFIG" ]]; then
+  CONFIG="$LEGACY_CONFIG"
+fi
 
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   exec sudo bash "$SELF" "$@"

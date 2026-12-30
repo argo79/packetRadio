@@ -7,7 +7,7 @@ Strumenti e configurazioni per operare in packet radio (APRS, AX.25, Reticulum v
 Nel repo ci sono **solo script generici e template `*.example`**. Al primo avvio `setup_packet.sh` **crea i file personali dai template** e ti dice di modificarli con i **tuoi** dati (nominativo, IP, coordinate, passcode…). I file personali sono in **`.gitignore`** → un `git pull` non li tocca mai.
 
 - **Nel repo (generici):** gli script + i template `configs/*.example`.
-- **Personali (creati al primo avvio, in `.gitignore`):** `~/direwolf.conf`, `configs/direwolf-packet-2400.conf`, `~/.wl2k/config.json`, `configs/packetnet.conf`, `configs/reticulum-kiss-interface.txt` (snippet).
+- **Personali (in home, FUORI dal repo):** `~/direwolf.conf`, `~/.config/packetradio/{packetnet.conf, direwolf-packet-2400.conf, reticulum-kiss-interface.txt}`, `~/.config/pat/config.json`.
 
 ## Contenuto
 

@@ -241,9 +241,10 @@ install_configs() {
   step "Configurazioni personali (template → file)"
   local cdir="${SCRIPT_DIR}/configs"
   copy_template "$cdir/direwolf.conf.example"             "$HOME/direwolf.conf"
-  copy_template "$cdir/direwolf-packet-2400.conf.example" "$cdir/direwolf-packet-2400.conf"
+  copy_template "$cdir/direwolf-packet-2400.conf.example" "$HOME/.config/packetradio/direwolf-packet-2400.conf"
   copy_template "$cdir/pat-config.json.example"           "$HOME/.config/pat/config.json"
-  copy_template "$cdir/packetnet.conf.example"            "$cdir/packetnet.conf"
+  copy_template "$cdir/packetnet.conf.example"            "$HOME/.config/packetradio/packetnet.conf"
+  copy_template "$cdir/reticulum-kiss-interface.txt.example" "$HOME/.config/packetradio/reticulum-kiss-interface.txt"
   chmod +x "$cdir/pat-setup.sh" 2>/dev/null || true
   info "Pat/Winlink: lancia  configs/pat-setup.sh  (interattivo: dati + periferica) per configurare ~/.config/pat/config.json."
   info "Reticulum: aggiungi configs/reticulum-kiss-interface.txt.example a ~/.reticulum/config (cambiando il callsign)."

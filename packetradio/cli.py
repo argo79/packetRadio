@@ -165,6 +165,13 @@ def cmd_ptt(args, cfg) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_backup(args, cfg) -> int:
+    from .core import gen as _gen
+    dest = _gen.backup_personal()
+    print(f"backup in: {dest}" if dest else "nessun file personale da salvare")
+    return 0
+
+
 def cmd_lang(args, cfg) -> int:
     from . import i18n
     if not args.code:
@@ -229,6 +236,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--overwrite", action="store_true",
                     help="sovrascrive i file esistenti (con backup automatico)")
     sub.add_parser("import", help="importa i valori dai file esistenti nel profilo")
+    sub.add_parser("backup", help="salva una copia dei file personali (profilo + config)")
     sub.add_parser("tools", help="elenco tool e stato")
     sub.add_parser("up", help="avvia direwolf (+ autostart)")
     sub.add_parser("down", help="ferma tutti i tool")
@@ -263,7 +271,7 @@ def main(argv=None) -> int:
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
-        "ax25": cmd_ax25, "lang": cmd_lang,
+        "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

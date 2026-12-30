@@ -170,7 +170,9 @@ fi
 if [ "$START_PAT" = 1 ]; then
   if command -v pat >/dev/null 2>&1; then
     echo "[*] Avvio Pat web UI su http://localhost:8080 ..."
-    pat http &
+    # GZIP_EXPERIMENT=0: disattiva la compressione gzip sperimentale di Pat 1.1.0
+    # (proposta FD -> "Bad checksum" in P2P inviando allegati/messaggi grandi).
+    GZIP_EXPERIMENT="${GZIP_EXPERIMENT:-0}" pat http &
     PIDS+=($!)
   else
     echo "[!] pat non installato"

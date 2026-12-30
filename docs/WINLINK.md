@@ -112,6 +112,7 @@ pat connect ax25:///IU3IOK-5     # oppure un alias: pat connect p2p
 | `Connected to XXX (AX.25)` e **subito** `Exchange failed: connection lost` | il peer accetta a livello AX.25 ma **non ha Pat in ascolto** (o `ax25.engine` sbagliato, es. `linux` dopo `pat init`) | sul peer: `pat listen` (o `pat http` con `listen:["ax25"]`) e `engine:"agwpe"`; verifica che stampi `Listening for incoming traffic on ax25...` |
 | il peer chiama `TUOCALL-1`/`-2` ma nessuno risponde | il listener ascolta su un altro SSID (il suo `mycall`) | chiama il nominativo registrato dal listener (es. `TUOCALL` o quello configurato) |
 | Pat mostra **"Ready"** invece di `Listening for incoming traffic on ax25...` | `"listen"` non contiene `"ax25"` (es. `[]` dal vecchio template) → non accetta connessioni | metti `"listen": ["ax25"]` (o `configs/pat-setup.sh` rispondendo Sì) e ricarica/riavvia Pat |
+| `*** Bad checksum` / `Exchange failed: Bad checksum` (spesso inviando allegati) | compressione **gzip sperimentale** di Pat 1.1.0 (proposta `FD`, `GZIP_EXPERIMENT`) | avvia Pat con `GZIP_EXPERIMENT=0 pat http` (`start_packet --pat` lo fa già di default) |
 
 > Nota: in `~/.local/state/pat/pat.log` deve comparire
 > `Listening for incoming traffic on ax25...` (e `AGWPE TNC (...) initialized`).

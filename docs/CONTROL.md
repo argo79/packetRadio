@@ -142,6 +142,8 @@ Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 
 - Lingue **it / en / ru** con chiavi in `packetradio/locales/{it,en,ru}.json`.
 - Lingua da `ui.lang` nel profilo (default `it`); override con `PACKETRADIO_LANG=en`.
 - `packetradio lang` mostra la lingua; `packetradio lang en|ru|it` la imposta.
+- **GUI**: in alto a destra i pulsanti **IT / EN / RU** (cambio lingua **live**, salvato in
+  `ui.lang`) e **ESCI** per chiudere l'app.
 - **GUI**: etichette e pulsanti tradotti; le 3 spunte in CONFIGURAZIONE hanno
   **descrizione + tooltip** (`config.aprs_enabled`, `config.winlink_listen_ax25`,
   `config.reticulum_enabled` + `.hint`).

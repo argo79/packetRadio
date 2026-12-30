@@ -69,9 +69,19 @@ def main() -> int:
     # ---------- header ----------
     hdr = tk.Frame(root, bg=T.BG)
     hdr.pack(fill="x", padx=14, pady=(12, 0))
-    tk.Label(hdr, text=f"<> {t('app.title')} <>", bg=T.BG, fg=T.ORANGE, font=T.TITLE).pack(side="left")
+    title_lbl = tk.Label(hdr, text=f"<> {t('app.title')} <>", bg=T.BG, fg=T.ORANGE, font=T.TITLE)
+    title_lbl.pack(side="left")
     ident_lbl = tk.Label(hdr, text=ident(), bg=T.BG, fg=T.FG, font=T.TITLE)
     ident_lbl.pack(side="right")
+    tk.Button(hdr, text="ESCI", command=lambda: root.destroy(), bg=T.PANEL, fg=T.RED,
+              activebackground=T.RED, activeforeground=T.BG, **BTN).pack(side="right", padx=(0, 10))
+    lang_btns = {}
+    for _code in ("it", "en", "ru"):
+        _lb = tk.Button(hdr, text=_code.upper(), command=lambda c=_code: set_lang(c),
+                        bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG, **BTN)
+        _lb.pack(side="right", padx=(0, 4))
+        lang_btns[_code] = _lb
+    lang_btns[i18n.current()].configure(fg=T.ORANGE)
     tk.Label(root, text="─" * 138, bg=T.BG, fg=T.BORDER).pack(fill="x")
 
     # ---------- log ----------
@@ -294,9 +304,11 @@ def main() -> int:
     ]
     grid = tk.Frame(cf, bg=T.BG)
     grid.pack(fill="x", pady=4)
+    field_labels = []
     for row, (key, label) in enumerate(FIELDS):
-        tk.Label(grid, text=t(label), bg=T.BG, fg=T.DIM, font=T.SMALL, anchor="w",
-                 width=24).grid(row=row, column=0, sticky="w", pady=2)
+        _fl = tk.Label(grid, text=t(label), bg=T.BG, fg=T.DIM, font=T.SMALL, anchor="w", width=24)
+        _fl.grid(row=row, column=0, sticky="w", pady=2)
+        field_labels.append((_fl, label))
         val = C.get(cfg, key)
         var = tk.StringVar(value="" if val is None else str(val))
         vars[key] = var
@@ -316,6 +328,7 @@ def main() -> int:
         "winlink.listen_ax25": "config.winlink_listen_ax25",
         "reticulum.enabled": "config.reticulum_enabled",
     }
+    bool_checks = []
     row = len(FIELDS)
     for key in BOOLS:
         bvar = tk.BooleanVar(value=bool(C.get(cfg, key)))
@@ -325,6 +338,7 @@ def main() -> int:
                             font=T.SMALL, highlightthickness=0)
         ck.grid(row=row, column=0, columnspan=2, sticky="w")
         Tooltip(ck, t(BOOL_KEYS[key] + ".hint"))
+        bool_checks.append((ck, BOOL_KEYS[key]))
         row += 1
 
     cbar = tk.Frame(cf, bg=T.BG)
@@ -362,6 +376,22 @@ def main() -> int:
               **BTN).pack(side="left", padx=(0, 6))
     tk.Button(cbar, text=t("btn.import"), command=import_cfg, bg=T.PANEL, fg=T.FG,
               activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+
+    def set_lang(code: str) -> None:
+        code = i18n.set_lang(code)
+        C.set_value(cfg, "ui.lang", code)
+        C.save_config(cfg)
+        root.title(t("app.title"))
+        title_lbl.configure(text=f"<> {t('app.title')} <>")
+        for n, b in tabbtns.items():
+            b.configure(text=t(TABKEY[n]))
+        for lbl, key in field_labels:
+            lbl.configure(text=t(key))
+        for ck, key in bool_checks:
+            ck.configure(text=t(key))
+        for c, lb in lang_btns.items():
+            lb.configure(fg=T.ORANGE if c == code else T.FG)
+        log(f"lingua impostata: {code} ({i18n.LANGUAGES.get(code, code)})")
 
     # ---------- refresh ----------
     def refresh_once() -> None:

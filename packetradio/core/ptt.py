@@ -7,6 +7,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import time
 import wave
 
 from .hardware import cm108_devices
@@ -28,34 +29,68 @@ def _ptt_hid(cfg: dict) -> tuple[str, int]:
     return dev["hid"], gpio
 
 
+def cm108_write(hid: str, gpio: int, state: int) -> None:
+    """Scrive il report HID CM108 (5 byte) per il GPIO (1..8).
+
+    Da Direwolf src/cm108.c: iomask = 1<<(num-1), iodata = state<<(num-1),
+    report = [0, 0, iodata, iomask, 0]. PTT = stato 1 (livello alto).
+    """
+    mask = 1 << (gpio - 1)
+    data = (1 if state else 0) << (gpio - 1)
+    report = bytes((0, 0, data, mask, 0))
+    fd = os.open(hid, os.O_WRONLY)
+    try:
+        n = os.write(fd, report)
+    finally:
+        os.close(fd)
+    if n != len(report):
+        raise OSError(f"write HID incompleto ({n}/{len(report)})")
+
+
+def release(cfg: dict) -> dict:
+    """Forza il PTT OFF (GPIO basso). Utile se il PTT resta chiuso."""
+    hid, gpio = _ptt_hid(cfg)
+    if not hid:
+        return {"ok": False, "method": "cm108", "detail": "nessun dispositivo CM108/GPIO trovato"}
+    try:
+        cm108_write(hid, gpio, 0)
+    except OSError as e:
+        return {"ok": False, "method": f"cm108 {hid} gpio{gpio}", "detail": str(e)}
+    return {"ok": True, "method": f"cm108 {hid} gpio{gpio}", "detail": "PTT OFF"}
+
+
 def test_ptt(cfg: dict, seconds: float = 2.0) -> dict:
     """Fa trasmettere la radio per ~seconds (lampeggio PTT) secondo il metodo in config."""
     ptt = ((cfg.get("audio") or {}).get("ptt") or "CM108").upper()
     if "CM108" in ptt:
-        if not shutil.which("cm108"):
-            return {"ok": False, "method": "cm108", "detail": "comando 'cm108' non installato"}
         hid, gpio = _ptt_hid(cfg)
         if not hid:
             return {"ok": False, "method": "cm108", "detail": "nessun dispositivo CM108 GPIO trovato"}
         try:
-            p = subprocess.run(["timeout", str(seconds), "cm108", hid, str(gpio)],
-                               capture_output=True, text=True, timeout=seconds + 3)
-        except (OSError, subprocess.SubprocessError) as e:
-            return {"ok": False, "method": "cm108", "detail": str(e)}
-        out = (p.stdout or "") + (p.stderr or "")
-        ok = "WRITE ERROR" not in out
-        return {"ok": ok, "method": f"cm108 {hid} gpio{gpio}", "detail": out.strip()[:200] or "ok"}
+            cm108_write(hid, gpio, 1)  # PTT ON
+            time.sleep(max(0.1, seconds))
+        except OSError as e:
+            return {"ok": False, "method": f"cm108 {hid} gpio{gpio}", "detail": str(e)}
+        finally:
+            try:
+                cm108_write(hid, gpio, 0)  # PTT OFF (sempre, anche su errore)
+            except OSError:
+                pass
+        return {"ok": True, "method": f"cm108 {hid} gpio{gpio}", "detail": f"ON {seconds}s -> OFF"}
     if "HAMLIB" in ptt or "RIGCTL" in ptt:
         if not shutil.which("rigctl"):
             return {"ok": False, "method": "rigctl", "detail": "rigctl non installato"}
         model = (cfg.get("audio") or {}).get("rig_model", "2")
         try:
             subprocess.run(["rigctl", "-m", str(model), "T", "1"], timeout=4)
-            import time
             time.sleep(seconds)
-            subprocess.run(["rigctl", "-m", str(model), "T", "0"], timeout=4)
         except (OSError, subprocess.SubprocessError) as e:
             return {"ok": False, "method": "rigctl", "detail": str(e)}
+        finally:
+            try:
+                subprocess.run(["rigctl", "-m", str(model), "T", "0"], timeout=4)
+            except (OSError, subprocess.SubprocessError):
+                pass
         return {"ok": True, "method": f"rigctl -m {model}", "detail": "PTT on/off"}
     return {"ok": False, "method": ptt, "detail": "metodo PTT non testabile automaticamente"}
 

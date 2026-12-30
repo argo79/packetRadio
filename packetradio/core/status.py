@@ -24,6 +24,36 @@ def port_open(host: str, port, timeout: float = 0.4) -> bool:
         return False
 
 
+def port_listening(port: int) -> bool:
+    """True se la porta TCP e' in ascolto, SENZA aprire connessioni.
+
+    Evita di collegarsi a AGWPE/KISS (Direwolf loggherebbe
+    "Error getting message header ... Closing connection" a ogni check).
+    """
+    try:
+        out = subprocess.run(["ss", "-ltnH"], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    for line in out.splitlines():
+        cols = line.split()
+        if len(cols) >= 4 and cols[3].rsplit(":", 1)[-1] == str(port):
+            return True
+    if not out:
+        try:
+            data = Path("/proc/net/tcp").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return False
+        for line in data.splitlines()[1:]:
+            f = line.split()
+            if len(f) > 3 and f[3] == "0A":  # 0A = LISTEN
+                try:
+                    if int(f[1].split(":")[1], 16) == int(port):
+                        return True
+                except (ValueError, IndexError):
+                    pass
+    return False
+
+
 def _grep(path: Path, needles: list[str]) -> str:
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -55,8 +85,8 @@ def direwolf_status(cfg: dict) -> dict:
     return {
         "running": bool(pids),
         "pids": pids,
-        "agwpe": port_open("127.0.0.1", P.AGWPE_PORT),
-        "kiss": port_open("127.0.0.1", P.KISS_PORT),
+        "agwpe": port_listening(P.AGWPE_PORT),
+        "kiss": port_listening(P.KISS_PORT),
         "aprs_is": _grep(P.DW_LOG, ["IGate", "APRS-IS", "login"]),
         "audio": _grep(P.DW_LOG, ["audio level"]),
         "modem": _modem_lines(),
@@ -70,7 +100,7 @@ def pat_status(cfg: dict) -> dict:
     return {
         "running": bool(pids),
         "pids": pids,
-        "http": port_open("127.0.0.1", 8080),
+        "http": port_listening(8080),
         "listener": _grep(log, ["Listening for incoming"]),
         "log": str(log),
     }

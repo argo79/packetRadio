@@ -170,8 +170,13 @@ def main() -> int:
             return ("OK" if r["ok"] else "FAIL") + " " + r["detail"]
         act(job)
 
+    def do_ptt_off() -> None:
+        r = ptt.release(cfg)
+        log(("PTT OFF OK " if r["ok"] else "PTT OFF FAIL ") + f"{r['method']}: {r['detail']}")
+
     pbtn("RILEVA", do_detect)
     pbtn("TEST PTT (2s)", do_ptt, T.ORANGE)
+    pbtn("PTT OFF", do_ptt_off, T.ORANGE)
     pbtn("TEST AUDIO (1s)", do_tone)
 
     # ================= CONFIGURAZIONE =================

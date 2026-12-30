@@ -70,7 +70,8 @@ python3 -m packetradio gen
 | `packetradio start <tool>` / `stop <tool>` | direwolf, pat, rnsd, yaac |
 | `packetradio start direwolf --mode aprs` / `--mode 2400` | Direwolf **APRS 1200** oppure **packet 2400** (scelta esplicita) |
 | `packetradio peripherals` | rileva periferiche: audio, CM108 (GPIO PTT), seriali, USB, strumenti |
-| `packetradio ptt-test [--seconds N]` | test PTT (fa trasmettere la radio: `cm108` / `rigctl`) |
+| `packetradio ptt-test [--seconds N]` | test PTT (HID diretto CM108 o `rigctl`); **rilascia sempre** il PTT a fine test |
+| `packetradio ptt-off` | forza PTT OFF (GPIO basso) — sblocca la radio se il PTT resta chiuso |
 | `packetradio tone [--seconds N]` | tono di test (1 kHz) sulla scheda audio configurata |
 | `packetradio gen` | rigenera i config personali dal profilo |
 | `packetradio config ...` | mostra/modifica il profilo |
@@ -90,7 +91,9 @@ In alto le schede **TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 **PERIFERICHE (rileva + testa)**
 - **RILEVA**: schede audio (`aplay -l`), CM108 GPIO/hidraw (`cm108`), seriali
   (`/dev/ttyUSB*`/`ttyACM*`), USB radio/TNC (`lsusb`), gruppo `audio`, strumenti.
-- **TEST PTT (2s)**: fa trasmettere la radio (via `cm108 <hid> <gpio>` o `rigctl`).
+- **TEST PTT (2s)**: fa trasmettere la radio (HID diretto CM108: report 5 byte
+  `[0,0,data,mask,0]`, GPIO3) e **rilascia sempre** il PTT (ON → sleep → OFF in `finally`).
+- **PTT OFF**: forza GPIO basso (sblocco d'emergenza se il PTT resta chiuso).
 - **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata (`aplay`).
 - Riga riepilogo: scheda, modem, PTT, trasporto.
 
@@ -106,7 +109,7 @@ Lo stato si aggiorna ogni 1.5 s; l'avvio di Pat usa `GZIP_EXPERIMENT=0`.
 ## TUI (Textual)
 
 Stessa dashboard in terminale: Start/Stop per tool, **DW 1200** / **DW 2400**,
-**PTT TEST**, **PERIF** (rileva); `[q]` esci · `[r]` aggiorna · `[g]` rigenera config.
+**PTT TEST**, **PTT OFF**, **PERIF** (rileva); `[q]` esci · `[r]` aggiorna · `[g]` rigenera config.
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

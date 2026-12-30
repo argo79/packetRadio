@@ -136,6 +136,12 @@ def cmd_ptt(args, cfg) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_ptt_off(args, cfg) -> int:
+    res = ptt.release(cfg)
+    print(("OK   " if res["ok"] else "FAIL ") + f"[{res['method']}] {res['detail']}")
+    return 0 if res["ok"] else 1
+
+
 def cmd_tone(args, cfg) -> int:
     res = ptt.test_tone(cfg, seconds=args.seconds)
     print(("OK   " if res["ok"] else "FAIL ") + res["detail"])
@@ -181,6 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--seconds", type=float, default=2.0)
     sp = sub.add_parser("tone", help="tono di test sulla scheda audio")
     sp.add_argument("--seconds", type=float, default=1.0)
+    sub.add_parser("ptt-off", help="forza PTT OFF (sblocca la radio)")
 
     sub.add_parser("tui", help="avvia la TUI (Textual)")
     sub.add_parser("gui", help="avvia la GUI desktop (Tkinter)")
@@ -194,7 +201,7 @@ def main(argv=None) -> int:
         "status": cmd_status, "config": cmd_config, "gen": cmd_gen,
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
-        "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "tone": cmd_tone,
+        "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

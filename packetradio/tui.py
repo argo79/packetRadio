@@ -1,8 +1,10 @@
-"""TUI (Textual) di packetRadio Control — stile cyber; gira anche su Termux."""
+"""TUI (Textual) di packetRadio Control — layout futuristico con monitor live."""
 from __future__ import annotations
 
+from rich.text import Text
+
 from .core import config as C
-from .core import gen, hardware, process, ptt, status
+from .core import gen, hardware, monitor, process, ptt, status
 
 
 def onoff(b: bool) -> str:
@@ -10,128 +12,274 @@ def onoff(b: bool) -> str:
 
 
 def _missing() -> int:
-    print("Serve la libreria 'textual':")
-    print("  pipx install textual")
-    print("  # oppure:  python3 -m pip install --user textual")
+    print("Serve la libreria 'textual':  pipx install textual")
     return 1
+
+
+def cfg_text(cfg: dict) -> str:
+    """Vista testuale di tutti i valori attuali (per la scheda CONFIG)."""
+    i, a, t = cfg["identity"], cfg["audio"], cfg["transport"]
+    ap, p, w, r = cfg["aprs"], cfg["packet_ip"], cfg["winlink"], cfg["reticulum"]
+    pc = "set" if i.get("aprs_passcode") else "*** MANCANTE ***"
+    return "\n".join([
+        "== IDENTITA ==",
+        f"  callsign      : {i['callsign']}",
+        f"  ssid          : {i['ssid']}",
+        f"  callsign_aprs : {i.get('callsign_aprs','')}",
+        f"  locator       : {i['locator']}",
+        f"  aprs_passcode : {pc}",
+        "== AUDIO / PTT ==",
+        f"  device        : {a['device']}",
+        f"  modem         : {a['modem']}",
+        f"  ptt           : {a['ptt']}  {a.get('ptt_hid','')}",
+        "== TRASPORTO ==",
+        f"  mode          : {t['mode']}",
+        f"  seriale       : {t['serial_port']} @ {t['serial_baud']}",
+        "== APRS ==",
+        f"  enabled       : {ap['enabled']}",
+        f"  igserver      : {ap['igserver']}",
+        f"  beacon_rf     : {ap['beacon_rf']}",
+        f"  posizione     : {ap['lat']} {ap['lon']}",
+        "== PACKET IP ==",
+        f"  ip            : {p['ip']}  subnet {p['subnet']}",
+        f"  ssid          : {p['ssid']}   baud {p['baud']}",
+        f"  peer          : {p.get('peer_ip','')} {p.get('peer_callsign','')}",
+        f"  kiss          : {p['kiss_mode']}",
+        "== WINLINK (Pat) ==",
+        f"  engine        : {w['engine']}",
+        f"  agwpe         : {w['agwpe_addr']}",
+        f"  listen_ax25   : {w['listen_ax25']}",
+        f"  password      : {'set' if w.get('password') else '*** MANCANTE ***'}",
+        "== RETICULUM ==",
+        f"  enabled       : {r['enabled']}   speed {r.get('kiss_speed')}",
+    ])
 
 
 def main() -> int:
     try:
         from textual import on
         from textual.app import App, ComposeResult
-        from textual.containers import Horizontal
-        from textual.widgets import Button, Footer, Header, RichLog, Static
+        from textual.containers import Horizontal, VerticalScroll
+        from textual.widgets import (Button, Footer, Header, RichLog, Static,
+                                     TabbedContent, TabPane)
     except Exception:
         return _missing()
 
     class RadioApp(App):
         CSS = """
         Screen { background: #050505; color: #00ff9c; }
-        #title { color: #ff7a00; text-style: bold; padding: 1 1 0 1; }
-        #sub { color: #37503a; padding: 0 1 1 1; }
+        #ident { color: #ff7a00; text-style: bold; padding: 0 1; height: 1; }
+        #strip { color: #00ff9c; padding: 0 1; height: 1; }
+        TabbedContent { height: 1fr; }
+        TabPane { padding: 0; }
+        #monitor { height: 1fr; background: #050505; border: round #123014; }
+        Button { min-width: 9; margin: 0 1 0 0; background: #0b0f0b; color: #00ff9c; border: round #00ff9c; }
         .row { height: 3; }
-        .st { width: 46; padding: 0 1; border: round #123014; }
-        Button { min-width: 10; margin: 0 1; background: #0b0f0b; color: #00ff9c; border: round #00ff9c; }
-        #log { height: 1fr; border: round #123014; margin: 1 1 0 1; background: #050505; }
+        #monhint { color: #37503a; padding: 0 1; }
+        #cfgview, #periphst, #toolsst { padding: 1 2; }
         """
-        BINDINGS = [("q", "quit", "Quit"), ("r", "refresh", "Refresh"), ("g", "gen", "Genera config")]
+        BINDINGS = [
+            ("q", "quit", "Quit"),
+            ("r", "refresh", "Aggiorna"),
+            ("g", "gen", "Genera"),
+            ("space", "toggle_pause", "Pausa"),
+            ("c", "clear_mon", "Clear"),
+            ("up", "sel_up", "Sel-"),
+            ("down", "sel_down", "Sel+"),
+        ]
 
         def __init__(self, cfg: dict):
             super().__init__()
             self.cfg = cfg
+            self.tail = None
+            self.lines: list[str] = []
+            self.paused = False
+            self.sel = None
+            self._n = 0
 
         def compose(self) -> ComposeResult:
-            ident = C.call_with_ssid(self.cfg["identity"].get("callsign"), self.cfg["identity"].get("ssid"))
             yield Header(show_clock=True)
-            yield Static(f"<> packetRadio CONTROL <>   {ident}", id="title")
-            yield Static("[q] esci  [r] aggiorna  [g] rigenera config", id="sub")
-            for key in process.TOOL_KEYS:
-                with Horizontal(classes="row"):
-                    yield Static("...", id=f"st-{key}", classes="st")
-                    yield Button("Start", id=f"start-{key}")
-                    yield Button("Stop", id=f"stop-{key}")
-            with Horizontal(classes="row"):
-                yield Static("...", id="st-ax25", classes="st")
-            with Horizontal(classes="row"):
-                yield Button("DW 1200", id="dw-aprs")
-                yield Button("DW 2400", id="dw-2400")
-                yield Button("PTT TEST", id="ptt")
-                yield Button("PTT OFF", id="ptt-off")
-                yield Button("PERIF", id="periph")
-            yield RichLog(id="log", markup=False)
+            yield Static("", id="ident", markup=False)
+            yield Static("", id="strip", markup=False)
+            with TabbedContent(initial="mon"):
+                with TabPane("MONITOR", id="mon"):
+                    yield RichLog(id="monitor", markup=False)
+                    with Horizontal(classes="row"):
+                        yield Button("PAUSA", id="mon-pause")
+                        yield Button("CLEAR", id="mon-clear")
+                        yield Static("↑/↓ selezione · spazio pausa · c clear", id="monhint", markup=False)
+                with TabPane("TOOLS", id="tools"):
+                    with Horizontal(classes="row"):
+                        yield Button("DW 1200", id="dw-aprs")
+                        yield Button("DW 2400", id="dw-2400")
+                        yield Button("DW STOP", id="stop-direwolf")
+                        yield Button("PAT", id="start-pat")
+                        yield Button("PAT STOP", id="stop-pat")
+                    with Horizontal(classes="row"):
+                        yield Button("RNSD", id="start-rnsd")
+                        yield Button("RNSD STOP", id="stop-rnsd")
+                        yield Button("YAAC", id="start-yaac")
+                        yield Button("YAAC STOP", id="stop-yaac")
+                    yield Static("", id="toolsst", markup=False)
+                with TabPane("PERIFERICHE", id="periph"):
+                    with Horizontal(classes="row"):
+                        yield Button("RILEVA", id="periph")
+                        yield Button("PTT TEST", id="ptt")
+                        yield Button("PTT OFF", id="ptt-off")
+                        yield Button("TONE", id="tone")
+                    yield Static("", id="periphst", markup=False)
+                with TabPane("CONFIG", id="config"):
+                    with VerticalScroll():
+                        yield Static("", id="cfgview", markup=False)
             yield Footer()
 
+        # ---------- lifecycle ----------
         def on_mount(self) -> None:
-            self.log_line("packetRadio Control pronto.")
-            self.refresh_status()
-            self.set_interval(1.5, self.refresh_status)
+            self.tail = monitor.LogTail()
+            self.lines = self.tail.last_lines(200)
+            self.refresh_header()
+            self.refresh_cfg()
+            self._render_monitor()
+            self.set_interval(0.7, self._tick)
 
-        def log_line(self, msg: str) -> None:
+        def refresh_header(self) -> None:
+            ident = C.call_with_ssid(self.cfg["identity"].get("callsign"),
+                                     self.cfg["identity"].get("ssid"))
             try:
-                self.query_one("#log", RichLog).write(msg)
+                self.query_one("#ident", Static).update(f"<> packetRadio CONTROL <>   {ident}")
+            except Exception:
+                pass
+            try:
+                st = status.collect(self.cfg)
+                dw, pat, ax = st["direwolf"], st["pat"], st["ax25"]
+                strip = (f"direwolf {onoff(dw['running'])} AGWPE:{onoff(dw['agwpe'])} "
+                         f"KISS:{onoff(dw['kiss'])} | pat {onoff(pat['running'])} "
+                         f"http:{onoff(pat['http'])} | rnsd {onoff(st['rnsd']['running'])} "
+                         f"| yaac {onoff(st['yaac']['running'])} | ax0 {onoff(ax['present'])}")
+                self.query_one("#strip", Static).update(strip)
             except Exception:
                 pass
 
-        def refresh_status(self) -> None:
-            st = status.collect(self.cfg)
-            dw, pat, ax = st["direwolf"], st["pat"], st["ax25"]
-            vals = {
-                "direwolf": f"Direwolf {onoff(dw['running'])}  AGWPE:{onoff(dw['agwpe'])}  KISS:{onoff(dw['kiss'])}",
-                "pat": f"Pat      {onoff(pat['running'])}  http:{onoff(pat['http'])}",
-                "rnsd": f"rnsd     {onoff(st['rnsd']['running'])}",
-                "yaac": f"YAAC     {onoff(st['yaac']['running'])}",
-                "ax25": f"ax0      {onoff(ax['present'])}  {ax['addr'] or ''}",
-            }
-            for key, text in vals.items():
-                try:
-                    self.query_one(f"#st-{key}", Static).update(text)
-                except Exception:
-                    pass
+        def refresh_cfg(self) -> None:
+            try:
+                self.query_one("#cfgview", Static).update(cfg_text(self.cfg))
+            except Exception:
+                pass
 
-        @on(Button.Pressed)
-        def handle_pressed(self, event) -> None:
-            bid = event.button.id or ""
-            if bid == "dw-aprs":
-                try:
-                    self.log_line("direwolf[aprs 1200]: " + process.start_direwolf(self.cfg, "aprs"))
-                except Exception as e:  # noqa: BLE001
-                    self.log_line(f"direwolf[aprs]: ERRORE {e}")
-            elif bid == "dw-2400":
-                try:
-                    self.log_line("direwolf[2400]: " + process.start_direwolf(self.cfg, "2400"))
-                except Exception as e:  # noqa: BLE001
-                    self.log_line(f"direwolf[2400]: ERRORE {e}")
-            elif bid == "ptt":
-                r = ptt.test_ptt(self.cfg, seconds=2.0)
-                self.log_line(("PTT OK " if r["ok"] else "PTT FAIL ") + f"{r['method']}: {r['detail']}")
-            elif bid == "ptt-off":
-                r = ptt.release(self.cfg)
-                self.log_line(("PTT OFF OK " if r["ok"] else "PTT OFF FAIL ") + f"{r['method']}: {r['detail']}")
-            elif bid == "periph":
-                info = hardware.detect_all()
-                self.log_line("audio: " + ", ".join(c["plughw"] for c in info["audio"]))
-                self.log_line("cm108: " + (", ".join(d["hid"] for d in info["cm108"]) or "-"))
-                self.log_line("seriali: " + (", ".join(info["serial"]) or "-"))
-                self.log_line("usb: " + "; ".join(info["usb"]))
-            elif bid.startswith("start-"):
-                tool = bid[len("start-"):]
-                try:
-                    self.log_line(f"start {tool}: {process.start(tool, self.cfg)}")
-                except Exception as e:  # noqa: BLE001
-                    self.log_line(f"start {tool}: ERRORE {e}")
-            elif bid.startswith("stop-"):
-                tool = bid[len("stop-"):]
-                self.log_line(f"stop {tool}: fermati {process.stop(tool)}")
-            self.refresh_status()
+        def _render_monitor(self) -> None:
+            try:
+                log = self.query_one("#monitor", RichLog)
+            except Exception:
+                return
+            log.clear()
+            for i, line in enumerate(self.lines):
+                kind = monitor.classify(line)
+                txt = Text(line, style=monitor.COLORS.get(kind, "#00ff9c"))
+                if self.sel == i:
+                    txt.stylize("reverse")
+                log.write(txt)
+
+        def _tick(self) -> None:
+            self._n += 1
+            if self._n % 4 == 0:
+                self.refresh_header()
+            if self.paused:
+                return
+            new = self.tail.read_new() if self.tail else []
+            if new:
+                self.lines.extend(new)
+                if len(self.lines) > 400:
+                    drop = len(self.lines) - 400
+                    self.lines = self.lines[drop:]
+                    if self.sel is not None:
+                        self.sel = max(0, self.sel - drop)
+                self._render_monitor()
+
+        # ---------- actions ----------
+        def action_toggle_pause(self) -> None:
+            self.paused = not self.paused
+            self.notify("monitor IN PAUSA" if self.paused else "monitor live")
+
+        def action_clear_mon(self) -> None:
+            self.lines = []
+            self.sel = None
+            self._render_monitor()
+
+        def action_sel_up(self) -> None:
+            if not self.lines:
+                return
+            self.sel = (len(self.lines) - 1) if self.sel is None else max(0, self.sel - 1)
+            self._render_monitor()
+
+        def action_sel_down(self) -> None:
+            if not self.lines:
+                return
+            self.sel = 0 if self.sel is None else min(len(self.lines) - 1, self.sel + 1)
+            self._render_monitor()
 
         def action_refresh(self) -> None:
-            self.refresh_status()
-            self.log_line("stato aggiornato")
+            self.refresh_header()
+            self.refresh_cfg()
+            self._render_monitor()
 
         def action_gen(self) -> None:
-            for path, changed in gen.generate_all(self.cfg):
-                self.log_line(f"{'scritto' if changed else 'invariato'} {path}")
+            try:
+                res = gen.generate_all(self.cfg)
+                msg = "; ".join(f"{'scritto' if ch else 'ok'} {p.name}" for p, ch in res)
+                self.notify(msg[:120])
+            except Exception as e:  # noqa: BLE001
+                self.notify(f"gen ERRORE: {e}")
+            self.refresh_cfg()
+
+        # ---------- buttons ----------
+        def _safe(self, fn) -> None:
+            try:
+                res = fn()
+            except Exception as e:  # noqa: BLE001
+                res = f"ERRORE: {e}"
+            try:
+                self.query_one("#toolsst", Static).update(str(res))
+            except Exception:
+                pass
+
+        @on(Button.Pressed)
+        def _btn(self, event) -> None:
+            bid = event.button.id or ""
+            if bid == "dw-aprs":
+                self._safe(lambda: process.start_direwolf(self.cfg, "aprs"))
+            elif bid == "dw-2400":
+                self._safe(lambda: process.start_direwolf(self.cfg, "2400"))
+            elif bid.startswith("start-"):
+                tool = bid[len("start-"):]
+                self._safe(lambda t=tool: process.start(t, self.cfg))
+            elif bid.startswith("stop-"):
+                tool = bid[len("stop-"):]
+                self._safe(lambda t=tool: process.stop(t))
+            elif bid == "periph":
+                info = hardware.detect_all()
+                txt = (f"audio: {', '.join(c['plughw'] for c in info['audio'])}\n"
+                       f"cm108: {', '.join(d['hid'] for d in info['cm108']) or '-'}\n"
+                       f"seriali: {', '.join(info['serial']) or '-'}\n"
+                       f"usb: {'; '.join(info['usb'])}\n"
+                       f"audio_group: {info['audio_group']}")
+                self.query_one("#periphst", Static).update(txt)
+            elif bid == "ptt":
+                r = ptt.test_ptt(self.cfg, seconds=2.0)
+                self.query_one("#periphst", Static).update(
+                    ("PTT OK " if r["ok"] else "PTT FAIL ") + f"{r['method']}: {r['detail']}")
+            elif bid == "ptt-off":
+                r = ptt.release(self.cfg)
+                self.query_one("#periphst", Static).update(
+                    ("PTT OFF OK " if r["ok"] else "PTT OFF FAIL ") + f"{r['method']}: {r['detail']}")
+            elif bid == "tone":
+                r = ptt.test_tone(self.cfg, seconds=1.0)
+                self.query_one("#periphst", Static).update(
+                    ("TONE OK " if r["ok"] else "TONE FAIL ") + r["detail"])
+            elif bid == "mon-pause":
+                self.action_toggle_pause()
+            elif bid == "mon-clear":
+                self.action_clear_mon()
+            self.refresh_header()
 
     RadioApp(C.load_config()).run()
     return 0

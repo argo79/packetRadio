@@ -7,7 +7,7 @@ import threading
 
 from . import theme as T
 from .core import config as C
-from .core import gen, hardware, process, ptt, status
+from .core import gen, hardware, monitor, process, ptt, status
 
 
 def main() -> int:
@@ -73,7 +73,8 @@ def main() -> int:
     tabbar.pack(fill="x", padx=14, pady=(8, 0))
     content = tk.Frame(root, bg=T.BG)
     content.pack(fill="both", expand=True, padx=14, pady=6)
-    frames = {n: tk.Frame(content, bg=T.BG) for n in ("TOOLS", "PERIFERICHE", "CONFIGURAZIONE")}
+    frames = {n: tk.Frame(content, bg=T.BG)
+              for n in ("MONITOR", "TOOLS", "PERIFERICHE", "CONFIGURAZIONE")}
     tabbtns = {}
 
     def show(name: str) -> None:
@@ -85,7 +86,7 @@ def main() -> int:
             b.configure(fg=T.ORANGE if active else T.FG,
                         highlightbackground=T.ORANGE if active else T.BORDER)
 
-    for n in ("TOOLS", "PERIFERICHE", "CONFIGURAZIONE"):
+    for n in ("MONITOR", "TOOLS", "PERIFERICHE", "CONFIGURAZIONE"):
         b = tk.Button(tabbar, text=n, command=lambda x=n: show(x), bg=T.PANEL, **BTN)
         b.pack(side="left", padx=(0, 6))
         tabbtns[n] = b
@@ -179,6 +180,59 @@ def main() -> int:
     pbtn("PTT OFF", do_ptt_off, T.ORANGE)
     pbtn("TEST AUDIO (1s)", do_tone)
 
+    # ================= MONITOR =================
+    mf = frames["MONITOR"]
+    mbar = tk.Frame(mf, bg=T.BG)
+    mbar.pack(fill="x", pady=2)
+    montxt = tk.Text(mf, bg=T.PANEL, fg=T.FG, font=T.SMALL, relief="flat", bd=0, wrap="none")
+    montxt.pack(fill="both", expand=True, pady=4)
+    montxt.tag_configure("rx", foreground=T.FG)
+    montxt.tag_configure("tx", foreground=T.ORANGE)
+    montxt.tag_configure("err", foreground=T.RED)
+    montxt.tag_configure("info", foreground=T.DIM)
+    montxt.tag_configure("sel", background="#123014")
+    mon_state = {"paused": False, "tail": None}
+
+    def mon_clear() -> None:
+        montxt.delete("1.0", "end")
+
+    def mon_toggle() -> None:
+        mon_state["paused"] = not mon_state["paused"]
+        log("monitor " + ("IN PAUSA" if mon_state["paused"] else "live"))
+
+    tk.Button(mbar, text="PAUSA/RIPRENDI", command=mon_toggle, bg=T.PANEL, fg=T.ORANGE,
+              activebackground=T.ORANGE, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+    tk.Button(mbar, text="CLEAR", command=mon_clear, bg=T.PANEL, fg=T.FG,
+              activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+
+    def mon_select(event) -> None:
+        ln = montxt.index(f"@{event.x},{event.y}").split(".")[0]
+        montxt.tag_remove("sel", "1.0", "end")
+        montxt.tag_add("sel", f"{ln}.0", f"{ln}.end")
+        montxt.see(f"{ln}.0")
+
+    montxt.bind("<Button-1>", mon_select)
+
+    def _mon_add(line: str) -> None:
+        kind = monitor.classify(line)
+        montxt.insert("end", line + "\n", kind)
+        if int(montxt.index("end-1c").split(".")[0]) > 800:
+            montxt.delete("1.0", "100.0")
+        montxt.see("end")
+
+    def mon_poll() -> None:
+        try:
+            if not mon_state["paused"]:
+                if mon_state["tail"] is None:
+                    mon_state["tail"] = monitor.LogTail()
+                    for line in mon_state["tail"].last_lines(200):
+                        _mon_add(line)
+                else:
+                    for line in mon_state["tail"].read_new():
+                        _mon_add(line)
+        finally:
+            root.after(700, mon_poll)
+
     # ================= CONFIGURAZIONE =================
     cf = frames["CONFIGURAZIONE"]
     vars: dict[str, tk.Variable] = {}
@@ -243,10 +297,25 @@ def main() -> int:
         res = gen.generate_all(cfg)
         return "; ".join(f"{'scritto' if ch else 'ok'} {p.name}" for p, ch in res)
 
+    def import_cfg() -> None:
+        from .core import importer
+        importer.import_into(cfg)
+        C.save_config(cfg)
+        for key, _ in FIELDS:
+            v = C.get(cfg, key)
+            vars[key].set("" if v is None else str(v))
+        for key in BOOLS:
+            vars[key].set(bool(C.get(cfg, key)))
+        ident_lbl.configure(text=ident())
+        log("importati i valori dai file esistenti nel profilo")
+
     tk.Button(cbar, text="SALVA CONFIG", command=save_cfg, bg=T.PANEL, fg=T.FG,
               activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
-    tk.Button(cbar, text="GENERA FILE", command=lambda: act(do_gen), bg=T.PANEL, fg=T.ORANGE,
-              activebackground=T.ORANGE, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+    tk.Button(cbar, text="SALVA & RIGENERA", command=lambda: (save_cfg(), act(do_gen)),
+              bg=T.PANEL, fg=T.ORANGE, activebackground=T.ORANGE, activeforeground=T.BG,
+              **BTN).pack(side="left", padx=(0, 6))
+    tk.Button(cbar, text="IMPORTA DAI FILE", command=import_cfg, bg=T.PANEL, fg=T.FG,
+              activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
 
     # ---------- refresh ----------
     def refresh_once() -> None:
@@ -275,10 +344,11 @@ def main() -> int:
         finally:
             root.after(1500, refresh)
 
-    show("TOOLS")
+    show("MONITOR")
     do_detect()
     refresh_once()
     log("packetRadio Control pronto.")
+    root.after(700, mon_poll)
     root.after(1500, refresh)
     root.mainloop()
     return 0

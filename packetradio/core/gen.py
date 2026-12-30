@@ -78,16 +78,19 @@ def render_direwolf(cfg: dict) -> str:
         "AGWPORT   8000",
     ]
     if ap.get("enabled"):
-        out += [
-            f"IGSERVER  {ap['igserver']}",
-            f"IGLOGIN   {i['callsign']} {i.get('aprs_passcode','')}",
-            "IGTXLIMIT 6 10",
-            'PBEACON sendto=IG delay=0:30 every=60:00 symbol="igate" overlay=R '
-            f'lat={ap["lat"]} long={ap["lon"]} comment="{i["callsign"]} {ap["comment"]}"',
-        ]
+        out.append(f"IGSERVER  {ap['igserver']}")
+        passcode = str(i.get("aprs_passcode") or "").strip()
+        if passcode:
+            out.append(f"IGLOGIN   {i['callsign']} {passcode}")
+        else:
+            out.append("# IGLOGIN omesso: passcode APRS mancante nel profilo "
+                       "(impostalo o lancia 'packetradio import')")
+        out.append("IGTXLIMIT 6 10")
+        out.append('PBEACON sendto=IG delay=0:30 every=60:00 symbol="igate" overlay=R '
+                   f'lat={ap["lat"]} long={ap["lon"]} comment="{mycall_aprs} {ap["comment"]}"')
         if ap.get("beacon_rf"):
             out.append('PBEACON delay=1 every=30 overlay=R symbol="igate" '
-                       f'lat={ap["lat"]} long={ap["lon"]} comment="{i["callsign"]} {ap["comment"]}"')
+                       f'lat={ap["lat"]} long={ap["lon"]} comment="{mycall_aprs} {ap["comment"]}"')
     return "\n".join(out) + "\n"
 
 
@@ -191,26 +194,68 @@ def targets(cfg: dict) -> dict:
     }
 
 
-def generate_all(cfg: dict) -> list[tuple[Path, bool]]:
-    """Rigenera tutti i file personali dal profilo. Ritorna [(path, cambiato)]."""
+def render_all(cfg: dict) -> dict:
+    """Calcola il contenuto di tutti i file personali (senza scrivere)."""
     t = targets(cfg)
-    result: list[tuple[Path, bool]] = [
-        (t["direwolf"], _write_if_changed(t["direwolf"], render_direwolf(cfg))),
-        (t["direwolf2400"], _write_if_changed(t["direwolf2400"], render_direwolf_packet2400(cfg))),
-        (t["packetnet"], _write_if_changed(t["packetnet"], render_packetnet(cfg))),
-    ]
     existing = None
     if t["pat"].is_file():
         try:
             existing = json.loads(t["pat"].read_text(encoding="utf-8"))
         except (ValueError, OSError):
             existing = None
-    pat_text = json.dumps(render_pat(cfg, existing), indent=2) + "\n"
-    changed = _write_if_changed(t["pat"], pat_text)
-    try:
-        os.chmod(t["pat"], 0o600)
-    except OSError:
-        pass
-    result.append((t["pat"], changed))
-    result.append((t["reticulum"], _write_if_changed(t["reticulum"], render_reticulum(cfg))))
+    return {
+        t["direwolf"]: render_direwolf(cfg),
+        t["direwolf2400"]: render_direwolf_packet2400(cfg),
+        t["packetnet"]: render_packetnet(cfg),
+        t["pat"]: json.dumps(render_pat(cfg, existing), indent=2) + "\n",
+        t["reticulum"]: render_reticulum(cfg),
+    }
+
+
+def _backup(paths) -> "Path | None":
+    """Copia i file esistenti in ~/.local/state/packetradio/backup/<stamp>/."""
+    import shutil
+    import time
+    from .config import STATE_DIR
+    dest = STATE_DIR / "backup" / time.strftime("%Y%m%d-%H%M%S")
+    saved = False
+    for p in paths:
+        p = Path(p)
+        if p.is_file():
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, dest / p.name)
+            saved = True
+    return dest if saved else None
+
+
+def generate_all(cfg: dict, dry_run: bool = False, backup: bool = True):
+    """Rigenera i file personali dal profilo.
+
+    dry_run=True: non scrive; ritorna {path: (vecchio, nuovo)}.
+    altrimenti: backup automatico; ritorna [(path, cambiato)].
+    """
+    contents = render_all(cfg)
+    if dry_run:
+        diffs = {}
+        for p, new in contents.items():
+            old = ""
+            if Path(p).is_file():
+                try:
+                    old = Path(p).read_text(encoding="utf-8")
+                except OSError:
+                    old = ""
+            diffs[Path(p)] = (old, new)
+        return diffs
+    if backup:
+        _backup(contents.keys())
+    result = []
+    for p, text in contents.items():
+        p = Path(p)
+        changed = _write_if_changed(p, text)
+        if p.name == "config.json" and p.parent.name == "pat":
+            try:
+                os.chmod(p, 0o600)
+            except OSError:
+                pass
+        result.append((p, changed))
     return result

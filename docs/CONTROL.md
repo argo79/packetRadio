@@ -60,6 +60,11 @@ python3 -m packetradio gen
 ```
 (override del repo per test: `PACKETRADIO_ROOT=/tmp/x`).
 
+> **Regola**: il profilo è la sorgente; questi file sono **generati** (non si
+> modificano a mano). `gen` fa **backup** in `~/.local/state/packetradio/backup/`,
+> `--dry-run` mostra il diff, e non scrive `IGLOGIN` se il passcode è vuoto.
+> `packetradio import` riporta nel profilo i valori già presenti nei file esistenti.
+
 ## Comandi CLI principali
 
 | Comando | Cosa fa |
@@ -73,43 +78,51 @@ python3 -m packetradio gen
 | `packetradio ptt-test [--seconds N]` | test PTT (HID diretto CM108 o `rigctl`); **rilascia sempre** il PTT a fine test |
 | `packetradio ptt-off` | forza PTT OFF (GPIO basso) — sblocca la radio se il PTT resta chiuso |
 | `packetradio tone [--seconds N]` | tono di test (1 kHz) sulla scheda audio configurata |
-| `packetradio gen` | rigenera i config personali dal profilo |
+| `packetradio import` | importa i valori dai file esistenti (direwolf/packetnet/pat/reticulum) nel profilo |
+| `packetradio gen` | rigenera i config personali dal profilo (backup automatico) |
+| `packetradio gen --dry-run` | mostra il diff senza scrivere nulla |
 | `packetradio config ...` | mostra/modifica il profilo |
 | `packetradio gui` / `tui` | apre la dashboard desktop / terminale |
 
-## GUI desktop (tema cyber) — 3 sezioni
+## GUI desktop (tema cyber) — 4 sezioni
 
 Tema: nero + verde neon `#00ff9c` + arancio fluo `#ff7a00`, font monospace.
-In alto le schede **TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
+Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
+
+**MONITOR** (live)
+- tail di `/tmp/direwolf-$USER.log` con **colori**: RX verde, TX arancio, errori
+  rossi, info grigie; **PAUSA/RIPRENDI**, **CLEAR**, **click su una riga = selezione**
+  (evidenziata).
 
 **TOOLS (avvia/ferma)**
-- **Direwolf** con scelta esplicita della modalità: pulsanti **APRS 1200** e
-  **PACKET 2400** (+ **STOP**). LED stato: AGWPE:8000, KISS:8001.
-- **Pat** (Winlink), **rnsd** (Reticulum), **YAAC**, con START/STOP e LED.
-- **ax0** (packet IP) stato indirizzo.
+- **Direwolf** con scelta esplicita: pulsanti **APRS 1200** e **PACKET 2400** (+ **STOP**).
+- **Pat**, **rnsd**, **YAAC** con START/STOP e LED; stato `ax0`.
 
 **PERIFERICHE (rileva + testa)**
-- **RILEVA**: schede audio (`aplay -l`), CM108 GPIO/hidraw (`cm108`), seriali
-  (`/dev/ttyUSB*`/`ttyACM*`), USB radio/TNC (`lsusb`), gruppo `audio`, strumenti.
+- **RILEVA**: schede audio (`aplay -l`), CM108 GPIO/hidraw (`cm108`), seriali,
+  USB radio/TNC (`lsusb`), gruppo `audio`, strumenti.
 - **TEST PTT (2s)**: fa trasmettere la radio (HID diretto CM108: report 5 byte
   `[0,0,data,mask,0]`, GPIO3) e **rilascia sempre** il PTT (ON → sleep → OFF in `finally`).
 - **PTT OFF**: forza GPIO basso (sblocco d'emergenza se il PTT resta chiuso).
-- **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata (`aplay`).
-- Riga riepilogo: scheda, modem, PTT, trasporto.
+- **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata.
 
 **CONFIGURAZIONE**
-- Form modificabile (nominativo, ssid, locator, passcode, scheda audio, modem,
-  PTT, hidraw, trasporto, IP/subnet/ssid/peer, engine/agwpe Pat, ecc. + checkbox
-  `aprs.enabled`, `winlink.listen_ax25`, `reticulum.enabled`).
-- **SALVA CONFIG** → `~/.config/packetradio/config.json`; **GENERA FILE** → riscrive
-  i file personali dal profilo.
+- Form modificabile (nominativo, passcode, scheda, modem, PTT, trasporto, IP/peer,
+  engine Pat, ... + checkbox).
+- **SALVA CONFIG** → `~/.config/packetradio/config.json`;
+  **SALVA & RIGENERA** (salva + `gen` con backup); **IMPORTA DAI FILE** (legge i
+  valori esistenti → profilo).
 
-Lo stato si aggiorna ogni 1.5 s; l'avvio di Pat usa `GZIP_EXPERIMENT=0`.
+## TUI (Textual) — layout futuristico
 
-## TUI (Textual)
-
-Stessa dashboard in terminale: Start/Stop per tool, **DW 1200** / **DW 2400**,
-**PTT TEST**, **PTT OFF**, **PERIF** (rileva); `[q]` esci · `[r]` aggiorna · `[g]` rigenera config.
+Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 tab:
+- **MONITOR** (default): righe live colorate (RX verde / TX arancio / errori rossi
+  / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
+  `c` = clear, `r` = aggiorna, `g` = genera config.
+- **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · YAAC.
+- **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
+- **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,
+  packet IP, Winlink, Reticulum), con `*** MANCANTE ***` sui campi critici vuoti.
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

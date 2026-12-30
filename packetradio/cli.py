@@ -52,9 +52,36 @@ def cmd_config(args, cfg) -> int:
 
 
 def cmd_gen(args, cfg) -> int:
+    if getattr(args, "dry_run", False):
+        import difflib
+        diffs = gen.generate_all(cfg, dry_run=True)
+        any_diff = False
+        for p, (old, new) in diffs.items():
+            if old == new:
+                continue
+            any_diff = True
+            d = difflib.unified_diff(old.splitlines(), new.splitlines(),
+                                     fromfile=f"a/{p.name}", tofile=f"b/{p.name}", lineterm="")
+            print("\n".join(d))
+        if not any_diff:
+            print("nessuna differenza: i file sono gia' allineati al profilo")
+        return 0
     res = gen.generate_all(cfg)
     for path, changed in res:
         print(f"  {'scritto' if changed else 'invariato'}  {path}")
+    return 0
+
+
+def cmd_import(args, cfg) -> int:
+    from .core import importer
+    importer.import_into(cfg)
+    p = C.save_config(cfg)
+    ident = cfg.get("identity", {})
+    print(f"profilo aggiornato dai file esistenti -> {p}")
+    print(f"  callsign={ident.get('callsign')}  passcode={ident.get('aprs_passcode')}  "
+          f"locator={ident.get('locator')}  callsign_aprs={ident.get('callsign_aprs')}")
+    print(f"  audio={cfg['audio'].get('device')}  modem={cfg['audio'].get('modem')}  "
+          f"ptt={cfg['audio'].get('ptt')}")
     return 0
 
 
@@ -171,7 +198,9 @@ def build_parser() -> argparse.ArgumentParser:
     cg = csub.add_parser("get"); cg.add_argument("key")
     cs = csub.add_parser("set"); cs.add_argument("key"); cs.add_argument("value")
 
-    sub.add_parser("gen", help="rigenera i config personali dal profilo")
+    sp = sub.add_parser("gen", help="rigenera i config personali dal profilo")
+    sp.add_argument("--dry-run", action="store_true", help="mostra le differenze senza scrivere")
+    sub.add_parser("import", help="importa i valori dai file esistenti nel profilo")
     sub.add_parser("tools", help="elenco tool e stato")
     sub.add_parser("up", help="avvia direwolf (+ autostart)")
     sub.add_parser("down", help="ferma tutti i tool")
@@ -198,7 +227,7 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     cfg = C.load_config()
     handlers = {
-        "status": cmd_status, "config": cmd_config, "gen": cmd_gen,
+        "status": cmd_status, "config": cmd_config, "gen": cmd_gen, "import": cmd_import,
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,

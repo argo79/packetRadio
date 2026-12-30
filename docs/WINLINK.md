@@ -70,6 +70,47 @@ pat read                      # leggi i messaggi in mailbox
 - La sessione packet gira **sulla frequenza su cui è la radio**: l'RMS deve essere
   in portata. La radio va sintonizzata sul canale packet del RMS.
 
+## P2P (Pat ↔ Pat, senza internet)
+
+Collegamento diretto tra due Pat (es. i tuoi due PC con radio + Digirig), senza RMS/CMS.
+Uno fa da **listener** (aspetta), l'altro da **client**.
+
+**Prerequisiti (entrambi i lati):**
+- Stessa frequenza e stesso **MODEM** (es. 2400 QPSK) sulle due radio.
+- `ax25.engine = "agwpe"` e `agwpe.addr = "localhost:8000"` (AGWPE di Direwolf attivo).
+- `"listen": ["ax25"]` nella config del lato che ascolta.
+
+**Lato listener** (es. `mycall` = `IU3IOK-5`):
+```bash
+pat listen      # solo listener: stampa "Listening for incoming traffic on ax25..."
+# oppure
+pat http        # web UI + listener (se listen: ["ax25"] è in config)
+```
+Deve comparire `Listening for incoming traffic on ax25...` + `AGWPE TNC (...) initialized`.
+
+**Lato client** (es. `IU3IOK`):
+```bash
+pat connect ax25:///IU3IOK-5     # oppure un alias: pat connect p2p
+```
+
+**Regole importanti**
+- Il nominativo del listener deve essere **esattamente** quello usato nella URL
+  (SSID compreso): `ax25:///IU3IOK-5`.
+- I due lati devono avere nominativi **distinti** (SSID diversi: `IU3IOK` vs
+  `IU3IOK-5`); niente stesso nominativo su due stazioni.
+- Il client si connette al nominativo **su cui il listener ascolta** (il suo `mycall`),
+  non ad altri SSID.
+- Alias: in `~/.config/pat/config.json` → `"connect_aliases"` aggiungi
+  `"p2p": "ax25+agwpe:///IU3IOK-5"`.
+
+**Troubleshooting**
+
+| Sintomo | Causa probabile | Rimedio |
+|---|---|---|
+| `Unable to establish connection ... DISCONNECTED RETRYOUT` | nessun nodo in aria a quel nominativo, o frequenza/MODEM diversi | controlla nominativo, frequenza e MODEM (1200 vs 2400) su entrambe le radio |
+| `Connected to XXX (AX.25)` e **subito** `Exchange failed: connection lost` | il peer accetta a livello AX.25 ma **non ha Pat in ascolto** (o `ax25.engine` sbagliato, es. `linux` dopo `pat init`) | sul peer: `pat listen` (o `pat http` con `listen:["ax25"]`) e `engine:"agwpe"`; verifica che stampi `Listening for incoming traffic on ax25...` |
+| il peer chiama `TUOCALL-1`/`-2` ma nessuno risponde | il listener ascolta su un altro SSID (il suo `mycall`) | chiama il nominativo registrato dal listener (es. `TUOCALL` o quello configurato) |
+
 ## Note
 
 - `~/.config/pat/config.json` è **locale** all'utente (fuori dal repo), quindi la

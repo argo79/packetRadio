@@ -242,7 +242,7 @@ install_configs() {
   local cdir="${SCRIPT_DIR}/configs"
   copy_template "$cdir/direwolf.conf.example"             "$HOME/direwolf.conf"
   copy_template "$cdir/direwolf-packet-2400.conf.example" "$cdir/direwolf-packet-2400.conf"
-  copy_template "$cdir/pat-config.json.example"           "$HOME/.wl2k/config.json"
+  copy_template "$cdir/pat-config.json.example"           "$HOME/.config/pat/config.json"
   copy_template "$cdir/packetnet.conf.example"            "$cdir/packetnet.conf"
   info "Reticulum: aggiungi configs/reticulum-kiss-interface.txt.example a ~/.reticulum/config (cambiando il callsign)."
 }

@@ -44,3 +44,11 @@ Flusso d'uso:
 - **2400 baud**: `start_packet --packet2400` (radio su 144.300) + `sudo configs/ax25_up.sh` (auto-rileva 2400).
 
 Note: nessun gateway/tunnel AMPRNet (solo RF); 2400 QPSK è audio → ok col Digirig. Per riabilitare multicast/broadcast (es. `mcast_test.py`) metti `FILTER_MULTICAST=0`.
+
+## Winlink / Pat (email su packet)
+
+- Guida completa: [`docs/WINLINK.md`](docs/WINLINK.md).
+- `setup_packet.sh` installa `pat` e crea `~/.config/pat/config.json` dal template `configs/pat-config.json.example`.
+- Config: `pat init` (interattivo) oppure `pat configure`; imposta `mycall`, `secure_login_password` (password Winlink) e `locator`. `ax25.engine = "agwpe"` → AGWPE di Direwolf (`localhost:8000`).
+- Uso: `pat http` (web UI su http://localhost:8080), `pat rmslist -m ax25 -b 2m`, `pat connect ax25:///RMCALL`.
+- `start_packet --pat` avvia anche la web UI di Pat.

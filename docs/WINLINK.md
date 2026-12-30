@@ -78,7 +78,8 @@ Uno fa da **listener** (aspetta), l'altro da **client**.
 **Prerequisiti (entrambi i lati):**
 - Stessa frequenza e stesso **MODEM** (es. 2400 QPSK) sulle due radio.
 - `ax25.engine = "agwpe"` e `agwpe.addr = "localhost:8000"` (AGWPE di Direwolf attivo).
-- `"listen": ["ax25"]` nella config del lato che ascolta.
+- `"listen": ["ax25"]` nella config di **ogni** lato che deve poter ricevere connessioni
+  in ingresso (il template e `pat-setup.sh` ora lo impostano di default).
 
 **Lato listener** (es. `mycall` = `IU3IOK-5`):
 ```bash
@@ -110,6 +111,7 @@ pat connect ax25:///IU3IOK-5     # oppure un alias: pat connect p2p
 | `Unable to establish connection ... DISCONNECTED RETRYOUT` | nessun nodo in aria a quel nominativo, o frequenza/MODEM diversi | controlla nominativo, frequenza e MODEM (1200 vs 2400) su entrambe le radio |
 | `Connected to XXX (AX.25)` e **subito** `Exchange failed: connection lost` | il peer accetta a livello AX.25 ma **non ha Pat in ascolto** (o `ax25.engine` sbagliato, es. `linux` dopo `pat init`) | sul peer: `pat listen` (o `pat http` con `listen:["ax25"]`) e `engine:"agwpe"`; verifica che stampi `Listening for incoming traffic on ax25...` |
 | il peer chiama `TUOCALL-1`/`-2` ma nessuno risponde | il listener ascolta su un altro SSID (il suo `mycall`) | chiama il nominativo registrato dal listener (es. `TUOCALL` o quello configurato) |
+| Pat mostra **"Ready"** invece di `Listening for incoming traffic on ax25...` | `"listen"` non contiene `"ax25"` (es. `[]` dal vecchio template) → non accetta connessioni | metti `"listen": ["ax25"]` (o `configs/pat-setup.sh` rispondendo Sì) e ricarica/riavvia Pat |
 
 > Nota: in `~/.local/state/pat/pat.log` deve comparire
 > `Listening for incoming traffic on ax25...` (e `AGWPE TNC (...) initialized`).

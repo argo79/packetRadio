@@ -10,7 +10,7 @@
   "connect_aliases": {
     "telnet": "telnet://{mycall}:CMSTelnet@cms.winlink.org:8772/wl2k"
   },
-  "listen": [],
+  "listen": ["ax25"],
   "hamlib_rigs": {},
   "ax25": {
     "engine": "agwpe",

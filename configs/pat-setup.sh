@@ -58,9 +58,12 @@ case "$choice" in
   *) echo "[!] scelta non valida"; exit 2 ;;
 esac
 
+ask "Accettare connessioni Winlink P2P in ingresso (listen ax25)? (S/n)" "S"; listen_ans="$REPLY"
+case "$listen_ans" in [nN]*) PAT_LISTEN="0" ;; *) PAT_LISTEN="1" ;; esac
+
 export PAT_MYCALL="$mycall" PAT_LOCATOR="$locator" PAT_PW="${pw:-}" PAT_HTTP="$http_addr"
 export PAT_ENGINE PAT_AGWPE_ADDR PAT_SERIAL_PATH PAT_SERIAL_BAUD PAT_HBAUD
-export PAT_AX25_LINUX_PORT PAT_ARDOP_ADDR PAT_VARAFM_ADDR PAT_VARAHF_ADDR PAT_PACTOR_PATH PAT_PACTOR_BAUD
+export PAT_AX25_LINUX_PORT PAT_ARDOP_ADDR PAT_VARAFM_ADDR PAT_VARAHF_ADDR PAT_PACTOR_PATH PAT_PACTOR_BAUD PAT_LISTEN
 
 python3 - "$TEMPLATE" "$TARGET" <<'PY'
 import json, os, sys
@@ -78,6 +81,8 @@ cfg["locator"] = env("PAT_LOCATOR", cfg.get("locator", ""))
 if env("PAT_PW"): cfg["secure_login_password"] = env("PAT_PW")
 cfg["http_addr"] = env("PAT_HTTP", cfg.get("http_addr", "localhost:8080"))
 if env("PAT_ENGINE"): cfg.setdefault("ax25", {})["engine"] = env("PAT_ENGINE")
+if env("PAT_LISTEN") == "1": cfg["listen"] = ["ax25"]
+elif env("PAT_LISTEN") == "0": cfg["listen"] = []
 if env("PAT_AGWPE_ADDR"): cfg.setdefault("agwpe", {})["addr"] = env("PAT_AGWPE_ADDR")
 if env("PAT_SERIAL_PATH"): cfg.setdefault("serial-tnc", {})["path"] = env("PAT_SERIAL_PATH")
 if env("PAT_SERIAL_BAUD"): cfg.setdefault("serial-tnc", {})["serial_baud"] = int(env("PAT_SERIAL_BAUD"))

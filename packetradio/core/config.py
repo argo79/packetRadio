@@ -82,7 +82,7 @@ DEFAULTS: dict = {
         "enabled": False,
         "kiss_speed": 1200,
     },
-    "ui": {"theme": "cyber"},
+    "ui": {"theme": "cyber", "lang": "it"},
     "tools": {"autostart": ["direwolf"]},
 }
 

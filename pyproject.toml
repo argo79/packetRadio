@@ -18,3 +18,6 @@ packetradio = "packetradio.cli:main"
 
 [tool.setuptools]
 packages = ["packetradio", "packetradio.core"]
+
+[tool.setuptools.package-data]
+packetradio = ["locales/*.json"]

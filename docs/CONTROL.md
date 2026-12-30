@@ -88,6 +88,7 @@ python3 -m packetradio gen
 | `packetradio ptt-off` | forza PTT OFF (GPIO basso) — sblocca la radio se il PTT resta chiuso |
 | `packetradio tone [--seconds N]` | tono di test (1 kHz) sulla scheda audio configurata |
 | `packetradio ax25 up\|down\|status` | AX.25 / packet IP (`ax0`): attiva / disattiva via `configs/ax25_up.sh` (sudo) |
+| `packetradio lang [it\|en\|ru]` | mostra/imposta la lingua dell'interfaccia (`ui.lang`) |
 | `packetradio import` | importa i valori dai file esistenti (direwolf/packetnet/pat/reticulum) nel profilo |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
 | `packetradio gen --overwrite` | sovrascrive i file esistenti (con backup automatico) |
@@ -135,6 +136,16 @@ Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 
 - **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,
   packet IP, Winlink, Reticulum), con `*** MANCANTE ***` sui campi critici vuoti.
+
+## Multilingua (i18n) e tooltip
+
+- Lingue **it / en / ru** con chiavi in `packetradio/locales/{it,en,ru}.json`.
+- Lingua da `ui.lang` nel profilo (default `it`); override con `PACKETRADIO_LANG=en`.
+- `packetradio lang` mostra la lingua; `packetradio lang en|ru|it` la imposta.
+- **GUI**: etichette e pulsanti tradotti; le 3 spunte in CONFIGURAZIONE hanno
+  **descrizione + tooltip** (`config.aprs_enabled`, `config.winlink_listen_ax25`,
+  `config.reticulum_enabled` + `.hint`).
+- **TUI**: tab, hint e voci CONFIG tradotte (descrittori per i tre toggle).
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

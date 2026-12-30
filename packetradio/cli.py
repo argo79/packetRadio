@@ -165,6 +165,19 @@ def cmd_ptt(args, cfg) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_lang(args, cfg) -> int:
+    from . import i18n
+    if not args.code:
+        i18n.set_lang(cfg.get("ui", {}).get("lang"))
+        print(f"lingua: {i18n.current()}  |  disponibili: {', '.join(i18n.LANGUAGES)}")
+        return 0
+    code = i18n.set_lang(args.code)
+    C.set_value(cfg, "ui.lang", code)
+    C.save_config(cfg)
+    print(f"lingua impostata: {code} ({i18n.LANGUAGES.get(code, code)})")
+    return 0
+
+
 def cmd_ax25(args, cfg) -> int:
     from .core import ax25
     if args.action == "status":
@@ -234,6 +247,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("ptt-off", help="forza PTT OFF (sblocca la radio)")
     sp = sub.add_parser("ax25", help="AX.25 / packet IP (ax0): up|down|status")
     sp.add_argument("action", choices=["up", "down", "status"])
+    sp = sub.add_parser("lang", help="lingua interfaccia (it|en|ru)")
+    sp.add_argument("code", nargs="?", choices=["it", "en", "ru"])
 
     sub.add_parser("tui", help="avvia la TUI (Textual)")
     sub.add_parser("gui", help="avvia la GUI desktop (Tkinter)")
@@ -248,7 +263,7 @@ def main(argv=None) -> int:
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
-        "ax25": cmd_ax25,
+        "ax25": cmd_ax25, "lang": cmd_lang,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

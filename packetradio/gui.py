@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import threading
 
+from . import i18n
 from . import theme as T
 from .core import config as C
 from .core import gen, hardware, monitor, process, ptt, status
@@ -18,6 +19,8 @@ def main() -> int:
         return 1
 
     cfg = C.load_config()
+    i18n.set_lang(cfg.get("ui", {}).get("lang"))
+    t = i18n.t
 
     def ident() -> str:
         return C.call_with_ssid(cfg["identity"].get("callsign"), cfg["identity"].get("ssid"))
@@ -28,7 +31,7 @@ def main() -> int:
         print(f"Impossibile aprire la GUI (serve un display): {e}")
         return 1
 
-    root.title("packetRadio CONTROL")
+    root.title(t("app.title"))
     root.configure(bg=T.BG)
     root.geometry("1040x780")
     root.minsize(960, 620)
@@ -36,10 +39,37 @@ def main() -> int:
     BTN = dict(relief="flat", bd=0, font=T.SMALL, cursor="hand2",
                highlightthickness=1, highlightbackground=T.FG)
 
+    class _Tooltip:
+        def __init__(self, widget, text):
+            self.widget = widget
+            self.text = text
+            self.tip = None
+            widget.bind("<Enter>", self._show, add="+")
+            widget.bind("<Leave>", self._hide, add="+")
+
+        def _show(self, _ev=None):
+            if self.tip or not self.text:
+                return
+            x = self.widget.winfo_rootx() + 18
+            y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
+            self.tip = tk.Toplevel(self.widget)
+            self.tip.wm_overrideredirect(True)
+            self.tip.wm_geometry(f"+{x}+{y}")
+            tk.Label(self.tip, text=self.text, bg=T.PANEL, fg=T.FG, font=T.SMALL,
+                     justify="left", padx=6, pady=3, wraplength=460, relief="flat",
+                     highlightthickness=1, highlightbackground=T.ORANGE).pack()
+
+        def _hide(self, _ev=None):
+            if self.tip:
+                self.tip.destroy()
+                self.tip = None
+
+    Tooltip = _Tooltip
+
     # ---------- header ----------
     hdr = tk.Frame(root, bg=T.BG)
     hdr.pack(fill="x", padx=14, pady=(12, 0))
-    tk.Label(hdr, text="<> packetRadio CONTROL <>", bg=T.BG, fg=T.ORANGE, font=T.TITLE).pack(side="left")
+    tk.Label(hdr, text=f"<> {t('app.title')} <>", bg=T.BG, fg=T.ORANGE, font=T.TITLE).pack(side="left")
     ident_lbl = tk.Label(hdr, text=ident(), bg=T.BG, fg=T.FG, font=T.TITLE)
     ident_lbl.pack(side="right")
     tk.Label(root, text="─" * 138, bg=T.BG, fg=T.BORDER).pack(fill="x")
@@ -73,6 +103,8 @@ def main() -> int:
     tabbar.pack(fill="x", padx=14, pady=(8, 0))
     content = tk.Frame(root, bg=T.BG)
     content.pack(fill="both", expand=True, padx=14, pady=6)
+    TABKEY = {"MONITOR": "tabs.monitor", "TOOLS": "tabs.tools",
+              "PERIFERICHE": "tabs.peripherals", "CONFIGURAZIONE": "tabs.config"}
     frames = {n: tk.Frame(content, bg=T.BG)
               for n in ("MONITOR", "TOOLS", "PERIFERICHE", "CONFIGURAZIONE")}
     tabbtns = {}
@@ -87,7 +119,7 @@ def main() -> int:
                         highlightbackground=T.ORANGE if active else T.BORDER)
 
     for n in ("MONITOR", "TOOLS", "PERIFERICHE", "CONFIGURAZIONE"):
-        b = tk.Button(tabbar, text=n, command=lambda x=n: show(x), bg=T.PANEL, **BTN)
+        b = tk.Button(tabbar, text=t(TABKEY[n]), command=lambda x=n: show(x), bg=T.PANEL, **BTN)
         b.pack(side="left", padx=(0, 6))
         tabbtns[n] = b
 
@@ -111,14 +143,14 @@ def main() -> int:
         return b
 
     fr = card(tf, "direwolf", "Direwolf")
-    small_btn(fr, "STOP", lambda: act(process.stop, "direwolf"), T.ORANGE)
-    small_btn(fr, "PACKET 2400", lambda: act(process.start_direwolf, cfg, "2400"))
-    small_btn(fr, "APRS 1200", lambda: act(process.start_direwolf, cfg, "aprs"))
+    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "direwolf"), T.ORANGE)
+    small_btn(fr, t("btn.packet2400"), lambda: act(process.start_direwolf, cfg, "2400"))
+    small_btn(fr, t("btn.aprs1200"), lambda: act(process.start_direwolf, cfg, "aprs"))
 
     for key in ("pat", "rnsd", "yaac"):
         fr = card(tf, key, process.TOOL_LABELS.get(key, key))
-        small_btn(fr, "STOP", lambda k=key: act(process.stop, k), T.ORANGE)
-        small_btn(fr, "START", lambda k=key: act(process.start, k, cfg))
+        small_btn(fr, t("btn.stop"), lambda k=key: act(process.stop, k), T.ORANGE)
+        small_btn(fr, t("btn.start"), lambda k=key: act(process.start, k, cfg))
 
     def do_ax25(action: str) -> str:
         from .core import ax25
@@ -126,8 +158,8 @@ def main() -> int:
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
 
     fr = card(tf, "ax25", "ax0 (packet IP)")
-    small_btn(fr, "DOWN", lambda: act(do_ax25, "down"), T.ORANGE)
-    small_btn(fr, "UP", lambda: act(do_ax25, "up"))
+    small_btn(fr, t("btn.down"), lambda: act(do_ax25, "down"), T.ORANGE)
+    small_btn(fr, t("btn.up"), lambda: act(do_ax25, "up"))
 
     # ================= PERIFERICHE =================
     pf = frames["PERIFERICHE"]
@@ -182,10 +214,10 @@ def main() -> int:
         r = ptt.release(cfg)
         log(("PTT OFF OK " if r["ok"] else "PTT OFF FAIL ") + f"{r['method']}: {r['detail']}")
 
-    pbtn("RILEVA", do_detect)
-    pbtn("TEST PTT (2s)", do_ptt, T.ORANGE)
-    pbtn("PTT OFF", do_ptt_off, T.ORANGE)
-    pbtn("TEST AUDIO (1s)", do_tone)
+    pbtn(t("btn.detect"), do_detect)
+    pbtn(t("btn.ptt_test"), do_ptt, T.ORANGE)
+    pbtn(t("btn.ptt_off"), do_ptt_off, T.ORANGE)
+    pbtn(t("btn.audio_test"), do_tone)
 
     # ================= MONITOR =================
     mf = frames["MONITOR"]
@@ -207,9 +239,9 @@ def main() -> int:
         mon_state["paused"] = not mon_state["paused"]
         log("monitor " + ("IN PAUSA" if mon_state["paused"] else "live"))
 
-    tk.Button(mbar, text="PAUSA/RIPRENDI", command=mon_toggle, bg=T.PANEL, fg=T.ORANGE,
+    tk.Button(mbar, text=t("btn.pause"), command=mon_toggle, bg=T.PANEL, fg=T.ORANGE,
               activebackground=T.ORANGE, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
-    tk.Button(mbar, text="CLEAR", command=mon_clear, bg=T.PANEL, fg=T.FG,
+    tk.Button(mbar, text=t("btn.clear"), command=mon_clear, bg=T.PANEL, fg=T.FG,
               activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
 
     def mon_select(event) -> None:
@@ -251,19 +283,19 @@ def main() -> int:
         "winlink.engine": ["agwpe", "linux", "serial-tnc"],
     }
     FIELDS = [
-        ("identity.callsign", "Nominativo"), ("identity.ssid", "SSID"),
-        ("identity.locator", "Locator"), ("identity.aprs_passcode", "Passcode APRS"),
-        ("audio.device", "Scheda audio (ADEVICE)"), ("audio.modem", "Modem (baud)"),
-        ("audio.ptt", "PTT"), ("audio.ptt_hid", "PTT hidraw (opz.)"),
-        ("transport.mode", "Trasporto"), ("packet_ip.ip", "IP nodo"),
-        ("packet_ip.subnet", "Subnet"), ("packet_ip.ssid", "SSID AX.25"),
-        ("packet_ip.peer_ip", "IP peer"), ("packet_ip.peer_callsign", "Callsign peer"),
-        ("winlink.engine", "Pat engine"), ("winlink.agwpe_addr", "AGWPE addr"),
+        ("identity.callsign", "f.identity.callsign"), ("identity.ssid", "f.identity.ssid"),
+        ("identity.locator", "f.identity.locator"), ("identity.aprs_passcode", "f.identity.aprs_passcode"),
+        ("audio.device", "f.audio.device"), ("audio.modem", "f.audio.modem"),
+        ("audio.ptt", "f.audio.ptt"), ("audio.ptt_hid", "f.audio.ptt_hid"),
+        ("transport.mode", "f.transport.mode"), ("packet_ip.ip", "f.packet_ip.ip"),
+        ("packet_ip.subnet", "f.packet_ip.subnet"), ("packet_ip.ssid", "f.packet_ip.ssid"),
+        ("packet_ip.peer_ip", "f.packet_ip.peer_ip"), ("packet_ip.peer_callsign", "f.packet_ip.peer_callsign"),
+        ("winlink.engine", "f.winlink.engine"), ("winlink.agwpe_addr", "f.winlink.agwpe_addr"),
     ]
     grid = tk.Frame(cf, bg=T.BG)
     grid.pack(fill="x", pady=4)
     for row, (key, label) in enumerate(FIELDS):
-        tk.Label(grid, text=label, bg=T.BG, fg=T.DIM, font=T.SMALL, anchor="w",
+        tk.Label(grid, text=t(label), bg=T.BG, fg=T.DIM, font=T.SMALL, anchor="w",
                  width=24).grid(row=row, column=0, sticky="w", pady=2)
         val = C.get(cfg, key)
         var = tk.StringVar(value="" if val is None else str(val))
@@ -279,13 +311,20 @@ def main() -> int:
                          highlightthickness=1, highlightbackground=T.BORDER)
         w.grid(row=row, column=1, sticky="w", pady=2)
 
+    BOOL_KEYS = {
+        "aprs.enabled": "config.aprs_enabled",
+        "winlink.listen_ax25": "config.winlink_listen_ax25",
+        "reticulum.enabled": "config.reticulum_enabled",
+    }
     row = len(FIELDS)
     for key in BOOLS:
         bvar = tk.BooleanVar(value=bool(C.get(cfg, key)))
         vars[key] = bvar
-        tk.Checkbutton(grid, text=key, variable=bvar, bg=T.BG, fg=T.FG, selectcolor=T.PANEL,
-                       activebackground=T.BG, activeforeground=T.FG, font=T.SMALL,
-                       highlightthickness=0).grid(row=row, column=0, columnspan=2, sticky="w")
+        ck = tk.Checkbutton(grid, text=t(BOOL_KEYS[key]), variable=bvar, bg=T.BG, fg=T.FG,
+                            selectcolor=T.PANEL, activebackground=T.BG, activeforeground=T.FG,
+                            font=T.SMALL, highlightthickness=0)
+        ck.grid(row=row, column=0, columnspan=2, sticky="w")
+        Tooltip(ck, t(BOOL_KEYS[key] + ".hint"))
         row += 1
 
     cbar = tk.Frame(cf, bg=T.BG)
@@ -316,12 +355,12 @@ def main() -> int:
         ident_lbl.configure(text=ident())
         log("importati i valori dai file esistenti nel profilo")
 
-    tk.Button(cbar, text="SALVA CONFIG", command=save_cfg, bg=T.PANEL, fg=T.FG,
+    tk.Button(cbar, text=t("btn.save"), command=save_cfg, bg=T.PANEL, fg=T.FG,
               activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
-    tk.Button(cbar, text="SALVA & RIGENERA", command=lambda: (save_cfg(), act(do_gen)),
+    tk.Button(cbar, text=t("btn.save_gen"), command=lambda: (save_cfg(), act(do_gen)),
               bg=T.PANEL, fg=T.ORANGE, activebackground=T.ORANGE, activeforeground=T.BG,
               **BTN).pack(side="left", padx=(0, 6))
-    tk.Button(cbar, text="IMPORTA DAI FILE", command=import_cfg, bg=T.PANEL, fg=T.FG,
+    tk.Button(cbar, text=t("btn.import"), command=import_cfg, bg=T.PANEL, fg=T.FG,
               activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
 
     # ---------- refresh ----------

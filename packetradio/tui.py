@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from rich.text import Text
 
+from . import i18n
 from .core import config as C
 from .core import ax25, gen, hardware, monitor, process, ptt, status
 
@@ -36,7 +37,7 @@ def cfg_text(cfg: dict) -> str:
         f"  mode          : {t['mode']}",
         f"  seriale       : {t['serial_port']} @ {t['serial_baud']}",
         "== APRS ==",
-        f"  enabled       : {ap['enabled']}",
+        f"  {i18n.t('config.aprs_enabled')}: {ap['enabled']}",
         f"  igserver      : {ap['igserver']}",
         f"  beacon_rf     : {ap['beacon_rf']}",
         f"  posizione     : {ap['lat']} {ap['lon']}",
@@ -48,10 +49,10 @@ def cfg_text(cfg: dict) -> str:
         "== WINLINK (Pat) ==",
         f"  engine        : {w['engine']}",
         f"  agwpe         : {w['agwpe_addr']}",
-        f"  listen_ax25   : {w['listen_ax25']}",
+        f"  {i18n.t('config.winlink_listen_ax25')}: {w['listen_ax25']}",
         f"  password      : {'set' if w.get('password') else '*** MANCANTE ***'}",
         "== RETICULUM ==",
-        f"  enabled       : {r['enabled']}   speed {r.get('kiss_speed')}",
+        f"  {i18n.t('config.reticulum_enabled')}: {r['enabled']}   speed {r.get('kiss_speed')}",
     ])
 
 
@@ -102,13 +103,13 @@ def main() -> int:
             yield Static("", id="ident", markup=False)
             yield Static("", id="strip", markup=False)
             with TabbedContent(initial="mon"):
-                with TabPane("MONITOR", id="mon"):
+                with TabPane(i18n.t("tabs.monitor"), id="mon"):
                     yield RichLog(id="monitor", markup=False)
                     with Horizontal(classes="row"):
                         yield Button("PAUSA", id="mon-pause")
                         yield Button("CLEAR", id="mon-clear")
-                        yield Static("↑/↓ selezione · spazio pausa · c clear", id="monhint", markup=False)
-                with TabPane("TOOLS", id="tools"):
+                        yield Static(i18n.t("hint.select_line"), id="monhint", markup=False)
+                with TabPane(i18n.t("tabs.tools"), id="tools"):
                     with Horizontal(classes="row"):
                         yield Button("DW 1200", id="dw-aprs")
                         yield Button("DW 2400", id="dw-2400")
@@ -124,14 +125,14 @@ def main() -> int:
                         yield Button("AX25 UP", id="ax25-up")
                         yield Button("AX25 DOWN", id="ax25-down")
                     yield Static("", id="toolsst", markup=False)
-                with TabPane("PERIFERICHE", id="periph"):
+                with TabPane(i18n.t("tabs.peripherals"), id="periph"):
                     with Horizontal(classes="row"):
                         yield Button("RILEVA", id="periph")
                         yield Button("PTT TEST", id="ptt")
                         yield Button("PTT OFF", id="ptt-off")
                         yield Button("TONE", id="tone")
                     yield Static("", id="periphst", markup=False)
-                with TabPane("CONFIG", id="config"):
+                with TabPane(i18n.t("tabs.config"), id="config"):
                     with VerticalScroll():
                         yield Static("", id="cfgview", markup=False)
             yield Footer()
@@ -292,5 +293,7 @@ def main() -> int:
                 self.action_clear_mon()
             self.refresh_header()
 
-    RadioApp(C.load_config()).run()
+    _cfg = C.load_config()
+    i18n.set_lang(_cfg.get("ui", {}).get("lang"))
+    RadioApp(_cfg).run()
     return 0

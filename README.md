@@ -16,6 +16,8 @@ Nel repo ci sono **solo script generici e template `*.example`**. Al primo avvio
 - `configs/ax25_up.sh` — `sudo configs/ax25_up.sh [up|down]`: link IP su AX.25 (`ax0`) da `packetnet.conf` (kissattach + tempi TX + filtro rumore + tuning ARP).
 - `configs/mcast_test.py` — test multicast IPv4 (tncattach ethernet/TAP).
 - `configs/99-digirig-lite.rules` — regola udev HID PTT.
+- `configs/pat-setup.sh` — setup interattivo di Pat (dati + periferica/trasporto → `~/.config/pat/config.json`).
+- `configs/pat-check.sh` — diagnosi rapida Pat+Direwolf (config, processi, AGWPE 8000, listener, log).
 - **Template** (copiati al primo avvio): `configs/*.example` (direwolf, direwolf-packet-2400, packetnet, pat-config, reticulum-kiss-interface).
 
 ## Avvio rapido

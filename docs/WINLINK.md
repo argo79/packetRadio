@@ -111,6 +111,13 @@ pat connect ax25:///IU3IOK-5     # oppure un alias: pat connect p2p
 | `Connected to XXX (AX.25)` e **subito** `Exchange failed: connection lost` | il peer accetta a livello AX.25 ma **non ha Pat in ascolto** (o `ax25.engine` sbagliato, es. `linux` dopo `pat init`) | sul peer: `pat listen` (o `pat http` con `listen:["ax25"]`) e `engine:"agwpe"`; verifica che stampi `Listening for incoming traffic on ax25...` |
 | il peer chiama `TUOCALL-1`/`-2` ma nessuno risponde | il listener ascolta su un altro SSID (il suo `mycall`) | chiama il nominativo registrato dal listener (es. `TUOCALL` o quello configurato) |
 
+> Nota: in `~/.local/state/pat/pat.log` deve comparire
+> `Listening for incoming traffic on ax25...` (e `AGWPE TNC (...) initialized`).
+> Se dice `Listening for incoming traffic on ax25+linux...` l'engine è il **kernel
+> AX.25** (porta `wl2k`), non l'AGWPE di Direwolf: rimetti `"engine": "agwpe"`
+> (`configs/pat-setup.sh` → scelta 1) e riavvia Pat.
+> Diagnosi automatica su ciascun PC: `configs/pat-check.sh`.
+
 ## Note
 
 - `~/.config/pat/config.json` è **locale** all'utente (fuori dal repo), quindi la

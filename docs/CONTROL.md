@@ -68,22 +68,45 @@ python3 -m packetradio gen
 | `packetradio tools` | elenco tool e se sono attivi |
 | `packetradio up` / `down` | avvia direwolf (+ autostart) / ferma tutto |
 | `packetradio start <tool>` / `stop <tool>` | direwolf, pat, rnsd, yaac |
+| `packetradio start direwolf --mode aprs` / `--mode 2400` | Direwolf **APRS 1200** oppure **packet 2400** (scelta esplicita) |
+| `packetradio peripherals` | rileva periferiche: audio, CM108 (GPIO PTT), seriali, USB, strumenti |
+| `packetradio ptt-test [--seconds N]` | test PTT (fa trasmettere la radio: `cm108` / `rigctl`) |
+| `packetradio tone [--seconds N]` | tono di test (1 kHz) sulla scheda audio configurata |
 | `packetradio gen` | rigenera i config personali dal profilo |
 | `packetradio config ...` | mostra/modifica il profilo |
 | `packetradio gui` / `tui` | apre la dashboard desktop / terminale |
 
-## GUI desktop (tema cyber)
+## GUI desktop (tema cyber) — 3 sezioni
 
-- Pannello per ogni componente: **Direwolf**, **Pat**, **rnsd**, **YAAC**, **ax0**,
-  con LED di stato (● verde = attivo, ○ = spento) e pulsanti **START/STOP**.
-- Pulsanti globali: **GENERA CONFIG** (rigenera i file), **APRI PAT** (browser su
-  `http://localhost:8080`).
-- Log in fondo; stato aggiornato ogni 1.5 s.
-- Avvio Pat automatico con `GZIP_EXPERIMENT=0` (evita i "Bad checksum").
+Tema: nero + verde neon `#00ff9c` + arancio fluo `#ff7a00`, font monospace.
+In alto le schede **TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
+
+**TOOLS (avvia/ferma)**
+- **Direwolf** con scelta esplicita della modalità: pulsanti **APRS 1200** e
+  **PACKET 2400** (+ **STOP**). LED stato: AGWPE:8000, KISS:8001.
+- **Pat** (Winlink), **rnsd** (Reticulum), **YAAC**, con START/STOP e LED.
+- **ax0** (packet IP) stato indirizzo.
+
+**PERIFERICHE (rileva + testa)**
+- **RILEVA**: schede audio (`aplay -l`), CM108 GPIO/hidraw (`cm108`), seriali
+  (`/dev/ttyUSB*`/`ttyACM*`), USB radio/TNC (`lsusb`), gruppo `audio`, strumenti.
+- **TEST PTT (2s)**: fa trasmettere la radio (via `cm108 <hid> <gpio>` o `rigctl`).
+- **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata (`aplay`).
+- Riga riepilogo: scheda, modem, PTT, trasporto.
+
+**CONFIGURAZIONE**
+- Form modificabile (nominativo, ssid, locator, passcode, scheda audio, modem,
+  PTT, hidraw, trasporto, IP/subnet/ssid/peer, engine/agwpe Pat, ecc. + checkbox
+  `aprs.enabled`, `winlink.listen_ax25`, `reticulum.enabled`).
+- **SALVA CONFIG** → `~/.config/packetradio/config.json`; **GENERA FILE** → riscrive
+  i file personali dal profilo.
+
+Lo stato si aggiorna ogni 1.5 s; l'avvio di Pat usa `GZIP_EXPERIMENT=0`.
 
 ## TUI (Textual)
 
-Uguale ma in terminale: `[q]` esci · `[r]` aggiorna · `[g]` rigenera config.
+Stessa dashboard in terminale: Start/Stop per tool, **DW 1200** / **DW 2400**,
+**PTT TEST**, **PERIF** (rileva); `[q]` esci · `[r]` aggiorna · `[g]` rigenera config.
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

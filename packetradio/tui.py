@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .core import config as C
-from .core import gen, process, status
+from .core import gen, hardware, process, ptt, status
 
 
 def onoff(b: bool) -> str:
@@ -53,6 +53,11 @@ def main() -> int:
                     yield Button("Stop", id=f"stop-{key}")
             with Horizontal(classes="row"):
                 yield Static("...", id="st-ax25", classes="st")
+            with Horizontal(classes="row"):
+                yield Button("DW 1200", id="dw-aprs")
+                yield Button("DW 2400", id="dw-2400")
+                yield Button("PTT TEST", id="ptt")
+                yield Button("PERIF", id="periph")
             yield RichLog(id="log", markup=False)
             yield Footer()
 
@@ -86,7 +91,26 @@ def main() -> int:
         @on(Button.Pressed)
         def handle_pressed(self, event) -> None:
             bid = event.button.id or ""
-            if bid.startswith("start-"):
+            if bid == "dw-aprs":
+                try:
+                    self.log_line("direwolf[aprs 1200]: " + process.start_direwolf(self.cfg, "aprs"))
+                except Exception as e:  # noqa: BLE001
+                    self.log_line(f"direwolf[aprs]: ERRORE {e}")
+            elif bid == "dw-2400":
+                try:
+                    self.log_line("direwolf[2400]: " + process.start_direwolf(self.cfg, "2400"))
+                except Exception as e:  # noqa: BLE001
+                    self.log_line(f"direwolf[2400]: ERRORE {e}")
+            elif bid == "ptt":
+                r = ptt.test_ptt(self.cfg, seconds=2.0)
+                self.log_line(("PTT OK " if r["ok"] else "PTT FAIL ") + f"{r['method']}: {r['detail']}")
+            elif bid == "periph":
+                info = hardware.detect_all()
+                self.log_line("audio: " + ", ".join(c["plughw"] for c in info["audio"]))
+                self.log_line("cm108: " + (", ".join(d["hid"] for d in info["cm108"]) or "-"))
+                self.log_line("seriali: " + (", ".join(info["serial"]) or "-"))
+                self.log_line("usb: " + "; ".join(info["usb"]))
+            elif bid.startswith("start-"):
                 tool = bid[len("start-"):]
                 try:
                     self.log_line(f"start {tool}: {process.start(tool, self.cfg)}")

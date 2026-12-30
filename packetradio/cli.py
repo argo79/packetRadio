@@ -7,7 +7,7 @@ import sys
 import webbrowser
 
 from .core import config as C
-from .core import gen, process, status
+from .core import gen, hardware, process, ptt, status
 
 
 def _ok(b: bool) -> str:
@@ -59,7 +59,11 @@ def cmd_gen(args, cfg) -> int:
 
 
 def cmd_start(args, cfg) -> int:
-    print(f"{args.tool}: {process.start(args.tool, cfg)}")
+    mode = getattr(args, "mode", None)
+    if args.tool == "direwolf" and mode:
+        print(f"direwolf [{mode}]: {process.start_direwolf(cfg, mode)}")
+    else:
+        print(f"{args.tool}: {process.start(args.tool, cfg)}")
     return 0
 
 
@@ -103,6 +107,41 @@ def cmd_open(args, cfg) -> int:
     return 0
 
 
+def cmd_peripherals(args, cfg) -> int:
+    info = hardware.detect_all()
+    print("== audio ==")
+    for c in info["audio"]:
+        print(f"  {c['plughw']}  {c['name']} — {c['desc']}")
+    if not info["audio"]:
+        print("  (nessuna scheda)")
+    print("== cm108 (GPIO PTT) ==")
+    for d in info["cm108"]:
+        print(f"  hid={d['hid']}  {d['plughw']}")
+    if not info["cm108"]:
+        print("  (nessun CM108)")
+    print("== seriali ==")
+    print("  " + (", ".join(info["serial"]) or "(nessuna)"))
+    print("== usb (radio/TNC) ==")
+    for u in info["usb"]:
+        print("  " + u)
+    print(f"== gruppo audio: {info['audio_group']} ==")
+    print("== strumenti ==")
+    print("  " + "  ".join(f"{k}={'OK' if v else '-'}" for k, v in info["tools"].items()))
+    return 0
+
+
+def cmd_ptt(args, cfg) -> int:
+    res = ptt.test_ptt(cfg, seconds=args.seconds)
+    print(("OK   " if res["ok"] else "FAIL ") + f"[{res['method']}] {res['detail']}")
+    return 0 if res["ok"] else 1
+
+
+def cmd_tone(args, cfg) -> int:
+    res = ptt.test_tone(cfg, seconds=args.seconds)
+    print(("OK   " if res["ok"] else "FAIL ") + res["detail"])
+    return 0 if res["ok"] else 1
+
+
 def cmd_tui(args, cfg) -> int:
     from . import tui
     return tui.main()
@@ -134,6 +173,14 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("start", "stop", "open"):
         sp = sub.add_parser(name, help=f"{name} un tool")
         sp.add_argument("tool", choices=process.TOOL_KEYS + (["pat"] if name == "open" else []))
+        if name == "start":
+            sp.add_argument("--mode", choices=["aprs", "2400"], help="modalità Direwolf (aprs=1200 / 2400)")
+
+    sp = sub.add_parser("peripherals", help="rileva periferiche (audio, CM108, seriali, USB)")
+    sp = sub.add_parser("ptt-test", help="test PTT: fa trasmettere la radio")
+    sp.add_argument("--seconds", type=float, default=2.0)
+    sp = sub.add_parser("tone", help="tono di test sulla scheda audio")
+    sp.add_argument("--seconds", type=float, default=1.0)
 
     sub.add_parser("tui", help="avvia la TUI (Textual)")
     sub.add_parser("gui", help="avvia la GUI desktop (Tkinter)")
@@ -147,6 +194,7 @@ def main(argv=None) -> int:
         "status": cmd_status, "config": cmd_config, "gen": cmd_gen,
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
+        "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "tone": cmd_tone,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

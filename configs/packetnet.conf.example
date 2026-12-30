@@ -46,3 +46,9 @@ WINDOW="4"
 KISS_HOST="127.0.0.1"
 KISS_PORT="8001"
 SOCAT_PTY="/tmp/kiss-ax25"
+
+# Sorgente KISS:  "tcp" = Direwolf (default)  |  "serial" = TNC KISS seriale
+KISS_MODE="tcp"
+# (se KISS_MODE=serial) porta e baud del TNC seriale (Mobilinkd / RNode seriale / Heltec)
+KISS_SERIAL="/dev/ttyACM0"
+KISS_BAUD="115200"

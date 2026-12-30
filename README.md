@@ -48,7 +48,8 @@ Note: nessun gateway/tunnel AMPRNet (solo RF); 2400 QPSK è audio → ok col Dig
 ## Winlink / Pat (email su packet)
 
 - Guida completa: [`docs/WINLINK.md`](docs/WINLINK.md).
+- Dispositivi/TNC (Direwolf+Digirig, Heltec APRS-LoRa, RNode, TNC seriali): [`docs/TNCS.md`](docs/TNCS.md).
 - `setup_packet.sh` installa `pat` e crea `~/.config/pat/config.json` dal template `configs/pat-config.json.example`.
-- Config: `pat init` (interattivo) oppure `pat configure`; imposta `mycall`, `secure_login_password` (password Winlink) e `locator`. `ax25.engine = "agwpe"` → AGWPE di Direwolf (`localhost:8000`).
+- Config: **`configs/pat-setup.sh`** (interattivo: chiede i tuoi dati e la periferica) oppure `pat configure`; imposta `mycall`, `secure_login_password`, `locator`. Per Direwolf: `ax25.engine = "agwpe"` → `localhost:8000`.
 - Uso: `pat http` (web UI su http://localhost:8080), `pat rmslist -m ax25 -b 2m`, `pat connect ax25:///RMCALL`.
 - `start_packet --pat` avvia anche la web UI di Pat.

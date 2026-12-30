@@ -14,10 +14,31 @@ modula in packet sulla radio. Servono quindi:
 ## Configurazione (una tantum)
 
 Al primo avvio `setup_packet.sh` crea `~/.config/pat/config.json` dal template
-`configs/pat-config.json.example`. Poi imposta i tuoi dati, in uno dei due modi:
+`configs/pat-config.json.example`.
 
-- **`pat init`** — setup interattivo (verifica anche l'account Winlink).
-- **`pat configure`** — apre la config nell'editor.
+**Modo consigliato — script interattivo** (chiede nominativo, password, locator e la
+periferica/trasporto):
+```bash
+configs/pat-setup.sh
+```
+
+**In alternativa a mano:**
+- **`pat configure`** — apre la config nell'editor (non resetta l'engine).
+- **`pat init`** — setup interattivo con verifica account, ma **riscrive** il config e
+  rimette `ax25.engine` a `linux`; dopo `pat init` rimetti `agwpe` (per Direwolf) o
+  rilancia `pat-setup.sh`.
+
+### Trasporti / periferiche supportati
+
+| Scelta in `pat-setup.sh` | Trasporto | A cosa serve |
+|---|---|---|
+| 1 (default) | `ax25 + agwpe` → Direwolf `localhost:8000` | **Direwolf + Digirig + radio** (packet) |
+| 2 | `ax25 + serial-tnc` | TNC KISS seriale (Mobilinkd, RNode seriale, Heltec seriale) |
+| 3 | `ax25 + linux` | kernel AX.25 (interfaccia tipo `ax0`) |
+| 4 | `telnet` | solo internet (test, `pat connect telnet`) |
+| 5 | `ardop` | modem HF (richiede `ardopc`) |
+| 6 / 7 | `varafm` / `varahf` | VARA (richiede VARA + bridge) |
+| 8 | `pactor` | modem SCS PTC |
 
 Campi da impostare in `~/.config/pat/config.json`:
 

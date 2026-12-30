@@ -87,6 +87,7 @@ python3 -m packetradio gen
 | `packetradio ptt-test [--seconds N]` | test PTT (HID diretto CM108 o `rigctl`); **rilascia sempre** il PTT a fine test |
 | `packetradio ptt-off` | forza PTT OFF (GPIO basso) — sblocca la radio se il PTT resta chiuso |
 | `packetradio tone [--seconds N]` | tono di test (1 kHz) sulla scheda audio configurata |
+| `packetradio ax25 up\|down\|status` | AX.25 / packet IP (`ax0`): attiva / disattiva via `configs/ax25_up.sh` (sudo) |
 | `packetradio import` | importa i valori dai file esistenti (direwolf/packetnet/pat/reticulum) nel profilo |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
 | `packetradio gen --overwrite` | sovrascrive i file esistenti (con backup automatico) |
@@ -106,7 +107,8 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 
 **TOOLS (avvia/ferma)**
 - **Direwolf** con scelta esplicita: pulsanti **APRS 1200** e **PACKET 2400** (+ **STOP**).
-- **Pat**, **rnsd**, **YAAC** con START/STOP e LED; stato `ax0`.
+- **Pat**, **rnsd**, **YAAC** con START/STOP e LED.
+- **ax0 (packet IP)**: pulsanti **UP / DOWN** (chiamano `configs/ax25_up.sh` via sudo) + stato.
 
 **PERIFERICHE (rileva + testa)**
 - **RILEVA**: schede audio (`aplay -l`), CM108 GPIO/hidraw (`cm108`), seriali,
@@ -129,7 +131,7 @@ Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 
 - **MONITOR** (default): righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
   `c` = clear, `r` = aggiorna, `g` = genera config.
-- **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · YAAC.
+- **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · YAAC · **AX25 UP / AX25 DOWN**.
 - **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,
   packet IP, Winlink, Reticulum), con `*** MANCANTE ***` sui campi critici vuoti.

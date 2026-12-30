@@ -120,7 +120,14 @@ def main() -> int:
         small_btn(fr, "STOP", lambda k=key: act(process.stop, k), T.ORANGE)
         small_btn(fr, "START", lambda k=key: act(process.start, k, cfg))
 
-    card(tf, "ax25", "ax0 (packet IP)")
+    def do_ax25(action: str) -> str:
+        from .core import ax25
+        r = ax25.up() if action == "up" else ax25.down()
+        return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+
+    fr = card(tf, "ax25", "ax0 (packet IP)")
+    small_btn(fr, "DOWN", lambda: act(do_ax25, "down"), T.ORANGE)
+    small_btn(fr, "UP", lambda: act(do_ax25, "up"))
 
     # ================= PERIFERICHE =================
     pf = frames["PERIFERICHE"]

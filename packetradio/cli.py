@@ -165,6 +165,17 @@ def cmd_ptt(args, cfg) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_ax25(args, cfg) -> int:
+    from .core import ax25
+    if args.action == "status":
+        st = status.ax25_status(cfg)
+        print(st["addr"] or "ax0 assente")
+        return 0
+    res = ax25.up() if args.action == "up" else ax25.down()
+    print(("OK   " if res["ok"] else "FAIL ") + res["detail"])
+    return 0 if res["ok"] else 1
+
+
 def cmd_ptt_off(args, cfg) -> int:
     res = ptt.release(cfg)
     print(("OK   " if res["ok"] else "FAIL ") + f"[{res['method']}] {res['detail']}")
@@ -221,6 +232,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("tone", help="tono di test sulla scheda audio")
     sp.add_argument("--seconds", type=float, default=1.0)
     sub.add_parser("ptt-off", help="forza PTT OFF (sblocca la radio)")
+    sp = sub.add_parser("ax25", help="AX.25 / packet IP (ax0): up|down|status")
+    sp.add_argument("action", choices=["up", "down", "status"])
 
     sub.add_parser("tui", help="avvia la TUI (Textual)")
     sub.add_parser("gui", help="avvia la GUI desktop (Tkinter)")
@@ -235,6 +248,7 @@ def main(argv=None) -> int:
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
+        "ax25": cmd_ax25,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

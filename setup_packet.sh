@@ -282,6 +282,23 @@ EOF
   info "Comandi: packetradio (CLI) · packetradio-gui (GUI) · packetradio-tui (terminale)"
 }
 
+install_sudoers() {
+  step "Sudoers: ax25_up.sh senza password (pulsanti AX.25/IP in TUI/GUI)"
+  local script="${SCRIPT_DIR}/configs/ax25_up.sh"
+  local rule="/etc/sudoers.d/packetradio"
+  if [[ -f "$rule" ]] && sudo grep -qF "ax25_up.sh" "$rule" 2>/dev/null; then
+    ok "sudoers gia' configurato: $rule"
+    return 0
+  fi
+  printf '%s ALL=(root) NOPASSWD: %s *\n' "${REAL_USER}" "${script}" | sudo tee "$rule" >/dev/null
+  sudo chmod 0440 "$rule"
+  if sudo visudo -cf "$rule" >/dev/null 2>&1; then
+    ok "sudoers: $rule"
+  else
+    warn "visudo: controlla $rule (potrebbe essere ignorato)"
+  fi
+}
+
 summary() {
   cat <<EOF
 
@@ -353,6 +370,7 @@ main() {
   install_yaac
   install_configs
   install_app
+  install_sudoers
 
   summary
 }

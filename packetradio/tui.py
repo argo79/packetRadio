@@ -4,7 +4,7 @@ from __future__ import annotations
 from rich.text import Text
 
 from .core import config as C
-from .core import gen, hardware, monitor, process, ptt, status
+from .core import ax25, gen, hardware, monitor, process, ptt, status
 
 
 def onoff(b: bool) -> str:
@@ -120,6 +120,9 @@ def main() -> int:
                         yield Button("RNSD STOP", id="stop-rnsd")
                         yield Button("YAAC", id="start-yaac")
                         yield Button("YAAC STOP", id="stop-yaac")
+                    with Horizontal(classes="row"):
+                        yield Button("AX25 UP", id="ax25-up")
+                        yield Button("AX25 DOWN", id="ax25-down")
                     yield Static("", id="toolsst", markup=False)
                 with TabPane("PERIFERICHE", id="periph"):
                     with Horizontal(classes="row"):
@@ -255,6 +258,14 @@ def main() -> int:
             elif bid.startswith("stop-"):
                 tool = bid[len("stop-"):]
                 self._safe(lambda t=tool: process.stop(t))
+            elif bid == "ax25-up":
+                r = ax25.up()
+                self.query_one("#toolsst", Static).update(
+                    ("AX25 UP OK " if r["ok"] else "AX25 UP FAIL ") + r["detail"])
+            elif bid == "ax25-down":
+                r = ax25.down()
+                self.query_one("#toolsst", Static).update(
+                    ("AX25 DOWN OK " if r["ok"] else "AX25 DOWN FAIL ") + r["detail"])
             elif bid == "periph":
                 info = hardware.detect_all()
                 txt = (f"audio: {', '.join(c['plughw'] for c in info['audio'])}\n"

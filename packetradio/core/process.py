@@ -20,7 +20,9 @@ AGWPE_PORT = 8000
 PATTERNS = {
     "direwolf": ("direwolf", False),
     "pat": ("pat", False),
-    "rnsd": ("rnsd", True),
+    # pattern preciso: "rnsd" come programma (inizio riga o dopo /), NON una
+    # qualunque occorrenza (altrimenti `packetradio stop rnsd` matcha se stesso)
+    "rnsd": (r"(^|/)rnsd( |$)", True),
     "yaac": ("YAAC", True),
     "socat": ("kiss-direwolf", True),
 }
@@ -157,16 +159,17 @@ def start(tool: str, cfg: dict) -> str:
 
 
 def stop(tool: str, timeout: float = 4.0) -> int:
-    pids = running(tool)
+    me = {os.getpid(), os.getppid()}
+    pids = [p for p in running(tool) if p not in me]
     for pid in pids:
         try:
             os.kill(pid, signal.SIGTERM)
         except ProcessLookupError:
             pass
     deadline = time.time() + timeout
-    while time.time() < deadline and running(tool):
+    while time.time() < deadline and [p for p in running(tool) if p not in me]:
         time.sleep(0.2)
-    for pid in running(tool):
+    for pid in [p for p in running(tool) if p not in me]:
         try:
             os.kill(pid, signal.SIGKILL)
         except ProcessLookupError:

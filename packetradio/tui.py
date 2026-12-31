@@ -114,6 +114,7 @@ def main() -> int:
         .row { height: 3; }
         #monhint { color: #37503a; padding: 0 1; }
         #cfgview, #periphst, #toolsst { padding: 1 2; }
+        .grp { color: #ff7a00; text-style: bold; padding: 0 1; height: 1; }
         """
         BINDINGS = [
             ("q", "quit", "Quit"),
@@ -143,16 +144,32 @@ def main() -> int:
             yield Header(show_clock=True)
             yield Static("", id="ident", markup=False)
             yield Static("", id="strip", markup=False)
-            with TabbedContent(initial="mon"):
-                with TabPane(i18n.t("tabs.monitor"), id="mon"):
-                    yield RichLog(id="monitor", markup=False)
+            with TabbedContent(initial="periph"):
+                with TabPane(i18n.t("tabs.peripherals"), id="periph"):
+                    yield Static(i18n.t("grp.radio"), classes="grp")
                     with Horizontal(classes="row"):
-                        yield Button("PAUSA", id="mon-pause")
-                        yield Button("CLEAR", id="mon-clear")
-                        yield Button("DW", id="src-direwolf")
-                        yield Button("PAT", id="src-pat")
-                        yield Button("RNS", id="src-rnsd")
-                        yield Static(i18n.t("hint.select_line") + " · m mouse", id="monhint", markup=False)
+                        yield Button("RNODE INFO", id="rnode-info")
+                        yield Button("TNC MODE", id="rnode-tnc")
+                        yield Button("NORMAL", id="rnode-normal")
+                        yield Button("RN WIFI ON", id="rnode-wifi-on")
+                        yield Button("RN WIFI OFF", id="rnode-wifi-off")
+                    yield Static(i18n.t("grp.gps"), classes="grp")
+                    with Horizontal(classes="row"):
+                        yield Button("GPS STATUS", id="gps-status")
+                        yield Button("GPSD START", id="gps-start")
+                        yield Button("GPSD STOP", id="gps-stop")
+                        yield Button("CGPS", id="gps-cgps")
+                    yield Static(i18n.t("grp.net"), classes="grp")
+                    with Horizontal(classes="row"):
+                        yield Button("SCAN RETE", id="net-scan")
+                        yield Button("NET", id="net-probe")
+                    yield Static(i18n.t("grp.test"), classes="grp")
+                    with Horizontal(classes="row"):
+                        yield Button("RILEVA", id="periph")
+                        yield Button("PTT TEST", id="ptt")
+                        yield Button("PTT OFF", id="ptt-off")
+                        yield Button("TONE", id="tone")
+                    yield Static("", id="periphst", markup=False)
                 with TabPane(i18n.t("tabs.tools"), id="tools"):
                     with Horizontal(classes="row"):
                         yield Button("DW 1200", id="dw-aprs")
@@ -170,27 +187,15 @@ def main() -> int:
                         yield Button("AX25 UP", id="ax25-up")
                         yield Button("AX25 DOWN", id="ax25-down")
                     yield Static("", id="toolsst", markup=False)
-                with TabPane(i18n.t("tabs.peripherals"), id="periph"):
+                with TabPane(i18n.t("tabs.monitor"), id="mon"):
+                    yield RichLog(id="monitor", markup=False)
                     with Horizontal(classes="row"):
-                        yield Button("RILEVA", id="periph")
-                        yield Button("PTT TEST", id="ptt")
-                        yield Button("PTT OFF", id="ptt-off")
-                        yield Button("TONE", id="tone")
-                    with Horizontal(classes="row"):
-                        yield Button("RNODE INFO", id="rnode-info")
-                        yield Button("TNC MODE", id="rnode-tnc")
-                        yield Button("NORMAL", id="rnode-normal")
-                        yield Button("RN WIFI ON", id="rnode-wifi-on")
-                        yield Button("RN WIFI OFF", id="rnode-wifi-off")
-                    with Horizontal(classes="row"):
-                        yield Button("GPS STATUS", id="gps-status")
-                        yield Button("GPSD START", id="gps-start")
-                        yield Button("GPSD STOP", id="gps-stop")
-                        yield Button("CGPS", id="gps-cgps")
-                    with Horizontal(classes="row"):
-                        yield Button("SCAN RETE", id="net-scan")
-                        yield Button("NET", id="net-probe")
-                    yield Static("", id="periphst", markup=False)
+                        yield Button("PAUSA", id="mon-pause")
+                        yield Button("CLEAR", id="mon-clear")
+                        yield Button("DW", id="src-direwolf")
+                        yield Button("PAT", id="src-pat")
+                        yield Button("RNS", id="src-rnsd")
+                        yield Static(i18n.t("hint.select_line") + " · m mouse", id="monhint", markup=False)
                 with TabPane(i18n.t("tabs.config"), id="config"):
                     with VerticalScroll():
                         yield Static("", id="cfgview", markup=False)

@@ -122,7 +122,7 @@ def main() -> int:
     TABKEY = {"MONITOR": "tabs.monitor", "TOOLS": "tabs.tools",
               "PERIFERICHE": "tabs.peripherals", "CONFIGURAZIONE": "tabs.config"}
     frames = {n: tk.Frame(content, bg=T.BG)
-              for n in ("MONITOR", "TOOLS", "PERIFERICHE", "CONFIGURAZIONE")}
+              for n in ("PERIFERICHE", "TOOLS", "MONITOR", "CONFIGURAZIONE")}
     tabbtns = {}
 
     def show(name: str) -> None:
@@ -134,7 +134,7 @@ def main() -> int:
             b.configure(fg=T.ORANGE if active else T.FG,
                         highlightbackground=T.ORANGE if active else T.BORDER)
 
-    for n in ("MONITOR", "TOOLS", "PERIFERICHE", "CONFIGURAZIONE"):
+    for n in ("PERIFERICHE", "TOOLS", "MONITOR", "CONFIGURAZIONE"):
         b = tk.Button(tabbar, text=t(TABKEY[n]), command=lambda x=n: show(x), bg=T.PANEL, **BTN)
         b.pack(side="left", padx=(0, 6))
         tabbtns[n] = b
@@ -189,8 +189,20 @@ def main() -> int:
     pf = frames["PERIFERICHE"]
     cur = tk.Label(pf, text="", bg=T.BG, fg=T.FG, font=T.MONO, anchor="w")
     cur.pack(fill="x", pady=(2, 6))
-    pbar = tk.Frame(pf, bg=T.BG)
-    pbar.pack(fill="x", pady=4)
+
+    def pgroup(title: str) -> tk.Frame:
+        fr = tk.Frame(pf, bg=T.PANEL, highlightbackground=T.BORDER, highlightthickness=1)
+        fr.pack(fill="x", pady=3)
+        tk.Label(fr, text=title, bg=T.PANEL, fg=T.ORANGE, font=T.SMALL,
+                 anchor="w").pack(fill="x", padx=8, pady=(4, 0))
+        row = tk.Frame(fr, bg=T.PANEL)
+        row.pack(fill="x", padx=6, pady=4)
+        return row
+
+    pbar2 = pgroup(t("grp.radio"))
+    pbar3 = pgroup(t("grp.gps"))
+    pbar4 = pgroup(t("grp.net"))
+    pbar = pgroup(t("grp.test"))
 
     def pbtn(text, cmd, fg=T.FG):
         b = tk.Button(pbar, text=text, command=cmd, bg=T.PANEL, fg=fg,
@@ -198,7 +210,7 @@ def main() -> int:
         b.pack(side="left", padx=(0, 6))
         return b
 
-    detbox = tk.Text(pf, bg=T.PANEL, fg=T.FG, font=T.SMALL, relief="flat", bd=0, height=18)
+    detbox = tk.Text(pf, bg=T.PANEL, fg=T.FG, font=T.SMALL, relief="flat", bd=0, height=14)
     detbox.pack(fill="both", expand=True, pady=6)
     detbox.configure(state="disabled")
 
@@ -254,8 +266,6 @@ def main() -> int:
     pbtn(t("btn.audio_test"), do_tone)
 
     # ---- RNode / Heltec (rnodeconf) ----
-    pbar2 = tk.Frame(pf, bg=T.BG)
-    pbar2.pack(fill="x", pady=2)
 
     def _rnode(action: str) -> str:
         from .core import rnode
@@ -359,8 +369,6 @@ def main() -> int:
     rbtn("RNODE WIFI OFF", "wifi-off")
 
     # ---- GPS u-blox (gpsd / cgps / xgps) ----
-    pbar3 = tk.Frame(pf, bg=T.BG)
-    pbar3.pack(fill="x", pady=2)
 
     def _gps(action: str) -> str:
         from .core import gps
@@ -387,8 +395,6 @@ def main() -> int:
     gbtn("XGPS", "xgps", T.ORANGE)
 
     # ---- RETE (LoRa APRS / ADS-B) ----
-    pbar4 = tk.Frame(pf, bg=T.BG)
-    pbar4.pack(fill="x", pady=2)
 
     def _net_scan() -> str:
         from .core import network
@@ -761,7 +767,7 @@ def main() -> int:
         finally:
             root.after(1500, refresh)
 
-    show("MONITOR")
+    show("PERIFERICHE")
     do_detect()
     refresh_once()
     log("packetRadio Control pronto.")

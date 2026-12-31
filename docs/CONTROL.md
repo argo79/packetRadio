@@ -133,7 +133,9 @@ python3 -m packetradio gen
 ## GUI desktop (tema cyber) — 4 sezioni
 
 Tema: nero + verde neon `#00ff9c` + arancio fluo `#ff7a00`, font monospace.
-Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
+Schede **INTERFACCE · TOOLS · MONITOR · CONFIGURAZIONE** (si apre su INTERFACCE); in fondo
+il log. In INTERFACCE i pulsanti sono raggruppati in card: **RADIO · RNode**, **GPS**,
+**RETE · dispositivi**, **TEST · audio/PTT**.
 
 **MONITOR** (live)
 - tail con **colori** (RX verde, TX arancio, errori rossi, info grigie);
@@ -204,7 +206,8 @@ TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**
 
 ## TUI (Textual) — layout futuristico
 
-Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 tab:
+Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 tab
+(**INTERFACCE** con righe etichettate RADIO/GPS/RETE/TEST, poi TOOLS, MONITOR, CONFIG):
 - **MONITOR** (default): righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
   `c` = clear, `r` = aggiorna, `g` = genera config, `o` = applica

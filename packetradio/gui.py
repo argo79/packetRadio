@@ -294,12 +294,14 @@ def main() -> int:
     }
     FIELDS = [
         ("identity.callsign", "f.identity.callsign"), ("identity.ssid", "f.identity.ssid"),
+        ("identity.callsign_aprs", "f.identity.callsign_aprs"),
         ("identity.locator", "f.identity.locator"), ("identity.aprs_passcode", "f.identity.aprs_passcode"),
         ("audio.device", "f.audio.device"), ("audio.modem", "f.audio.modem"),
         ("audio.ptt", "f.audio.ptt"), ("audio.ptt_hid", "f.audio.ptt_hid"),
         ("transport.mode", "f.transport.mode"), ("packet_ip.ip", "f.packet_ip.ip"),
         ("packet_ip.subnet", "f.packet_ip.subnet"), ("packet_ip.ssid", "f.packet_ip.ssid"),
         ("packet_ip.peer_ip", "f.packet_ip.peer_ip"), ("packet_ip.peer_callsign", "f.packet_ip.peer_callsign"),
+        ("winlink.ssid", "f.winlink.ssid"),
         ("winlink.engine", "f.winlink.engine"), ("winlink.agwpe_addr", "f.winlink.agwpe_addr"),
     ]
     grid = tk.Frame(cf, bg=T.BG)

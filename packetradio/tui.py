@@ -47,6 +47,7 @@ def cfg_text(cfg: dict) -> str:
         f"  peer          : {p.get('peer_ip','')} {p.get('peer_callsign','')}",
         f"  kiss          : {p['kiss_mode']}",
         "== WINLINK (Pat) ==",
+        f"  mycall        : {C.call_with_ssid(i['callsign'], w.get('ssid', 0))}",
         f"  engine        : {w['engine']}",
         f"  agwpe         : {w['agwpe_addr']}",
         f"  {i18n.t('config.winlink_listen_ax25')}: {w['listen_ax25']}",

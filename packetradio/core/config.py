@@ -77,6 +77,7 @@ DEFAULTS: dict = {
         "agwpe_addr": "localhost:8000",
         "password": "",
         "listen_ax25": True,
+        "ssid": 0,
     },
     "reticulum": {
         "enabled": False,

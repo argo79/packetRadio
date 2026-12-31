@@ -130,7 +130,10 @@ def import_into(cfg: dict) -> dict:
         except ValueError:
             p = {}
         if p.get("mycall"):
-            cfg["identity"]["callsign"] = str(p["mycall"]).split("-")[0]
+            mc = str(p["mycall"])
+            base, _, ssid_s = mc.partition("-")
+            cfg["identity"]["callsign"] = base
+            cfg["winlink"]["ssid"] = int(ssid_s) if ssid_s.isdigit() else 0
         if p.get("locator"):
             cfg["identity"]["locator"] = p["locator"]
         eng = (p.get("ax25") or {}).get("engine")

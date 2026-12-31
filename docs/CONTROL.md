@@ -140,6 +140,24 @@ Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,
   packet IP, Winlink, Reticulum), con `*** MANCANTE ***` sui campi critici vuoti.
 
+## Callsign / SSID — dove si configurano (tutti nel profilo)
+
+| Identità | Chiave profilo | Esempio | Dove finisce |
+|---|---|---|---|
+| Nominativo base | `identity.callsign` | `IU3IOK` | `IGLOGIN` APRS, `CALLSIGN` packetnet, Pat (se `winlink.ssid=0`), Reticulum |
+| **APRS / TNC Direwolf** | `identity.callsign_aprs` | `IU3IOK-12` | `MYCALL` in `~/direwolf.conf` **e** `direwolf-packet-2400.conf` |
+| **Packet IP (ax0)** | `packet_ip.ssid` | `14` | `SSID` in `packetnet.conf` → `ax0` = `IU3IOK-14` |
+| **Pat (Winlink)** | `winlink.ssid` | `0` (o es. `10`) | `mycall` in `~/.config/pat/config.json` = `callsign`-`ssid` |
+| Reticulum (snippet) | `identity.ssid` | `0` | `ssid` nello snippet Reticulum |
+
+Esempio:
+```bash
+packetradio config set identity.callsign_aprs IU3IOK-12   # SSID APRS/Direwolf
+packetradio config set packet_ip.ssid 14                  # SSID packet IP (ax0)
+packetradio config set winlink.ssid 10                    # SSID solo per Pat (0 = nessuno)
+packetradio gen --overwrite                               # applica (con backup)
+```
+
 ## Multilingua (i18n) e tooltip
 
 - Lingue **it / en / ru** con chiavi in `packetradio/locales/{it,en,ru}.json`.

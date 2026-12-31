@@ -126,14 +126,15 @@ def render_direwolf(cfg: dict) -> str:
 
 def render_direwolf_packet2400(cfg: dict) -> str:
     i, a, p = cfg["identity"], cfg["audio"], cfg["packet_ip"]
-    node_call = call_with_ssid(i.get("callsign"), p.get("ssid"))
+    tnc_call = i.get("callsign_aprs") or call_with_ssid(i.get("callsign"), i.get("ssid"))
     return "\n".join([
         "# direwolf-packet-2400.conf — generato da packetRadio Control",
         "# SOLO packet 2400 (QPSK), niente APRS/iGate",
+        "# MYCALL = nominativo del TNC Direwolf (identity.callsign_aprs, come l'APRS)",
         f"ADEVICE  {a['device']}",
         f"ACHANNELS {a['channels']}",
         "CHANNEL 0",
-        f"MYCALL  {node_call}",
+        f"MYCALL  {tnc_call}",
         "MODEM 2400",
         f"PTT  {_ptt(a)}",
         "KISSPORT  8001",
@@ -177,7 +178,7 @@ def render_pat(cfg: dict, existing: dict | None = None) -> dict:
     pat = json.loads(json.dumps(PAT_SCHEMA))  # copia profonda
     if isinstance(existing, dict):
         pat.update(existing)  # preserva campi non gestiti (es. connect_aliases)
-    pat["mycall"] = i["callsign"]
+    pat["mycall"] = call_with_ssid(i["callsign"], w.get("ssid", 0))
     pat["locator"] = i.get("locator", "")
     if w.get("password"):
         pat["secure_login_password"] = w["password"]

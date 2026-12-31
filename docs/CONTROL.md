@@ -143,7 +143,8 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 **TOOLS (avvia/ferma)**
 - **Direwolf** con scelta esplicita: pulsanti **APRS 1200** e **PACKET 2400** (+ **STOP**).
 - **Pat**, **rnsd**, **YAAC** con START/STOP e LED.
-- **RNS STATUS**: mostra `rnsd` ON/OFF + PID e l'**IP dell'RNode WiFi** rilevato sulla LAN
+- **RNS STATUS**: esegue `rnstatus` e mostra l'**output completo** (Shared Instance, interfacce,
+  backbone 4242, uptime) + l'**IP dell'RNode WiFi** rilevato sulla LAN
   (porta 7633; l'IP assegnato non è leggibile via `rnodeconf`, solo dal display del RNode,
   dal router, o dalla scansione LAN/ARP).
 - **CONFIGURAZIONE → TRASPORTO** ora include `serial_baud`, `rnode_host`, `rnode_port`.

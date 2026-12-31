@@ -1,6 +1,8 @@
 """Raccolta stato live dei componenti del toolkit packet radio."""
 from __future__ import annotations
 
+import os
+import shutil
 import socket
 import subprocess
 from pathlib import Path
@@ -115,6 +117,18 @@ def ax25_status(cfg: dict) -> dict:
 def rnsd_status(cfg: dict) -> dict:
     pids = P.running("rnsd")
     return {"running": bool(pids), "pids": pids}
+
+
+def rns_status_text(cfg: dict, timeout: int = 8) -> str:
+    """Output completo di ``rnstatus`` (stato Reticulum reale). Fallback: riepilogo rnsd."""
+    exe = shutil.which("rnstatus") or str(Path.home() / ".local" / "bin" / "rnstatus")
+    if exe and os.path.exists(exe):
+        out = _run([exe], timeout=timeout).strip()
+        if out:
+            return out
+    s = rnsd_status(cfg)
+    return ("rnstatus non disponibile · rnsd "
+            + ("ON" if s["running"] else "OFF") + f" pid={s.get('pids') or '-'}")
 
 
 def yaac_status(cfg: dict) -> dict:

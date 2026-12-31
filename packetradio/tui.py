@@ -385,10 +385,9 @@ def main() -> int:
         def _rns_status(self) -> None:
             def work() -> str:
                 from .core import network, status as st
-                s = st.rnsd_status(self.cfg)
+                txt = st.rns_status_text(self.cfg)
                 ip = network.find_rnode_wifi_ip()
-                return (f"rnsd {'ON' if s['running'] else 'OFF'} pid={s.get('pids') or '-'} "
-                        f"rnode-wifi-ip={ip or '-'}")
+                return f"{txt}\nrnode-wifi-ip={ip or '-'}"
             self._bg(work, "#toolsst")
 
         @on(Button.Pressed)

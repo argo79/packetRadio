@@ -285,71 +285,106 @@ def main() -> int:
     # ================= CONFIGURAZIONE =================
     cf = frames["CONFIGURAZIONE"]
     vars: dict[str, tk.Variable] = {}
-    BOOLS = ("aprs.enabled", "winlink.listen_ax25", "reticulum.enabled")
+    FIELD_KEYS: list[str] = []
+    BOOL_LIST: list[str] = []
     OPTIONS = {
         "audio.modem": ["1200", "2400", "9600"],
         "audio.ptt": ["CM108", "HAMLIB"],
         "transport.mode": ["direwolf", "serial-tnc", "rnode", "heltec"],
         "winlink.engine": ["agwpe", "linux", "serial-tnc"],
     }
-    FIELDS = [
-        ("identity.callsign", "f.identity.callsign"), ("identity.ssid", "f.identity.ssid"),
-        ("identity.callsign_aprs", "f.identity.callsign_aprs"),
-        ("identity.locator", "f.identity.locator"), ("identity.aprs_passcode", "f.identity.aprs_passcode"),
-        ("audio.device", "f.audio.device"), ("audio.modem", "f.audio.modem"),
-        ("audio.ptt", "f.audio.ptt"), ("audio.ptt_hid", "f.audio.ptt_hid"),
-        ("transport.mode", "f.transport.mode"), ("packet_ip.ip", "f.packet_ip.ip"),
-        ("packet_ip.subnet", "f.packet_ip.subnet"), ("packet_ip.ssid", "f.packet_ip.ssid"),
-        ("packet_ip.peer_ip", "f.packet_ip.peer_ip"), ("packet_ip.peer_callsign", "f.packet_ip.peer_callsign"),
-        ("winlink.ssid", "f.winlink.ssid"),
-        ("winlink.engine", "f.winlink.engine"), ("winlink.agwpe_addr", "f.winlink.agwpe_addr"),
+    SECTIONS = [
+        ("sec.identita", [
+            ("f", "identity.callsign", "f.identity.callsign"),
+            ("f", "identity.ssid", "f.identity.ssid"),
+            ("f", "identity.callsign_aprs", "f.identity.callsign_aprs"),
+            ("f", "identity.locator", "f.identity.locator"),
+            ("f", "identity.aprs_passcode", "f.identity.aprs_passcode"),
+        ]),
+        ("sec.audio", [
+            ("f", "audio.device", "f.audio.device"),
+            ("f", "audio.modem", "f.audio.modem"),
+            ("f", "audio.ptt", "f.audio.ptt"),
+            ("f", "audio.ptt_hid", "f.audio.ptt_hid"),
+        ]),
+        ("sec.trasporto", [
+            ("f", "transport.mode", "f.transport.mode"),
+        ]),
+        ("sec.aprs", [
+            ("b", "aprs.enabled", "config.aprs_enabled"),
+            ("f", "aprs.igserver", "f.aprs.igserver"),
+            ("f", "aprs.lat", "f.aprs.lat"),
+            ("f", "aprs.lon", "f.aprs.lon"),
+            ("b", "aprs.beacon_rf", "f.aprs.beacon_rf"),
+        ]),
+        ("sec.packet_ip", [
+            ("f", "packet_ip.ip", "f.packet_ip.ip"),
+            ("f", "packet_ip.subnet", "f.packet_ip.subnet"),
+            ("f", "packet_ip.ssid", "f.packet_ip.ssid"),
+            ("f", "packet_ip.peer_ip", "f.packet_ip.peer_ip"),
+            ("f", "packet_ip.peer_callsign", "f.packet_ip.peer_callsign"),
+        ]),
+        ("sec.winlink", [
+            ("b", "winlink.listen_ax25", "config.winlink_listen_ax25"),
+            ("f", "winlink.ssid", "f.winlink.ssid"),
+            ("f", "winlink.engine", "f.winlink.engine"),
+            ("f", "winlink.agwpe_addr", "f.winlink.agwpe_addr"),
+        ]),
+        ("sec.reticulum", [
+            ("b", "reticulum.enabled", "config.reticulum_enabled"),
+        ]),
     ]
     grid = tk.Frame(cf, bg=T.BG)
     grid.pack(fill="x", pady=4)
     field_labels = []
-    for row, (key, label) in enumerate(FIELDS):
-        _fl = tk.Label(grid, text=t(label), bg=T.BG, fg=T.DIM, font=T.SMALL, anchor="w", width=24)
-        _fl.grid(row=row, column=0, sticky="w", pady=2)
-        field_labels.append((_fl, label))
-        val = C.get(cfg, key)
-        var = tk.StringVar(value="" if val is None else str(val))
-        vars[key] = var
-        if key in OPTIONS:
-            w = tk.OptionMenu(grid, var, *OPTIONS[key])
-            w.configure(bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG,
-                        relief="flat", highlightthickness=1, highlightbackground=T.BORDER,
-                        font=T.SMALL, width=16)
-        else:
-            w = tk.Entry(grid, textvariable=var, bg=T.PANEL, fg=T.FG, insertbackground=T.FG,
-                         relief="flat", font=T.SMALL, width=34,
-                         highlightthickness=1, highlightbackground=T.BORDER)
-        w.grid(row=row, column=1, sticky="w", pady=2)
-
-    BOOL_KEYS = {
-        "aprs.enabled": "config.aprs_enabled",
-        "winlink.listen_ax25": "config.winlink_listen_ax25",
-        "reticulum.enabled": "config.reticulum_enabled",
-    }
+    section_headers = []
     bool_checks = []
-    row = len(FIELDS)
-    for key in BOOLS:
-        bvar = tk.BooleanVar(value=bool(C.get(cfg, key)))
-        vars[key] = bvar
-        ck = tk.Checkbutton(grid, text=t(BOOL_KEYS[key]), variable=bvar, bg=T.BG, fg=T.FG,
-                            selectcolor=T.PANEL, activebackground=T.BG, activeforeground=T.FG,
-                            font=T.SMALL, highlightthickness=0)
-        ck.grid(row=row, column=0, columnspan=2, sticky="w")
-        Tooltip(ck, t(BOOL_KEYS[key] + ".hint"))
-        bool_checks.append((ck, BOOL_KEYS[key]))
+    row = 0
+    for sec_key, items in SECTIONS:
+        sh = tk.Label(grid, text=t(sec_key), bg=T.BG, fg=T.ORANGE, font=T.MONO, anchor="w")
+        sh.grid(row=row, column=0, columnspan=2, sticky="w", pady=(8, 2))
+        section_headers.append((sh, sec_key))
         row += 1
+        for kind, key, ikey in items:
+            if kind == "b":
+                bvar = tk.BooleanVar(value=bool(C.get(cfg, key)))
+                vars[key] = bvar
+                BOOL_LIST.append(key)
+                ck = tk.Checkbutton(grid, text=t(ikey), variable=bvar, bg=T.BG, fg=T.FG,
+                                    selectcolor=T.PANEL, activebackground=T.BG, activeforeground=T.FG,
+                                    font=T.SMALL, highlightthickness=0)
+                ck.grid(row=row, column=0, columnspan=2, sticky="w", padx=16)
+                if i18n.has(ikey + ".hint"):
+                    Tooltip(ck, t(ikey + ".hint"))
+                bool_checks.append((ck, ikey))
+                row += 1
+                continue
+            fl = tk.Label(grid, text=t(ikey), bg=T.BG, fg=T.DIM, font=T.SMALL, anchor="w", width=24)
+            fl.grid(row=row, column=0, sticky="w", pady=2)
+            field_labels.append((fl, ikey))
+            FIELD_KEYS.append(key)
+            val = C.get(cfg, key)
+            var = tk.StringVar(value="" if val is None else str(val))
+            vars[key] = var
+            if key in OPTIONS:
+                w = tk.OptionMenu(grid, var, *OPTIONS[key])
+                w.configure(bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG,
+                            relief="flat", highlightthickness=1, highlightbackground=T.BORDER,
+                            font=T.SMALL, width=16)
+            else:
+                w = tk.Entry(grid, textvariable=var, bg=T.PANEL, fg=T.FG, insertbackground=T.FG,
+                             relief="flat", font=T.SMALL, width=34,
+                             highlightthickness=1, highlightbackground=T.BORDER)
+            w.grid(row=row, column=1, sticky="w", pady=2)
+            row += 1
 
     cbar = tk.Frame(cf, bg=T.BG)
     cbar.pack(fill="x", pady=8)
 
     def save_cfg() -> None:
-        for key, _ in FIELDS:
+        for key in FIELD_KEYS:
             C.set_value(cfg, key, vars[key].get())
-        for key in BOOLS:
+        for key in BOOL_LIST:
             C.set_value(cfg, key, bool(vars[key].get()))
         C.save_config(cfg)
         ident_lbl.configure(text=ident())
@@ -363,10 +398,10 @@ def main() -> int:
         from .core import importer
         importer.import_into(cfg)
         C.save_config(cfg)
-        for key, _ in FIELDS:
+        for key in FIELD_KEYS:
             v = C.get(cfg, key)
             vars[key].set("" if v is None else str(v))
-        for key in BOOLS:
+        for key in BOOL_LIST:
             vars[key].set(bool(C.get(cfg, key)))
         ident_lbl.configure(text=ident())
         log("importati i valori dai file esistenti nel profilo")
@@ -391,6 +426,8 @@ def main() -> int:
             lbl.configure(text=t(key))
         for ck, key in bool_checks:
             ck.configure(text=t(key))
+        for sh, key in section_headers:
+            sh.configure(text=t(key))
         for c, lb in lang_btns.items():
             lb.configure(fg=T.ORANGE if c == code else T.FG)
         log(f"lingua impostata: {code} ({i18n.LANGUAGES.get(code, code)})")

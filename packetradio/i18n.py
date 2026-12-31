@@ -44,6 +44,11 @@ def current() -> str:
     return _current or detect_lang()
 
 
+def has(key: str) -> bool:
+    lang = current()
+    return key in _load(lang) or key in _load(_FALLBACK)
+
+
 def t(key: str, **kw) -> str:
     lang = current()
     txt = _load(lang).get(key)

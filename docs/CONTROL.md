@@ -122,9 +122,10 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 - **PTT OFF**: forza GPIO basso (sblocco d'emergenza se il PTT resta chiuso).
 - **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata.
 
-**CONFIGURAZIONE**
-- Form modificabile (nominativo, passcode, scheda, modem, PTT, trasporto, IP/peer,
-  engine Pat, ... + checkbox).
+**CONFIGURAZIONE** — campi raggruppati in sezioni: **IDENTITÀ · AUDIO/PTT ·
+TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**
+(ognuna con i propri campi e checkbox `aprs.enabled`, `aprs.beacon_rf`,
+`winlink.listen_ax25`, `reticulum.enabled`).
 - **SALVA CONFIG** → `~/.config/packetradio/config.json`;
   **SALVA & RIGENERA** (salva + `gen` con backup); **IMPORTA DAI FILE** (legge i
   valori esistenti → profilo).

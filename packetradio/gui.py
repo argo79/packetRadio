@@ -276,8 +276,8 @@ def main() -> int:
     rbtn("RNODE CFG", "config")
     rbtn("TNC MODE", "tnc", T.ORANGE)
     rbtn("NORMAL", "normal")
-    rbtn("WIFI ON", "wifi-on", T.ORANGE)
-    rbtn("WIFI OFF", "wifi-off")
+    rbtn("RNODE WIFI ON", "wifi-on", T.ORANGE)
+    rbtn("RNODE WIFI OFF", "wifi-off")
 
     # ---- GPS u-blox (gpsd / cgps / xgps) ----
     pbar3 = tk.Frame(pf, bg=T.BG)

@@ -143,8 +143,8 @@ def main() -> int:
                         yield Button("RNODE INFO", id="rnode-info")
                         yield Button("TNC MODE", id="rnode-tnc")
                         yield Button("NORMAL", id="rnode-normal")
-                        yield Button("WIFI ON", id="rnode-wifi-on")
-                        yield Button("WIFI OFF", id="rnode-wifi-off")
+                        yield Button("RN WIFI ON", id="rnode-wifi-on")
+                        yield Button("RN WIFI OFF", id="rnode-wifi-off")
                     with Horizontal(classes="row"):
                         yield Button("GPS STATUS", id="gps-status")
                         yield Button("GPSD START", id="gps-start")

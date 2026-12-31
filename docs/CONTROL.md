@@ -170,6 +170,12 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
   --txp … --sf … --cr … <porta>` (senza parametri `rnodeconf -T` chiede input e si
   bloccherebbe → ora errore chiaro se mancano). Tutte le chiamate usano `--nocheck`
   (niente check firmware online). CLI: `rnode tnc --freq X --bw Y --txp Z --sf S --cr C`.
+  **Display**: il contenuto non è controllabile via `rnodeconf` (solo intensità/rotazione/
+  blanking): lo decide il firmware per modalità — NORMAL=info/device check, TNC=airtime,
+  WiFi=IP. Per rivedere le info usa **NORMAL**.
+  **Transizioni**: `-T` salva + fa **hard_reset** → la seriale USB si **re-enumera** (es.
+  `/dev/ttyACM0`→`/dev/ttyACM2`); la porta viene **risolta per VID** (Espressif 303a/FTDI/
+  CP210x/CH340) dopo l'attesa del reset, così non serve inseguire il path.
 - **GPS (u-blox)**: **GPS STATUS · GPSD START · GPSD STOP · XGPS** (GUI) / **CGPS**.
   **CGPS** (GUI e TUI) apre `cgps` in una **finestra di terminale separata**
   (`x-terminal-emulator` → `gnome-terminal` → `konsole` → `xterm`), così non rovina la

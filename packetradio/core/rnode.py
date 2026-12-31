@@ -1,9 +1,11 @@
 """Controllo RNode / Heltec LoRa tramite rnodeconf (TNC seriale, WiFi, firmware)."""
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
+import time
 
 
 def _exe():
@@ -33,12 +35,48 @@ def _run(args: list[str], timeout: int = 20, nocheck: bool = True) -> dict:
     return {"ok": ok, "detail": out[-1200:] or f"rc={p.returncode}"}
 
 
+_RNODE_VIDS = ("303a", "0403", "10c4", "1a86")  # Espressif, FTDI, CP210x, CH340
+
+
+def find_port() -> str | None:
+    """Cerca una porta seriale di RNode per VID USB (utile dopo un reset/ri-enumero)."""
+    try:
+        from . import hardware
+        vmap = hardware.usb_tty_map()
+    except Exception:  # noqa: BLE001
+        return None
+    for dev, vidpid in vmap.items():
+        if (vidpid or "").split(":")[0].lower() in _RNODE_VIDS:
+            return dev
+    return None
+
+
+def resolve_port(configured: str | None = None) -> str:
+    """Usa la porta configurata se esiste, altrimenti trova l'RNode per VID."""
+    if configured and os.path.exists(configured):
+        return configured
+    return find_port() or configured or "/dev/ttyACM0"
+
+
+def _wait_port(port: str | None = None, timeout: float = 8.0) -> str | None:
+    """Attende che l'RNode (ri)compaia dopo un reset; ritorna la porta attuale."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if port and os.path.exists(port):
+            return port
+        p = find_port()
+        if p:
+            return p
+        time.sleep(0.3)
+    return port if (port and os.path.exists(port)) else find_port()
+
+
 def info(port: str) -> dict:
-    return _run(["-i", port])
+    return _run(["-i", resolve_port(port)])
 
 
 def config(port: str) -> dict:
-    return _run(["-c", port])
+    return _run(["-c", resolve_port(port)])
 
 
 def freq_range(port: str) -> tuple[int, int] | None:
@@ -77,10 +115,16 @@ def tnc_mode(port: str, freq=None, bw=None, txp=None, sf=None, cr=None) -> dict:
     for opt, val in (("--freq", freq), ("--bw", bw), ("--txp", txp),
                      ("--sf", sf), ("--cr", cr)):
         args += [opt, str(val)]
+    port = resolve_port(port)
     args.append(port)
     r = _run(args, timeout=25)
     if r["ok"]:
-        r["detail"] = "TNC attivato (rnodeconf -T) · " + r["detail"]
+        # setTNCMode() fa hard_reset: la seriale USB si re-enumera (spesso cambia path)
+        newp = _wait_port(port, 8.0)
+        extra = f" · porta ora {newp}" if (newp and newp != port) else ""
+        r["port"] = newp or port
+        r["detail"] = ("TNC attivato (rnodeconf -T) · display = airtime in TNC; "
+                       "per info usa NORMAL" + extra + " · " + r["detail"])
     return r
 
 
@@ -92,8 +136,11 @@ def tnc_with_params(port: str, rnode_cfg: dict) -> dict:
 
 
 def normal_mode(port: str) -> dict:
-    """Modalità RNode normale (host/Reticulum)."""
-    return _run(["-N", port])
+    """Modalità RNode normale (host/Reticulum): il display torna a mostrare le info."""
+    r = _run(["-N", resolve_port(port)])
+    if r["ok"]:
+        r["detail"] = "NORMAL mode (display = info/device check) · " + r["detail"]
+    return r
 
 
 def wifi(port: str, mode: str, ssid: str | None = None, psk: str | None = None) -> dict:
@@ -103,7 +150,7 @@ def wifi(port: str, mode: str, ssid: str | None = None, psk: str | None = None) 
         args += ["--ssid", ssid]
     if psk:
         args += ["--psk", psk]
-    args.append(port)
+    args.append(resolve_port(port))
     return _run(args)
 
 
@@ -120,13 +167,13 @@ def tnc_radio(port: str, freq=None, bw=None, txp=None, sf=None, cr=None) -> dict
         args += ["--sf", str(sf)]
     if cr:
         args += ["--cr", str(cr)]
-    args.append(port)
+    args.append(resolve_port(port))
     return _run(args)
 
 
 def eeprom_backup(port: str) -> dict:
-    return _run(["--eeprom-backup", port])
+    return _run(["--eeprom-backup", resolve_port(port)])
 
 
 def firmware_update(port: str) -> dict:
-    return _run(["-u", port], timeout=300, nocheck=False)
+    return _run(["-u", resolve_port(port)], timeout=300, nocheck=False)

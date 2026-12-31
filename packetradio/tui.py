@@ -356,17 +356,8 @@ def main() -> int:
                 self.query_one("#toolsst", Static).update(
                     ("AX25 DOWN OK " if r["ok"] else "AX25 DOWN FAIL ") + r["detail"])
             elif bid == "periph":
-                from .core import detect as det
-                d = det.detect()
-                tm = d.get("tty_map") or {}
-                ttytxt = ", ".join(f"{t}={v}" if v else t for t, v in tm.items()) or "-"
-                txt = (f"ADEVICE: {d.get('adevice_suggested')}\n"
-                       f"cm108: {', '.join(x['hid'] for x in d['cm108']) or '-'}\n"
-                       f"tty: {ttytxt}\n"
-                       f"rnode: {', '.join(d.get('rnode', [])) or '-'}\n"
-                       f"gps: {', '.join(d.get('gps', [])) or '-'}\n"
-                       f"audio_group: {d.get('audio_group')}")
-                self.query_one("#periphst", Static).update(txt)
+                from .core import peripherals
+                self.query_one("#periphst", Static).update(peripherals.format_report())
             elif bid == "ptt":
                 r = ptt.test_ptt(self.cfg, seconds=2.0)
                 self.query_one("#periphst", Static).update(

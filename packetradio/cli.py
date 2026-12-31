@@ -258,6 +258,9 @@ def cmd_check(args, cfg) -> int:
 
 
 def cmd_detect(args, cfg) -> int:
+    from .core import peripherals
+    print(peripherals.format_report())
+    print()
     from .core import detect as det
     d = det.detect()
     print("== AUDIO ==")
@@ -309,6 +312,8 @@ def cmd_gps(args, cfg) -> int:
         r = gps.stop()
     elif a == "restart":
         r = gps.restart()
+    elif a == "fix":
+        r = gps.fix()
     elif a == "cgps":
         r = gps.open_cgps()
     else:
@@ -447,7 +452,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("detect", help="rileva audio/Digirig/udev/hidraw/ADEVICE")
     sub.add_parser("net", help="probe dei dispositivi di rete configurati")
     sp = sub.add_parser("gps", help="GPS u-blox (gpsd + cgps/xgps)")
-    sp.add_argument("action", choices=["status", "start", "stop", "restart", "cgps", "xgps"])
+    sp.add_argument("action", choices=["status", "start", "stop", "restart", "fix", "cgps", "xgps"])
     sp = sub.add_parser("map", help="avvia la mappa web (Leaflet/OSM) con filtri sorgente")
     sp.add_argument("--port", type=int)
     sub.add_parser("down", help="ferma tutti i tool")

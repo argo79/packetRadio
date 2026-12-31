@@ -85,6 +85,17 @@ def restart(tty: str | None = None) -> dict:
     return start(tty)
 
 
+def fix() -> dict:
+    """Sistema /etc/default/gpsd: DEVICES="" (USBAUTO gestisce solo i GPS 1546) + restart gpsd."""
+    tty = gps_tty() or "?"
+    cmd = "sed -i 's|^DEVICES=.*|DEVICES=\"\"|' /etc/default/gpsd && systemctl restart gpsd"
+    r = _sudo(["sh", "-c", cmd], timeout=30)
+    if r["ok"]:
+        return {"ok": True, "detail": "DEVICES=\"\" in /etc/default/gpsd + gpsd riavviato"}
+    return {"ok": False,
+            "detail": f"manuale:  sudo {cmd}    (GPS u-blox atteso su {tty})"}
+
+
 def open_cgps() -> dict:
     exe = _exe("cgps")
     if not exe:

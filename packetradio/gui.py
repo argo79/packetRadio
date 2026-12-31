@@ -197,9 +197,10 @@ def main() -> int:
         detbox.configure(state="disabled")
 
     def do_detect() -> None:
+        from .core import peripherals
         from .core import detect as det
         info = det.detect()
-        lines = ["== AUDIO =="]
+        lines = peripherals.format_report().splitlines() + ["== AUDIO =="]
         lines += [f"  {c['plughw']:<14} {c['name']} — {c['desc']}" for c in info["audio"]] or ["  (nessuna)"]
         lines += [f"  ADEVICE suggerito: {info.get('adevice_suggested')}"]
         lines += ["== CM108 (GPIO PTT) =="]

@@ -114,7 +114,7 @@ python3 -m packetradio gen
 | `packetradio rnode info\|config\|tnc\|normal\|wifi-on\|wifi-off` | controllo RNode/Heltec via `rnodeconf` (porta: `--port` o `transport.serial_port`) |
 | `packetradio check` | valida la configurazione prima di avviare |
 | `packetradio detect` | rileva audio, Digirig (0d8c), **RNode** (Espressif/FTDI/CP210x), **GPS u-blox (1546)**, tty→VID:PID, udev, hidraw, ADEVICE suggerito |
-| `packetradio gps status\|start\|stop\|restart\|cgps\|xgps` | GPS u-blox: gpsd + client **cgps** (terminale, ok via SSH) / **xgps** (GUI locale) |
+| `packetradio gps status\|start\|stop\|restart\|fix\|cgps\|xgps` | GPS u-blox: gpsd + client **cgps** (terminale, ok via SSH) / **xgps** (GUI locale); `fix` sistema `/etc/default/gpsd` (DEVICES="" + USBAUTO) |
 | `packetradio net` | probe dei dispositivi di rete configurati (`devices`) |
 | `packetradio map [--port N]` | avvia la mappa web (Leaflet/OSM) con filtri per sorgente |
 | `packetradio up <profilo>` | avvia un profilo (`aprs`,`packet2400`,`winlink`,`rns`,`packet`) |
@@ -218,6 +218,10 @@ packetradio gen --overwrite                               # applica (con backup)
   (KISS TCP) → **mappa web Leaflet/OSM** con **filtri (checkbox) per sorgente** →
   `packetradio map` (default `http://127.0.0.1:8088/`).
 - **`core/check.py` / `core/detect.py`**: validazione pre-avvio e rilevamento periferiche.
+- **`core/peripherals.py`**: riconoscimento **robusto** periferiche → per ogni device: class
+  (digirig/rnode/gps/…), **vid:pid**, **vendor/product**, **serial**, **by-id persistente**,
+  **busy** (processo che la occupa: gpsd/rnsd/…), **firmware** RNode, stato gpsd. Mostrato da
+  `packetradio detect` e dalla **RILEVA** in GUI/TUI (card per dispositivo).
 - **Test**: `python3 -m unittest discover -s tests -v`.
 
 ## Prossimi passi (roadmap)

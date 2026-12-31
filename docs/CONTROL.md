@@ -158,11 +158,15 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
   (`enc:…`) in `~/.config/packetradio/config.json` → sezione `rnode` (`wifi_ssid`,
   `wifi_psk`); chiave locale in `~/.config/packetradio/.key` (0600). I valori in chiaro
   preesistenti restano leggibili e vengono cifrati al primo salvataggio.
-  **TNC MODE** applica i parametri radio dalla config `rnode.tnc_freq/tnc_bw/tnc_txp/
-  tnc_sf/tnc_cr` (se compilati) e poi `rnodeconf -T`; sono editabili nella sezione RNODE.
-- **GPS (u-blox)**: **GPS STATUS · GPSD START · GPSD STOP · XGPS** (GUI) / **CGPS**
-  (TUI = solo promemoria: `cgps` è fullscreen, va aperto in un **altro terminale**).
-  In GUI `cgps` si apre in una **finestra di terminale separata**. `detect` mostra
+  **TNC MODE**: la GUI chiede **freq/bw/txp/sf/cr** (precompilati da `rnode.tnc_*`, poi
+  salvati) e attiva il TNC in un colpo solo con `rnodeconf --nocheck -T --freq … --bw …
+  --txp … --sf … --cr … <porta>` (senza parametri `rnodeconf -T` chiede input e si
+  bloccherebbe → ora errore chiaro se mancano). Tutte le chiamate usano `--nocheck`
+  (niente check firmware online). CLI: `rnode tnc --freq X --bw Y --txp Z --sf S --cr C`.
+- **GPS (u-blox)**: **GPS STATUS · GPSD START · GPSD STOP · XGPS** (GUI) / **CGPS**.
+  **CGPS** (GUI e TUI) apre `cgps` in una **finestra di terminale separata**
+  (`x-terminal-emulator` → `gnome-terminal` → `konsole` → `xterm`), così non rovina la
+  TUI; se non c'è display/emulatore mostra il comando. `detect` mostra
   tty→VID:PID, RNode e GPS; nota: gpsd va sul tty del GPS (1546), non sul RNode.
 - **RETE** (LoRa APRS / ADS-B): **SCAN RETE** · **NET** · **AGGIUNGI DISP** · **APRI WEB**
   (GUI: apre la web UI del device, es. tar1090; manuale: `nome tipo ip [porta] [web_port]`,
@@ -185,8 +189,9 @@ Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 
 - **MONITOR** (default): righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
   `c` = clear, `r` = aggiorna, `g` = genera config, `o` = applica
-  (`gen --overwrite` + riavvio Pat), `m` = mouse capture ON/OFF (**OFF** = selezione
-  nativa del terminale col mouse + incolla col tasto centrale).
+  (`gen --overwrite` + riavvio Pat), `m` = modalità **SELEZIONE**: disattiva il mouse
+  e **congela lo schermo** (niente refresh) così selezioni col mouse e incolli col tasto
+  centrale; premi `m` di nuovo per riprendere.
 - **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · YAAC · **AX25 UP / AX25 DOWN**.
 - **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,

@@ -1,6 +1,8 @@
 """TUI (Textual) di packetRadio Control — layout futuristico con monitor live."""
 from __future__ import annotations
 
+import threading
+
 from rich.text import Text
 
 from . import i18n
@@ -102,6 +104,7 @@ def main() -> int:
             self.sel = None
             self._n = 0
             self._mouse_on = True
+            self._frozen = False
 
         def compose(self) -> ComposeResult:
             yield Header(show_clock=True)
@@ -206,6 +209,8 @@ def main() -> int:
                 log.write(txt)
 
         def _tick(self) -> None:
+            if self._frozen:
+                return
             self._n += 1
             if self._n % 4 == 0:
                 self.refresh_header()
@@ -232,13 +237,14 @@ def main() -> int:
             if drv is None:
                 return
             self._mouse_on = not getattr(self, "_mouse_on", True)
+            self._frozen = not self._mouse_on
             try:
                 if self._mouse_on:
                     drv._enable_mouse_support()
                     self.notify("mouse ON (tasti/pulsanti)")
                 else:
                     drv._disable_mouse_support()
-                    self.notify("mouse OFF: seleziona col mouse + tasto centrale")
+                    self.notify("SELEZIONE: schermo fermo, seleziona + tasto centrale (m per uscire)")
             except Exception:  # noqa: BLE001
                 pass
 
@@ -300,77 +306,80 @@ def main() -> int:
             except Exception:
                 pass
 
-        def _rnode(self, action: str) -> None:
-            from .core import rnode
-            port = self.cfg.get("transport", {}).get("serial_port") or "/dev/ttyACM0"
-            rc = self.cfg.get("rnode", {})
-            if action == "info":
-                r = rnode.info(port)
-            elif action == "tnc":
-                r = rnode.tnc_with_params(port, rc)
-            elif action == "normal":
-                r = rnode.normal_mode(port)
-            elif action == "wifi-on":
-                from .core import crypto
-                ssid = crypto.decrypt_secret(rc.get("wifi_ssid") or "")
-                psk = crypto.decrypt_secret(rc.get("wifi_psk") or "")
-                if not ssid:
-                    try:
-                        self.query_one("#periphst", Static).update(
-                            "WiFi non impostato: usa GUI (RNODE WIFI ON) oppure "
-                            "packetradio rnode wifi-on --ssid X --psk Y")
-                    except Exception:  # noqa: BLE001
-                        pass
-                    return
-                r = rnode.wifi(port, "STATION", ssid or None, psk or None)
-            else:
-                r = rnode.wifi(port, "OFF")
+        def _set_static(self, wid: str, text: str) -> None:
             try:
-                self.query_one("#periphst", Static).update(
-                    ("RNODE OK " if r["ok"] else "RNODE FAIL ") + r["detail"])
-            except Exception:
+                self.query_one(wid, Static).update(text)
+            except Exception:  # noqa: BLE001
                 pass
+
+        def _bg(self, fn, wid: str) -> None:
+            """Esegue fn() in un thread e mostra il risultato in #wid (non blocca la TUI)."""
+            def run() -> None:
+                try:
+                    text = fn()
+                except Exception as e:  # noqa: BLE001
+                    text = f"ERRORE: {e}"
+                try:
+                    self.call_from_thread(self._set_static, wid, str(text))
+                except Exception:  # noqa: BLE001
+                    pass
+            threading.Thread(target=run, daemon=True).start()
+
+        def _rnode(self, action: str) -> None:
+            def work() -> str:
+                from .core import crypto, rnode
+                port = self.cfg.get("transport", {}).get("serial_port") or "/dev/ttyACM0"
+                rc = self.cfg.get("rnode", {})
+                if action == "info":
+                    r = rnode.info(port)
+                elif action == "tnc":
+                    r = rnode.tnc_with_params(port, rc)
+                elif action == "normal":
+                    r = rnode.normal_mode(port)
+                elif action == "wifi-on":
+                    ssid = crypto.decrypt_secret(rc.get("wifi_ssid") or "")
+                    psk = crypto.decrypt_secret(rc.get("wifi_psk") or "")
+                    if not ssid:
+                        return ("WiFi non impostato: usa GUI (RNODE WIFI ON) oppure "
+                                "packetradio rnode wifi-on --ssid X --psk Y")
+                    r = rnode.wifi(port, "STATION", ssid or None, psk or None)
+                else:
+                    r = rnode.wifi(port, "OFF")
+                return ("RNODE OK " if r["ok"] else "RNODE FAIL ") + r["detail"]
+            self._bg(work, "#periphst")
 
         def _gps(self, action: str) -> None:
-            from .core import gps
-            if action == "status":
-                st = gps.gpsd_running()
-                msg = (f"tty={gps.gps_tty() or '-'}  gpsd="
-                       + (f"attivo ({st['device']})" if st["pids"] else "non attivo"))
-            elif action == "start":
-                r = gps.start()
-                msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
-            elif action == "stop":
-                r = gps.stop()
-                msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
-            elif action == "cgps":
-                # cgps e' fullscreen (curses): NON va lanciato dentro la TUI
-                msg = "cgps: aprilo in un ALTRO terminale (qui romperebbe la TUI)"
-            else:
-                r = gps.open_xgps()
-                msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
-            try:
-                self.query_one("#periphst", Static).update(msg)
-            except Exception:
-                pass
+            def work() -> str:
+                from .core import gps
+                if action == "status":
+                    st = gps.gpsd_running()
+                    return (f"tty={gps.gps_tty() or '-'}  gpsd="
+                            + (f"attivo ({st['device']})" if st["pids"] else "non attivo"))
+                if action == "start":
+                    r = gps.start()
+                elif action == "stop":
+                    r = gps.stop()
+                elif action == "cgps":
+                    r = gps.open_cgps_term()
+                else:
+                    r = gps.open_xgps()
+                return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+            self._bg(work, "#periphst")
 
         def _net(self, action: str) -> None:
-            from .core import network
-            if action == "scan":
-                res = network.scan()
-                txt = "\n".join(
-                    f"{r['host']} {r['type']} ({','.join(map(str, r['ports']))})" for r in res
-                ) or "nessun dispositivo"
-            else:
+            def work() -> str:
+                from .core import network
+                if action == "scan":
+                    res = network.scan()
+                    return "\n".join(
+                        f"{r['host']} {r['type']} ({','.join(map(str, r['ports']))})"
+                        for r in res) or "nessun dispositivo"
                 res = network.probe_all(self.cfg)
-                txt = "\n".join(
+                return "\n".join(
                     f"{r['name']} [{r.get('type', '?')}] {r['host']} "
                     f"ping={'OK' if r['ping'] else '-'}" for r in res
                 ) or "nessun dispositivo configurato"
-            try:
-                self.query_one("#periphst", Static).update(txt)
-            except Exception:
-                pass
+            self._bg(work, "#periphst")
 
         @on(Button.Pressed)
         def _btn(self, event) -> None:

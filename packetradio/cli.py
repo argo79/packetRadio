@@ -233,7 +233,12 @@ def cmd_rnode(args, cfg) -> int:
     elif a == "config":
         r = rnode.config(port)
     elif a == "tnc":
-        r = rnode.tnc_with_params(port, cfg.get("rnode", {}))
+        rc = dict(cfg.get("rnode", {}))
+        for k, v in (("tnc_freq", args.freq), ("tnc_bw", args.bw), ("tnc_txp", args.txp),
+                     ("tnc_sf", args.sf), ("tnc_cr", args.cr)):
+            if v:
+                rc[k] = v
+        r = rnode.tnc_with_params(port, rc)
     elif a == "normal":
         r = rnode.normal_mode(port)
     elif a == "wifi-on":
@@ -500,6 +505,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--port")
     sp.add_argument("--ssid")
     sp.add_argument("--psk")
+    sp.add_argument("--freq", help="TNC freq (Hz)")
+    sp.add_argument("--bw", help="TNC bandwidth (Hz)")
+    sp.add_argument("--txp", help="TNC TX power (dBm)")
+    sp.add_argument("--sf", help="TNC spreading factor (7-12)")
+    sp.add_argument("--cr", help="TNC coding rate (5-8)")
     sub.add_parser("tools", help="elenco tool e stato")
     sp = sub.add_parser("up", help="avvia direwolf (+ profilo o autostart)")
     sp.add_argument("profile", nargs="?", help="nome profilo (vedi config profiles)")

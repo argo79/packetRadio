@@ -323,9 +323,28 @@ def main() -> int:
         tk.Button(pbar2, text=text, command=cmd, bg=T.PANEL, fg=fg,
                   activebackground=fg, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
 
+    def _tnc_mode() -> None:
+        from tkinter import simpledialog
+        rc = cfg.setdefault("rnode", {})
+        fields = [("tnc_freq", "Freq Hz"), ("tnc_bw", "BW Hz"), ("tnc_txp", "TX dBm (2-17)"),
+                  ("tnc_sf", "SF (7-12)"), ("tnc_cr", "CR (5-8)")]
+        changed = False
+        for key, lbl in fields:
+            cur = str(rc.get(key) or "")
+            v = simpledialog.askstring(t("app.title"), f"TNC {lbl}:", initialvalue=cur)
+            if v is None:
+                return
+            v = v.strip()
+            if v != cur:
+                rc[key] = v
+                changed = True
+        if changed:
+            C.save_config(cfg)
+        act(_rnode, "tnc")
+
     rbtn("RNODE INFO", "info")
     rbtn("RNODE CFG", "config")
-    rbtn("TNC MODE", "tnc", T.ORANGE)
+    rbtn("TNC MODE", _tnc_mode, T.ORANGE)
     rbtn("NORMAL", "normal")
     rbtn("RNODE WIFI ON", _wifi_on, T.ORANGE)
     rbtn("RNODE WIFI OFF", "wifi-off")

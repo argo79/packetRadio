@@ -102,6 +102,31 @@ def main() -> int:
             else:
                 self.dismiss(None)
 
+    class Ask(ModalScreen):
+        CSS = """
+        Ask { align: center middle; }
+        #askdlg { width: 66; height: auto; background: #050505; border: round #00ff9c; padding: 1 2; }
+        """
+        def __init__(self, prompt: str, value: str = ""):
+            super().__init__()
+            self.prompt = prompt
+            self.value = value
+
+        def compose(self) -> ComposeResult:
+            with Vertical(id="askdlg"):
+                yield Static(self.prompt, markup=False)
+                yield Input(value=self.value, id="ask-in")
+                with Horizontal():
+                    yield Button("OK", id="ask-ok")
+                    yield Button("Annulla", id="ask-cancel")
+
+        @on(Button.Pressed)
+        def _pressed(self, event) -> None:
+            if event.button.id == "ask-ok":
+                self.dismiss(self.query_one("#ask-in", Input).value.strip())
+            else:
+                self.dismiss(None)
+
     class RadioApp(App):
         CSS = """
         Screen { background: #050505; color: #00ff9c; }
@@ -171,18 +196,31 @@ def main() -> int:
                         yield Button("TONE", id="tone")
                     yield Static("", id="periphst", markup=False)
                 with TabPane(i18n.t("tabs.tools"), id="tools"):
+                    yield Static(i18n.t("cat.radio"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("DW 1200", id="dw-aprs")
                         yield Button("DW 2400", id="dw-2400")
                         yield Button("DW STOP", id="stop-direwolf")
+                    yield Static(i18n.t("cat.winlink"), classes="grp")
+                    with Horizontal(classes="row"):
                         yield Button("PAT", id="start-pat")
                         yield Button("PAT STOP", id="stop-pat")
+                    yield Static(i18n.t("cat.reticulum"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("RNSD", id="start-rnsd")
                         yield Button("RNSD STOP", id="stop-rnsd")
                         yield Button("RNS STATUS", id="rns-status")
+                    with Horizontal(classes="row"):
+                        yield Button("NOMADNET", id="app-nomadnet")
+                        yield Button("RNX", id="app-rnx")
+                        yield Button("RNSH", id="app-rnsh")
+                        yield Button("RNCP", id="app-rncp")
+                        yield Button("CONTATTI", id="app-contacts")
+                    yield Static(i18n.t("cat.aprs"), classes="grp")
+                    with Horizontal(classes="row"):
                         yield Button("YAAC", id="start-yaac")
                         yield Button("YAAC STOP", id="stop-yaac")
+                    yield Static(i18n.t("cat.packetip"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("AX25 UP", id="ax25-up")
                         yield Button("AX25 DOWN", id="ax25-down")
@@ -441,6 +479,45 @@ def main() -> int:
                 self._rnode("tnc")
             self.push_screen(TncParams(self.cfg.get("rnode", {}), rnode.TNC_DEFAULTS), done)
 
+        def _ask(self, prompt: str, cb, value: str = "") -> None:
+            def done(res) -> None:
+                if res is not None:
+                    cb(res)
+            self.push_screen(Ask(prompt, value), done)
+
+        def _app_launch(self, key: str, args=None) -> None:
+            def work() -> str:
+                from .core import apps
+                r = apps.launch(key, args)
+                return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+            self._bg(work, "#toolsst")
+
+        def _app_contact_flow(self, key: str) -> None:
+            from .core import reticulum as rns
+            names = [c.get("name", "") for c in rns.contacts(self.cfg)]
+            hint = (("contatti: " + ", ".join(names)) if names
+                    else "nessun contatto (CLI: packetradio contacts add <nome> <hash>)")
+            self._ask(f"{key} → destinazione\n{hint}", lambda v: self._app_dest(key, v))
+
+        def _app_dest(self, key: str, value: str) -> None:
+            from .core import reticulum as rns
+            dest = rns.resolve(self.cfg, value)
+            if key == "rnsh":
+                self._app_launch("rnsh", [dest])
+            elif key == "rncp":
+                self._ask("RNCP file da inviare (path):",
+                          lambda f: self._app_launch("rncp", [f, dest]))
+            else:
+                self._ask("RNX comando (opzionale):",
+                          lambda c: self._app_launch("rnx", [dest] + ([c] if c else [])))
+
+        def _contacts_show(self) -> None:
+            from .core import reticulum as rns
+            cs = rns.contacts(self.cfg)
+            txt = "\n".join(f"{c.get('name', '')}  {c.get('destination', '')}" for c in cs) \
+                or "nessun contatto (CLI: packetradio contacts add <nome> <hash>)"
+            self._set_static("#toolsst", txt)
+
         @on(Button.Pressed)
         def _btn(self, event) -> None:
             bid = event.button.id or ""
@@ -453,6 +530,16 @@ def main() -> int:
                 self.notify(f"monitor: {self.mon_src}")
             elif bid == "rns-status":
                 self._rns_status()
+            elif bid == "app-nomadnet":
+                self._app_launch("nomadnet")
+            elif bid == "app-rnx":
+                self._app_contact_flow("rnx")
+            elif bid == "app-rnsh":
+                self._app_contact_flow("rnsh")
+            elif bid == "app-rncp":
+                self._app_contact_flow("rncp")
+            elif bid == "app-contacts":
+                self._contacts_show()
             elif bid == "rnode-tnc":
                 self._tnc_dialog()
             elif bid.startswith("rnode-"):

@@ -82,6 +82,7 @@ DEFAULTS: dict = {
     "reticulum": {
         "enabled": False,
         "kiss_speed": 1200,
+        "contacts": [],
     },
     "rnode": {
         "wifi_mode": "OFF",

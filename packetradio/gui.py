@@ -144,6 +144,10 @@ def main() -> int:
     # ================= TOOLS =================
     tf = frames["TOOLS"]
 
+    def cat(parent, title):
+        tk.Label(parent, text=title, bg=T.BG, fg=T.ORANGE, font=T.SMALL,
+                 anchor="w").pack(fill="x", pady=(6, 0))
+
     def card(parent, key, text):
         fr = tk.Frame(parent, bg=T.PANEL, highlightbackground=T.BORDER, highlightthickness=1)
         fr.pack(fill="x", pady=4)
@@ -158,24 +162,118 @@ def main() -> int:
         b.pack(side="right", padx=4, pady=4)
         return b
 
+    # --- RADIO PACKET ---
+    cat(tf, t("cat.radio"))
     fr = card(tf, "direwolf", "Direwolf")
     small_btn(fr, t("btn.stop"), lambda: act(process.stop, "direwolf"), T.ORANGE)
     small_btn(fr, t("btn.packet2400"), lambda: act(process.start_direwolf, cfg, "2400"))
     small_btn(fr, t("btn.aprs1200"), lambda: act(process.start_direwolf, cfg, "aprs"))
 
+    # --- WINLINK ---
+    cat(tf, t("cat.winlink"))
+    fr = card(tf, "pat", process.TOOL_LABELS.get("pat", "pat"))
+    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "pat"), T.ORANGE)
+    small_btn(fr, t("btn.start"), lambda: act(process.start, "pat", cfg))
+
+    # --- RETICULUM ---
+    cat(tf, t("cat.reticulum"))
     def do_rns_status() -> str:
         from .core import network, status as st
         txt = st.rns_status_text(cfg)
         ip = network.find_rnode_wifi_ip()
         return f"{txt}\nrnode-wifi-ip={ip or '-'}"
 
-    for key in ("pat", "rnsd", "yaac"):
-        fr = card(tf, key, process.TOOL_LABELS.get(key, key))
-        small_btn(fr, t("btn.stop"), lambda k=key: act(process.stop, k), T.ORANGE)
-        small_btn(fr, t("btn.start"), lambda k=key: act(process.start, k, cfg))
-        if key == "rnsd":
-            small_btn(fr, "RNS STATUS", do_rns_status)
+    fr = card(tf, "rnsd", process.TOOL_LABELS.get("rnsd", "rnsd"))
+    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "rnsd"), T.ORANGE)
+    small_btn(fr, t("btn.start"), lambda: act(process.start, "rnsd", cfg))
+    small_btn(fr, "RNS STATUS", do_rns_status)
 
+    from .core import apps as _apps, reticulum as _rns
+
+    def _pick_contact(title: str):
+        from tkinter import simpledialog
+        names = [c.get("name", "") for c in _rns.contacts(cfg)]
+        hint = ("contatti: " + ", ".join(names)) if names else "nessun contatto (usa CONTATTI)"
+        s = simpledialog.askstring(t("app.title"), f"{title}\n{hint}\ndestinazione (nome o hash):")
+        return _rns.resolve(cfg, s.strip()) if s else None
+
+    def _launch_nomadnet():
+        act(_apps.launch, "nomadnet")
+
+    def _launch_rnx():
+        from tkinter import simpledialog
+        dest = _pick_contact("RNX → destinazione")
+        if not dest:
+            return
+        cmd = (simpledialog.askstring(t("app.title"), "RNX comando (opzionale):") or "").strip()
+        act(_apps.launch, "rnx", [dest] + ([cmd] if cmd else []))
+
+    def _launch_rnsh():
+        dest = _pick_contact("RNSH → destinazione")
+        if dest:
+            act(_apps.launch, "rnsh", [dest])
+
+    def _launch_rncp():
+        from tkinter import simpledialog
+        dest = _pick_contact("RNCP → destinazione")
+        if not dest:
+            return
+        f = (simpledialog.askstring(t("app.title"), "RNCP file da inviare (path):") or "").strip()
+        if f:
+            act(_apps.launch, "rncp", [f, dest])
+
+    def _contacts_dialog():
+        from tkinter import simpledialog
+        top = tk.Toplevel(root)
+        top.title("Contatti Reticulum")
+        top.configure(bg=T.BG)
+        lb = tk.Listbox(top, bg=T.PANEL, fg=T.FG, font=T.SMALL, width=70, height=10)
+        lb.pack(padx=8, pady=8)
+
+        def refresh():
+            lb.delete(0, "end")
+            for c in _rns.contacts(cfg):
+                lb.insert("end", f"{c.get('name', '')}  {c.get('destination', '')}")
+
+        def add():
+            s = simpledialog.askstring(t("app.title"), "Contatto: <nome> <destination hash>", parent=top)
+            if not s:
+                return
+            parts = s.split()
+            if len(parts) >= 2:
+                _rns.add_contact(cfg, parts[0], parts[1])
+                C.save_config(cfg)
+                refresh()
+
+        def rm():
+            sel = lb.curselection()
+            if not sel:
+                return
+            _rns.remove_contact(cfg, lb.get(sel[0]).split()[0])
+            C.save_config(cfg)
+            refresh()
+
+        bf = tk.Frame(top, bg=T.BG)
+        bf.pack(pady=(0, 8))
+        tk.Button(bf, text="Aggiungi", command=add).pack(side="left", padx=4)
+        tk.Button(bf, text="Rimuovi", command=rm).pack(side="left", padx=4)
+        refresh()
+
+    fr = card(tf, "apps", "App Reticulum")
+    small_btn(fr, "CONTATTI", _contacts_dialog)
+    small_btn(fr, "RNCP", _launch_rncp)
+    small_btn(fr, "RNSH", _launch_rnsh)
+    small_btn(fr, "RNX", _launch_rnx)
+    small_btn(fr, "NOMADNET", _launch_nomadnet, T.ORANGE)
+
+    # --- APRS CLIENT ---
+    cat(tf, t("cat.aprs"))
+    fr = card(tf, "yaac", process.TOOL_LABELS.get("yaac", "YAAC"))
+    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "yaac"), T.ORANGE)
+    small_btn(fr, t("btn.start"), lambda: act(process.start, "yaac", cfg))
+
+    # --- PACKET IP ---
+    cat(tf, t("cat.packetip"))
     def do_ax25(action: str) -> str:
         from .core import ax25
         r = ax25.up() if action == "up" else ax25.down()

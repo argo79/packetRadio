@@ -263,6 +263,35 @@ def cmd_rnode(args, cfg) -> int:
     return 0 if r["ok"] else 1
 
 
+def cmd_contacts(args, cfg) -> int:
+    from .core import reticulum as rns
+    if args.action == "list":
+        cs = rns.contacts(cfg)
+        if not cs:
+            print("nessun contatto (aggiungi: packetradio contacts add <nome> <destination>)")
+            return 0
+        for c in cs:
+            print(f"  {str(c.get('name', '')).ljust(16)} {c.get('destination')}")
+        return 0
+    if args.action == "add":
+        if not (args.name and args.destination):
+            print("uso: packetradio contacts add <nome> <destination-hash>")
+            return 2
+        rns.add_contact(cfg, args.name, args.destination)
+        C.save_config(cfg)
+        print(f"contatto '{args.name}' salvato")
+        return 0
+    if args.action == "rm":
+        if not args.name:
+            print("uso: packetradio contacts rm <nome>")
+            return 2
+        rns.remove_contact(cfg, args.name)
+        C.save_config(cfg)
+        print(f"contatto '{args.name}' rimosso")
+        return 0
+    return 2
+
+
 def cmd_check(args, cfg) -> int:
     from .core import check as chk
     probs = chk.check(cfg)
@@ -549,6 +578,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("action", choices=["up", "down", "status"])
     sp = sub.add_parser("lang", help="lingua interfaccia (it|en|ru)")
     sp.add_argument("code", nargs="?", choices=["it", "en", "ru"])
+    sp = sub.add_parser("contacts", help="contatti Reticulum (destination hash): list/add/rm")
+    sp.add_argument("action", choices=["list", "add", "rm"])
+    sp.add_argument("name", nargs="?")
+    sp.add_argument("destination", nargs="?")
 
     sub.add_parser("tui", help="avvia la TUI (Textual)")
     sub.add_parser("gui", help="avvia la GUI desktop (Tkinter)")
@@ -566,7 +599,7 @@ def main(argv=None) -> int:
         "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
         "logs": cmd_logs, "rnode": cmd_rnode,
         "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map, "gps": cmd_gps,
-        "scan": cmd_scan, "device": cmd_device,
+        "scan": cmd_scan, "device": cmd_device, "contacts": cmd_contacts,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

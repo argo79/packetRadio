@@ -142,9 +142,16 @@ il log. In INTERFACCE i pulsanti sono raggruppati in card: **RADIO · RNode**, *
   sorgenti selezionabili con i pulsanti **DW · PAT · RNS**; **PAUSA/RIPRENDI**,
   **CLEAR**, **click su una riga = selezione** (evidenziata).
 
-**TOOLS (avvia/ferma)**
-- **Direwolf** con scelta esplicita: pulsanti **APRS 1200** e **PACKET 2400** (+ **STOP**).
-- **Pat**, **rnsd**, **YAAC** con START/STOP e LED.
+**TOOLS (per categoria)**
+- **RADIO PACKET** → Direwolf: **APRS 1200** / **PACKET 2400** / **STOP**.
+- **WINLINK** → **Pat** START/STOP.
+- **RETICULUM** → **rnsd** START/STOP · **RNS STATUS** · **App Reticulum**: **NOMADNET** ·
+  **RNX** · **RNSH** · **RNCP** · **CONTATTI** (le app si aprono in un terminale separato:
+  NomadNet, rnx/rnsh/rncp; chiedono destinazione/​comando/file e usano i contatti).
+- **APRS CLIENT** → **YAAC** START/STOP.
+- **PACKET IP** → **AX25 UP/DOWN**.
+- **Contatti Reticulum**: salvati in `config.json` → `reticulum.contacts` (`name`,`destination`).
+  Gestione: pulsante **CONTATTI** (GUI) o CLI `packetradio contacts list|add <nome> <hash>|rm <nome>`.
 - **RNS STATUS**: esegue `rnstatus` e mostra l'**output completo** (Shared Instance, interfacce,
   backbone 4242, uptime) + l'**IP dell'RNode WiFi** rilevato sulla LAN
   (porta 7633; l'IP assegnato non è leggibile via `rnodeconf`, solo dal display del RNode,
@@ -212,13 +219,15 @@ TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**
 
 Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 tab
 (**INTERFACCE** con righe etichettate RADIO/GPS/RETE/TEST, poi TOOLS, MONITOR, CONFIG):
-- **MONITOR** (default): righe live colorate (RX verde / TX arancio / errori rossi
+- **MONITOR**: righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
   `c` = clear, `r` = aggiorna, `g` = genera config, `o` = applica
   (`gen --overwrite` + riavvio Pat), `m` = modalità **SELEZIONE**: disattiva il mouse
   e **congela lo schermo** (niente refresh) così selezioni col mouse e incolli col tasto
   centrale; premi `m` di nuovo per riprendere.
-- **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · **RNS STATUS** · YAAC · **AX25 UP / AX25 DOWN**.
+- **TOOLS** per categoria: RADIO (DW 1200/2400/STOP) · WINLINK (PAT/PAT STOP) ·
+  RETICULUM (RNSD/RNSD STOP/RNS STATUS + **NOMADNET · RNX · RNSH · RNCP · CONTATTI**) ·
+  APRS (YAAC/YAAC STOP) · PACKET IP (AX25 UP/DOWN).
 - **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,
   packet IP, Winlink, Reticulum), con `*** MANCANTE ***` sui campi critici vuoti.

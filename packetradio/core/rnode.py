@@ -5,7 +5,9 @@ import os
 import re
 import shutil
 import subprocess
+import termios
 import time
+import tty
 
 
 def _exe():
@@ -80,12 +82,50 @@ def _wait_port(port: str | None = None, timeout: float = 8.0) -> str | None:
     return port if (port and os.path.exists(port)) else find_port()
 
 
+def leave(port: str | None = None) -> dict:
+    """Invia il comando KISS LEAVE all'RNode (libera lo stato 'host connected').
+
+    Serve perché su Linux ``rnodeconf`` non manda LEAVE all'uscita (solo su Windows),
+    lasciando il display bloccato su 'connesso'. Frame: C0 0A FF C0.
+    """
+    p = resolve_port(port)
+    try:
+        fd = os.open(p, os.O_RDWR | os.O_NOCTTY)
+    except OSError as e:
+        return {"ok": False, "detail": str(e)}
+    old = None
+    try:
+        try:
+            old = termios.tcgetattr(fd)
+            tty.setraw(fd)
+        except Exception:  # noqa: BLE001
+            pass
+        os.write(fd, bytes([0xC0, 0x0A, 0xFF, 0xC0]))
+        time.sleep(0.3)
+    except OSError as e:
+        return {"ok": False, "detail": str(e)}
+    finally:
+        if old is not None:
+            try:
+                termios.tcsetattr(fd, termios.TCSANOW, old)
+            except Exception:  # noqa: BLE001
+                pass
+        os.close(fd)
+    return {"ok": True, "detail": "LEAVE inviato (RNode liberato)"}
+
+
 def info(port: str) -> dict:
-    return _run(["-i", resolve_port(port)])
+    p = resolve_port(port)
+    r = _run(["-i", p])
+    leave(p)
+    return r
 
 
 def config(port: str) -> dict:
-    return _run(["-c", resolve_port(port)])
+    p = resolve_port(port)
+    r = _run(["-c", p])
+    leave(p)
+    return r
 
 
 def freq_range(port: str) -> tuple[int, int] | None:
@@ -151,9 +191,11 @@ def tnc_with_params(port: str, rnode_cfg: dict) -> dict:
 
 def normal_mode(port: str) -> dict:
     """Modalità RNode normale (host/Reticulum): il display torna a mostrare le info."""
-    r = _run(["-N", resolve_port(port)])
+    p = resolve_port(port)
+    r = _run(["-N", p])
     if r["ok"]:
         r["detail"] = "NORMAL mode (display = info/device check) · " + r["detail"]
+    leave(p)
     return r
 
 
@@ -164,8 +206,11 @@ def wifi(port: str, mode: str, ssid: str | None = None, psk: str | None = None) 
         args += ["--ssid", ssid]
     if psk:
         args += ["--psk", psk]
-    args.append(resolve_port(port))
-    return _run(args)
+    p = resolve_port(port)
+    args.append(p)
+    r = _run(args)
+    leave(p)
+    return r
 
 
 def tnc_radio(port: str, freq=None, bw=None, txp=None, sf=None, cr=None) -> dict:
@@ -181,8 +226,11 @@ def tnc_radio(port: str, freq=None, bw=None, txp=None, sf=None, cr=None) -> dict
         args += ["--sf", str(sf)]
     if cr:
         args += ["--cr", str(cr)]
-    args.append(resolve_port(port))
-    return _run(args)
+    p = resolve_port(port)
+    args.append(p)
+    r = _run(args)
+    leave(p)
+    return r
 
 
 def eeprom_backup(port: str) -> dict:

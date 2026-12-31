@@ -179,6 +179,10 @@ il log. In INTERFACCE i pulsanti sono raggruppati in card: **RADIO · RNode**, *
   **Display**: il contenuto non è controllabile via `rnodeconf` (solo intensità/rotazione/
   blanking): lo decide il firmware per modalità — NORMAL=info/device check, TNC=airtime,
   WiFi=IP. Per rivedere le info usa **NORMAL**.
+  **LEAVE**: su Linux `rnodeconf` non manda il comando LEAVE all'uscita (solo su Windows)
+  → il device restava "host connected" (display bloccato su "connesso", niente IP/standby).
+  Dopo `-i`/`-N`/`-w` inviamo noi il frame KISS **LEAVE** (`C0 0A FF C0`) via `rnode.leave()`,
+  così l'RNode torna libero (info/standby/IP).
   **Transizioni**: `-T` salva + fa **hard_reset** → la seriale USB si **re-enumera** (es.
   `/dev/ttyACM0`→`/dev/ttyACM2`); la porta viene **risolta per VID** (Espressif 303a/FTDI/
   CP210x/CH340) dopo l'attesa del reset, così non serve inseguire il path.

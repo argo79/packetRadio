@@ -41,6 +41,22 @@ Dipendenze:
 - **GUI**: Tkinter (`sudo apt install python3-tk`) — nessun'altra dipendenza.
 - **TUI**: `pipx inject packetradio-control textual` (lo fa già `setup_packet.sh`).
 
+## File unico: dove si modifica tutto
+
+Si modifica **un solo file di testo**:
+```
+~/.config/packetradio/config.json
+```
+Poi si avvia l'app: `packetradio-tui` / `packetradio-gui`. **All'avvio** i file dei tool
+(`~/direwolf.conf`, `~/.config/packetradio/packetnet.conf`,
+`~/.config/packetradio/direwolf-packet-2400.conf`, `~/.config/pat/config.json`,
+snippet Reticulum) vengono **riallineati automaticamente** al file unico (con backup).
+Anche `start_packet` e `configs/ax25_up.sh` fanno `sync` all'avvio.
+Comando manuale: `packetradio sync`.
+
+Flusso: **modifichi `config.json` → avvii `packetradio-tui`/`-gui` (o `start_packet` /
+`ax25 up`) → tutto usa i nuovi valori.**
+
 ## Profilo unico (`~/.config/packetradio/config.json`, permessi 0600)
 
 Sezioni: `identity` (callsign, ssid, locator, aprs_passcode), `audio` (device,
@@ -93,6 +109,7 @@ python3 -m packetradio gen
 | `packetradio lang [it\|en\|ru]` | mostra/imposta la lingua dell'interfaccia (`ui.lang`) |
 | `packetradio import` | importa i valori dai file esistenti (direwolf/packetnet/pat/reticulum) nel profilo |
 | `packetradio backup` | copia tutti i file personali in `~/.local/state/packetradio/backup/<data>/` |
+| `packetradio sync` | riallinea i file dei tool al file unico `config.json` (lo fanno già all'avvio app/script) |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
 | `packetradio gen --overwrite` | sovrascrive i file esistenti (con backup automatico) |
 | `packetradio gen --dry-run` | mostra il diff senza scrivere nulla |

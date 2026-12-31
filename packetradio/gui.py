@@ -22,6 +22,7 @@ def main() -> int:
     cfg = C.load_config()
     i18n.set_lang(cfg.get("ui", {}).get("lang"))
     t = i18n.t
+    gen.sync_on_start(cfg)
 
     def ident() -> str:
         return C.call_with_ssid(cfg["identity"].get("callsign"), cfg["identity"].get("ssid"))

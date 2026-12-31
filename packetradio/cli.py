@@ -165,6 +165,16 @@ def cmd_ptt(args, cfg) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_sync(args, cfg) -> int:
+    res = gen.sync_on_start(cfg)
+    if res is None:
+        print("profilo non inizializzato (callsign N0CALL): sync saltato")
+        return 0
+    changed = [p.name for p, st in res if st == "aggiornato"]
+    print("sync: " + (", ".join(changed) if changed else "file gia' allineati al profilo"))
+    return 0
+
+
 def cmd_backup(args, cfg) -> int:
     from .core import gen as _gen
     dest = _gen.backup_personal()
@@ -237,6 +247,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="sovrascrive i file esistenti (con backup automatico)")
     sub.add_parser("import", help="importa i valori dai file esistenti nel profilo")
     sub.add_parser("backup", help="salva una copia dei file personali (profilo + config)")
+    sub.add_parser("sync", help="allinea i file dei tool al file unico config.json")
     sub.add_parser("tools", help="elenco tool e stato")
     sub.add_parser("up", help="avvia direwolf (+ autostart)")
     sub.add_parser("down", help="ferma tutti i tool")
@@ -271,7 +282,7 @@ def main(argv=None) -> int:
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
-        "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup,
+        "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

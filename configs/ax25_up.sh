@@ -29,6 +29,15 @@ if [[ ! -f "$CONFIG" && -f "$LEGACY_CONFIG" ]]; then
   CONFIG="$LEGACY_CONFIG"
 fi
 
+# Allinea packetnet.conf al file unico (~/.config/packetradio/config.json), come utente
+if [[ ${EUID:-$(id -u)} -ne 0 && -f "${U_HOME}/.config/packetradio/config.json" ]]; then
+  if [[ -f "${SCRIPT_DIR}/../packetradio/__main__.py" ]] && command -v python3 >/dev/null 2>&1; then
+    HOME="${U_HOME}" PYTHONPATH="${SCRIPT_DIR}/.." python3 -m packetradio sync >/dev/null 2>&1 || true
+  elif command -v packetradio >/dev/null 2>&1; then
+    HOME="${U_HOME}" packetradio sync >/dev/null 2>&1 || true
+  fi
+fi
+
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   exec sudo bash "$SELF" "$@"
 fi

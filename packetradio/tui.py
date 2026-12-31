@@ -313,5 +313,6 @@ def main() -> int:
 
     _cfg = C.load_config()
     i18n.set_lang(_cfg.get("ui", {}).get("lang"))
+    gen.sync_on_start(_cfg)
     RadioApp(_cfg).run()
     return 0

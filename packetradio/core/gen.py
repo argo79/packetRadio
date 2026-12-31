@@ -304,9 +304,19 @@ def generate_all(cfg: dict, dry_run: bool = False, overwrite: bool = False):
             _C.save_config(cfg)
         return result
 
-    _backup(contents.keys())
-    for p, text in contents.items():
-        p = Path(p)
+    pcontents = {Path(k): v for k, v in contents.items()}
+    any_change = False
+    for p, text in pcontents.items():
+        try:
+            cur = p.read_text(encoding="utf-8") if p.is_file() else None
+        except OSError:
+            cur = None
+        if cur != text:
+            any_change = True
+            break
+    if any_change:
+        _backup(pcontents.keys())
+    for p, text in pcontents.items():
         changed = _write_if_changed(p, text)
         if p.name == "config.json" and p.parent.name == "pat":
             try:
@@ -321,3 +331,16 @@ def backup_personal():
     """Snapshot di tutti i file personali (+ profilo) in ~/.local/state/packetradio/backup/."""
     files = [CONFIG_DIR / "config.json"] + list(targets().values())
     return _backup(files)
+
+
+def sync_on_start(cfg: dict):
+    """Allinea i file dei tool al profilo (file unico), all'avvio dell'app/script.
+
+    Ritorna None se il profilo non e' inizializzato (callsign N0CALL/vuoto): in tal
+    caso NON tocca nulla.
+    """
+    i = cfg.get("identity", {}) or {}
+    call = str(i.get("callsign") or "").strip()
+    if not call or call.upper() == "N0CALL":
+        return None
+    return generate_all(cfg, overwrite=True)

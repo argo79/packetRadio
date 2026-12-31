@@ -16,6 +16,13 @@ DW_LOG="${TMPDIR:-/tmp}/direwolf-${USER}.log"
 START_RNS=0
 START_PAT=0
 
+# Allinea i file dei tool al file unico (~/.config/packetradio/config.json)
+if command -v packetradio >/dev/null 2>&1; then
+  packetradio sync >/dev/null 2>&1 || true
+elif [[ -f "${SCRIPT_DIR}/../packetradio/__main__.py" ]]; then
+  PYTHONPATH="${SCRIPT_DIR}/.." python3 -m packetradio sync >/dev/null 2>&1 || true
+fi
+
 # Se manca il gruppo 'audio' (serve per il PTT CM108 su hidraw), rilancia sotto 'sg audio'
 if [[ " $(id -nG) " != *" audio "* ]] && command -v sg >/dev/null 2>&1; then
   echo "[*] Gruppo 'audio' non attivo: rilancio con 'sg audio'..."

@@ -235,6 +235,20 @@ def main() -> int:
                     with Horizontal(classes="row"):
                         yield Button("AX25 UP", id="ax25-up")
                         yield Button("AX25 DOWN", id="ax25-down")
+                    yield Static("MODI DIGITALI", classes="grp")
+                    with Horizontal(classes="row"):
+                        yield Button("FLDIGI", id="app-fldigi")
+                        yield Button("FLMSG", id="app-flmsg")
+                        yield Button("JS8CALL", id="app-js8call")
+                        yield Button("WSJT-X", id="app-wsjtx")
+                    with Horizontal(classes="row"):
+                        yield Button("FREEDV", id="app-freedv")
+                        yield Button("QSSTV", id="app-qsstv")
+                    yield Static("SDR", classes="grp")
+                    with Horizontal(classes="row"):
+                        yield Button("GQRX", id="app-gqrx")
+                        yield Button("RTL433", id="rtl433-start")
+                        yield Button("RTL433 STOP", id="rtl433-stop")
                     yield Static("", id="toolsst", markup=False)
                 with TabPane(i18n.t("tabs.monitor"), id="mon"):
                     yield RichLog(id="monitor", markup=False)
@@ -508,9 +522,21 @@ def main() -> int:
 
         def _app_launch(self, key: str, args=None) -> None:
             def work() -> str:
-                from .core import apps
+                from .core import audio, apps
+                c = audio.conflict_for(key)
+                if c:
+                    return "STOP: " + c
                 r = apps.launch(key, args)
                 return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+            self._bg(work, "#toolsst")
+
+        def _rtl433(self, action: str) -> None:
+            def work() -> str:
+                from .core import sdr
+                if action == "start":
+                    r = sdr.start_rtl433()
+                    return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+                return f"rtl_433 fermati: {sdr.stop_rtl433()}"
             self._bg(work, "#toolsst")
 
         def _app_contact_flow(self, key: str) -> None:
@@ -561,6 +587,12 @@ def main() -> int:
                 self._app_contact_flow("rncp")
             elif bid == "app-contacts":
                 self._contacts_show()
+            elif bid.startswith("app-"):
+                self._app_launch(bid[len("app-"):])
+            elif bid == "rtl433-start":
+                self._rtl433("start")
+            elif bid == "rtl433-stop":
+                self._rtl433("stop")
             elif bid == "rnode-tnc":
                 self._tnc_dialog()
             elif bid.startswith("rnode-"):

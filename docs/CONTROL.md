@@ -150,6 +150,10 @@ il log. In INTERFACCE i pulsanti sono raggruppati in card: **RADIO · RNode**, *
   NomadNet, rnx/rnsh/rncp; chiedono destinazione/​comando/file e usano i contatti).
 - **APRS CLIENT** → **YAAC** START/STOP.
 - **PACKET IP** → **AX25 UP/DOWN**.
+- **MODI DIGITALI** (soundcard, stesso Digirig): **FLDIGI · FLMSG · JS8CALL · WSJT-X · FREEDV · QSSTV**
+  (se Direwolf usa la scheda audio → avviso "fermalo prima": `core/audio.py`).
+- **SDR**: **GQRX** (ricevitore) · **RTL433 / RTL433 STOP** (`rtl_433` sensori ISM 433/868/915,
+  output JSON in `/tmp/rtl_433.json`; senza dongle → errore chiaro "device SDR assente").
 - **Contatti Reticulum**: salvati in `config.json` → `reticulum.contacts` (`name`,`destination`).
   Gestione: pulsante **CONTATTI** (GUI) o CLI `packetradio contacts list|add <nome> <hash>|rm <nome>`.
 - **RNS STATUS**: esegue `rnstatus` e mostra l'**output completo** (Shared Instance, interfacce,

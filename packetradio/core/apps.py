@@ -15,6 +15,20 @@ APPS = [
      "desc": "Reticulum remote shell (destinazione)"},
     {"key": "rncp", "name": "rncp", "cmd": ["rncp"], "term": True,
      "desc": "Reticulum file transfer (file + destinazione)"},
+    {"key": "fldigi", "name": "fldigi", "cmd": ["fldigi"], "term": False,
+     "desc": "modi digitali soundcard (PSK/RTTY/Olivia/CW...)"},
+    {"key": "flmsg", "name": "flmsg", "cmd": ["flmsg"], "term": False,
+     "desc": "NBEMS: moduli emergenza (ICS-213)"},
+    {"key": "js8call", "name": "JS8Call", "cmd": ["js8call"], "term": False,
+     "desc": "messaggi HF weak-signal"},
+    {"key": "wsjtx", "name": "WSJT-X", "cmd": ["wsjtx"], "term": False,
+     "desc": "FT8/FT4"},
+    {"key": "freedv", "name": "FreeDV", "cmd": ["freedv"], "term": False,
+     "desc": "voce digitale"},
+    {"key": "qsstv", "name": "QSSTV", "cmd": ["qsstv"], "term": False,
+     "desc": "SSTV immagini via radio"},
+    {"key": "gqrx", "name": "GQRX", "cmd": ["gqrx"], "term": False,
+     "desc": "ricevitore SDR"},
 ]
 APP_BY_KEY = {a["key"]: a for a in APPS}
 

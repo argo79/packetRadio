@@ -283,6 +283,40 @@ def main() -> int:
     small_btn(fr, t("btn.down"), lambda: act(do_ax25, "down"), T.ORANGE)
     small_btn(fr, t("btn.up"), lambda: act(do_ax25, "up"))
 
+    # --- MODI DIGITALI ---
+    cat(tf, "MODI DIGITALI")
+    def _launch_app(key: str) -> str:
+        from .core import audio, apps
+        c = audio.conflict_for(key)
+        if c:
+            return "STOP: " + c
+        r = apps.launch(key)
+        return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+
+    fr = card(tf, "digi", "Modi digitali (soundcard)")
+    small_btn(fr, "QSSTV", lambda: act(_launch_app, "qsstv"))
+    small_btn(fr, "FREEDV", lambda: act(_launch_app, "freedv"))
+    small_btn(fr, "WSJT-X", lambda: act(_launch_app, "wsjtx"))
+    small_btn(fr, "JS8CALL", lambda: act(_launch_app, "js8call"))
+    small_btn(fr, "FLMSG", lambda: act(_launch_app, "flmsg"))
+    small_btn(fr, "FLDIGI", lambda: act(_launch_app, "fldigi"), T.ORANGE)
+
+    # --- SDR ---
+    cat(tf, "SDR")
+    def _rtl433_start() -> str:
+        from .core import sdr
+        r = sdr.start_rtl433()
+        return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+
+    def _rtl433_stop() -> str:
+        from .core import sdr
+        return f"rtl_433 fermati: {sdr.stop_rtl433()}"
+
+    fr = card(tf, "sdr", "SDR (GQRX / rtl_433)")
+    small_btn(fr, "RTL433 STOP", lambda: act(_rtl433_stop), T.ORANGE)
+    small_btn(fr, "RTL433", lambda: act(_rtl433_start))
+    small_btn(fr, "GQRX", lambda: act(_launch_app, "gqrx"))
+
     # ================= PERIFERICHE =================
     pf = frames["PERIFERICHE"]
     cur = tk.Label(pf, text="", bg=T.BG, fg=T.FG, font=T.MONO, anchor="w")

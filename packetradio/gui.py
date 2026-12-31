@@ -333,12 +333,13 @@ def main() -> int:
 
     def _tnc_mode() -> None:
         from tkinter import simpledialog
+        from .core import rnode as _rn
         rc = cfg.setdefault("rnode", {})
         fields = [("tnc_freq", "Freq Hz"), ("tnc_bw", "BW Hz"), ("tnc_txp", "TX dBm (2-17)"),
                   ("tnc_sf", "SF (7-12)"), ("tnc_cr", "CR (5-8)")]
         changed = False
         for key, lbl in fields:
-            cur = str(rc.get(key) or "")
+            cur = str(rc.get(key) or _rn.TNC_DEFAULTS.get(key, ""))
             v = simpledialog.askstring(t("app.title"), f"TNC {lbl}:", initialvalue=cur)
             if v is None:
                 return

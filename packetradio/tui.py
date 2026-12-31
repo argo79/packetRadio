@@ -63,11 +63,44 @@ def main() -> int:
     try:
         from textual import on
         from textual.app import App, ComposeResult
-        from textual.containers import Horizontal, VerticalScroll
-        from textual.widgets import (Button, Footer, Header, RichLog, Static,
+        from textual.containers import Horizontal, Vertical, VerticalScroll
+        from textual.screen import ModalScreen
+        from textual.widgets import (Button, Footer, Header, Input, RichLog, Static,
                                      TabbedContent, TabPane)
     except Exception:
         return _missing()
+
+    class TncParams(ModalScreen):
+        CSS = """
+        TncParams { align: center middle; }
+        #tncdlg { width: 66; height: auto; background: #050505; border: round #00ff9c; padding: 1 2; }
+        #tncdlg Input { margin: 0 0 1 0; }
+        """
+        def __init__(self, cur: dict, defaults: dict):
+            super().__init__()
+            self.cur = cur or {}
+            self.defaults = defaults or {}
+
+        def compose(self) -> ComposeResult:
+            with Vertical(id="tncdlg"):
+                yield Static("TNC params: freq(Hz) bw(Hz) txp(dBm) sf(7-12) cr(5-8)", markup=False)
+                for key, ph in (("tnc_freq", "freq Hz"), ("tnc_bw", "bw Hz"),
+                                ("tnc_txp", "txp dBm"), ("tnc_sf", "sf 7-12"),
+                                ("tnc_cr", "cr 5-8")):
+                    val = str(self.cur.get(key) or self.defaults.get(key, ""))
+                    yield Input(value=val, placeholder=ph, id=f"in-{key}")
+                with Horizontal():
+                    yield Button("Applica", id="tnc-ok")
+                    yield Button("Annulla", id="tnc-cancel")
+
+        @on(Button.Pressed)
+        def _pressed(self, event) -> None:
+            if event.button.id == "tnc-ok":
+                res = {k: self.query_one(f"#in-{k}", Input).value.strip()
+                       for k in ("tnc_freq", "tnc_bw", "tnc_txp", "tnc_sf", "tnc_cr")}
+                self.dismiss(res)
+            else:
+                self.dismiss(None)
 
     class RadioApp(App):
         CSS = """
@@ -390,6 +423,19 @@ def main() -> int:
                 return f"{txt}\nrnode-wifi-ip={ip or '-'}"
             self._bg(work, "#toolsst")
 
+        def _tnc_dialog(self) -> None:
+            from .core import rnode
+            def done(res) -> None:
+                if not res:
+                    return
+                self.cfg.setdefault("rnode", {}).update(res)
+                try:
+                    C.save_config(self.cfg)
+                except Exception:  # noqa: BLE001
+                    pass
+                self._rnode("tnc")
+            self.push_screen(TncParams(self.cfg.get("rnode", {}), rnode.TNC_DEFAULTS), done)
+
         @on(Button.Pressed)
         def _btn(self, event) -> None:
             bid = event.button.id or ""
@@ -402,6 +448,8 @@ def main() -> int:
                 self.notify(f"monitor: {self.mon_src}")
             elif bid == "rns-status":
                 self._rns_status()
+            elif bid == "rnode-tnc":
+                self._tnc_dialog()
             elif bid.startswith("rnode-"):
                 self._rnode(bid[len("rnode-"):])
             elif bid.startswith("gps-"):

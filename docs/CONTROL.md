@@ -171,6 +171,9 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
   --txp … --sf … --cr … <porta>` (senza parametri `rnodeconf -T` chiede input e si
   bloccherebbe → ora errore chiaro se mancano). Tutte le chiamate usano `--nocheck`
   (niente check firmware online). CLI: `rnode tnc --freq X --bw Y --txp Z --sf S --cr C`.
+  **Default** (se `rnode.tnc_*` vuoti): **freq 869525000 · bw 250000 · txp 14 · sf 9 · cr 5**
+  (Meshtastic EU "Medium Fast"). In TUI **TNC MODE** apre un modal per i 5 valori (precompilato);
+  in GUI il dialog è precompilato coi default.
   **Display**: il contenuto non è controllabile via `rnodeconf` (solo intensità/rotazione/
   blanking): lo decide il firmware per modalità — NORMAL=info/device check, TNC=airtime,
   WiFi=IP. Per rivedere le info usa **NORMAL**.

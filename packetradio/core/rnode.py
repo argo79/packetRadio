@@ -37,6 +37,15 @@ def _run(args: list[str], timeout: int = 20, nocheck: bool = True) -> dict:
 
 _RNODE_VIDS = ("303a", "0403", "10c4", "1a86")  # Espressif, FTDI, CP210x, CH340
 
+# default TNC: Meshtastic EU "Medium Fast" 869.525 MHz
+TNC_DEFAULTS = {"tnc_freq": "869525000", "tnc_bw": "250000", "tnc_txp": "14",
+                "tnc_sf": "9", "tnc_cr": "5"}
+
+
+def default_tnc_params() -> dict:
+    """Default parametri TNC (Meshtastic Medium Fast EU 869.525 MHz)."""
+    return dict(TNC_DEFAULTS)
+
 
 def find_port() -> str | None:
     """Cerca una porta seriale di RNode per VID USB (utile dopo un reset/ri-enumero)."""
@@ -123,16 +132,21 @@ def tnc_mode(port: str, freq=None, bw=None, txp=None, sf=None, cr=None) -> dict:
         newp = _wait_port(port, 8.0)
         extra = f" · porta ora {newp}" if (newp and newp != port) else ""
         r["port"] = newp or port
-        r["detail"] = ("TNC attivato (rnodeconf -T) · display = airtime in TNC; "
-                       "per info usa NORMAL" + extra + " · " + r["detail"])
+        r["detail"] = (f"TNC attivato (rnodeconf -T) · {freq}Hz bw{bw} txp{txp} sf{sf} cr{cr} · "
+                       "display = airtime in TNC; per info usa NORMAL" + extra + " · " + r["detail"])
     return r
 
 
 def tnc_with_params(port: str, rnode_cfg: dict) -> dict:
-    """Applica i parametri TNC (freq/bw/txp/sf/cr) dalla config e attiva il TNC."""
+    """Parametri TNC dalla config; se vuoti usa i default (Meshtastic Medium Fast)."""
     r = rnode_cfg or {}
-    return tnc_mode(port, r.get("tnc_freq"), r.get("tnc_bw"), r.get("tnc_txp"),
-                    r.get("tnc_sf"), r.get("tnc_cr"))
+    d = TNC_DEFAULTS
+    return tnc_mode(port,
+                    r.get("tnc_freq") or d["tnc_freq"],
+                    r.get("tnc_bw") or d["tnc_bw"],
+                    r.get("tnc_txp") or d["tnc_txp"],
+                    r.get("tnc_sf") or d["tnc_sf"],
+                    r.get("tnc_cr") or d["tnc_cr"])
 
 
 def normal_mode(port: str) -> dict:

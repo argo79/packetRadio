@@ -1,6 +1,7 @@
 """Gestione GPS (u-blox) via gpsd + client cgps (terminale) / xgps (GUI)."""
 from __future__ import annotations
 
+import json
 import shutil
 import socket
 import subprocess
@@ -35,6 +36,38 @@ def gpsd_running() -> dict:
         except OSError:
             pass
     return {"pids": pids, "device": dev}
+
+
+def gpsd_devices(timeout: float = 2.0) -> list:
+    """Device gestiti da gpsd (via ?DEVICES;). gpsd manda prima VERSION poi DEVICES."""
+    data = b""
+    try:
+        with socket.create_connection(("127.0.0.1", 2947), timeout=timeout) as s:
+            s.settimeout(0.8)
+            s.sendall(b"?DEVICES;\n")
+            for _ in range(10):
+                try:
+                    chunk = s.recv(4096)
+                except socket.timeout:
+                    break
+                if not chunk:
+                    break
+                data += chunk
+                if b'"DEVICES"' in data:
+                    break
+    except OSError:
+        return []
+    for line in data.split(b"\n"):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line.decode("utf-8", "replace"))
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if obj.get("class") == "DEVICES":
+            return [d.get("path") for d in obj.get("devices", []) if d.get("path")]
+    return []
 
 
 def gpsd_port_open() -> bool:
@@ -86,14 +119,22 @@ def restart(tty: str | None = None) -> dict:
 
 
 def fix() -> dict:
-    """Sistema /etc/default/gpsd: DEVICES="" (USBAUTO gestisce solo i GPS 1546) + restart gpsd."""
-    tty = gps_tty() or "?"
-    cmd = "sed -i 's|^DEVICES=.*|DEVICES=\"\"|' /etc/default/gpsd && systemctl restart gpsd"
+    """Sistema /etc/default/gpsd (DEVICES="") + restart gpsd + aggancia il GPS (gpsdctl add)."""
+    tty = gps_tty()
+    if not tty:
+        return {"ok": False, "detail": "GPS u-blox non trovato (VID 1546)"}
+    cmd = (
+        "sed -i 's|^DEVICES=.*|DEVICES=\"\"|' /etc/default/gpsd; "
+        "systemctl restart gpsd; sleep 1; "
+        f"GPSD_SOCKET=/run/gpsd.sock /usr/sbin/gpsdctl add {tty} || true; "
+        "udevadm trigger --action=add --subsystem-match=tty || true"
+    )
     r = _sudo(["sh", "-c", cmd], timeout=30)
-    if r["ok"]:
-        return {"ok": True, "detail": "DEVICES=\"\" in /etc/default/gpsd + gpsd riavviato"}
+    devs = gpsd_devices()
+    if tty in devs:
+        return {"ok": True, "detail": f"gpsd su {tty} (DEVICES=\"\" + USBAUTO)"}
     return {"ok": False,
-            "detail": f"manuale:  sudo {cmd}    (GPS u-blox atteso su {tty})"}
+            "detail": (r["detail"] + f" | devices={devs}").strip()}
 
 
 def open_cgps() -> dict:

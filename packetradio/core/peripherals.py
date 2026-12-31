@@ -131,7 +131,8 @@ def tty_records() -> list:
 def gpsd_info() -> dict:
     from . import gps
     st = gps.gpsd_running()
-    return {"active": bool(st["pids"]), "device": st["device"], "gps_tty": gps.gps_tty()}
+    return {"active": bool(st["pids"]), "device": st["device"],
+            "gps_tty": gps.gps_tty(), "devices": gps.gpsd_devices()}
 
 
 def report() -> dict:
@@ -163,8 +164,10 @@ def format_report(r: dict | None = None) -> str:
             lines.append(f"    firmware: {t['firmware']}")
         if t["class"] == "gps":
             g = r.get("gpsd", {})
-            ok = g.get("active") and t["dev"] in (g.get("device") or "")
-            lines.append(f"    gpsd  : {'attivo su ' + t['dev'] if ok else 'non collegato a questo GPS'}")
+            devs = g.get("devices") or []
+            attached = (t["dev"] in (g.get("device") or "")) or (t["dev"] in devs)
+            extra = f"  devices={devs}" if devs else ""
+            lines.append(f"    gpsd  : {'collegato' if attached else 'non collegato'}{extra}")
     lines.append("== AUDIO / DIGIRIG ==")
     lines.append(f"    ADEVICE suggerito: {r.get('adevice')}")
     for c in r.get("cm108", []):

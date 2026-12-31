@@ -1,6 +1,7 @@
 """Controllo RNode / Heltec LoRa tramite rnodeconf (TNC seriale, WiFi, firmware)."""
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 
@@ -40,6 +41,15 @@ def config(port: str) -> dict:
     return _run(["-c", port])
 
 
+def freq_range(port: str) -> tuple[int, int] | None:
+    """Range di frequenza del device in Hz, letto da ``rnodeconf -i`` (o None)."""
+    r = info(port)
+    m = re.search(r"Frequency range\s*:\s*([\d.]+)\s*MHz\s*-\s*([\d.]+)\s*MHz", r.get("detail", ""))
+    if not m:
+        return None
+    return int(float(m.group(1)) * 1_000_000), int(float(m.group(2)) * 1_000_000)
+
+
 def tnc_mode(port: str, freq=None, bw=None, txp=None, sf=None, cr=None) -> dict:
     """Attiva la modalità TNC in un colpo solo: ``-T`` INSIEME ai parametri.
 
@@ -52,6 +62,17 @@ def tnc_mode(port: str, freq=None, bw=None, txp=None, sf=None, cr=None) -> dict:
         return {"ok": False,
                 "detail": "servono i parametri TNC: " + ", ".join(missing)
                           + " (config rnode.tnc_* o opzioni CLI)"}
+    try:
+        rng = freq_range(port)
+        fhz = float(str(freq))
+    except (TypeError, ValueError):
+        rng, fhz = None, None
+    except Exception:  # noqa: BLE001
+        rng, fhz = None, None
+    if rng and fhz is not None and not (rng[0] <= fhz <= rng[1]):
+        return {"ok": False,
+                "detail": f"frequenza {fhz / 1e6:.4f} MHz fuori banda del device "
+                          f"({rng[0] / 1e6:.1f}-{rng[1] / 1e6:.1f} MHz)"}
     args = ["-T"]
     for opt, val in (("--freq", freq), ("--bw", bw), ("--txp", txp),
                      ("--sf", sf), ("--cr", cr)):

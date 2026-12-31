@@ -261,26 +261,60 @@ def main() -> int:
         elif action == "normal":
             r = rnode.normal_mode(port)
         elif action == "wifi-on":
+            from .core import crypto
+            rc = cfg.get("rnode", {})
             r = rnode.wifi(port, "STATION",
-                           cfg.get("rnode", {}).get("wifi_ssid") or None,
-                           cfg.get("rnode", {}).get("wifi_psk") or None)
+                           crypto.decrypt_secret(rc.get("wifi_ssid") or "") or None,
+                           crypto.decrypt_secret(rc.get("wifi_psk") or "") or None)
         else:
             r = rnode.wifi(port, "OFF")
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
 
+    def _wifi_dialog(ssids: list[str], cur_ssid: str, cur_psk: str):
+        from tkinter import ttk
+        top = tk.Toplevel(root)
+        top.title("RNode WiFi")
+        top.configure(bg=T.BG)
+        tk.Label(top, text="Rete WiFi (SSID):", bg=T.BG, fg=T.DIM, font=T.SMALL).pack(
+            anchor="w", padx=8, pady=(8, 2))
+        cb = ttk.Combobox(top, values=ssids, width=36)
+        cb.set(cur_ssid or (ssids[0] if ssids else ""))
+        cb.pack(padx=8)
+        tk.Label(top, text="Password (PSK):", bg=T.BG, fg=T.DIM, font=T.SMALL).pack(
+            anchor="w", padx=8, pady=(8, 2))
+        pv = tk.StringVar(value=cur_psk)
+        tk.Entry(top, textvariable=pv, show="*", width=36).pack(padx=8)
+        res: dict = {}
+
+        def _ok():
+            res["ssid"] = cb.get().strip()
+            res["psk"] = pv.get()
+            top.destroy()
+
+        bf = tk.Frame(top, bg=T.BG)
+        bf.pack(pady=8)
+        tk.Button(bf, text="OK", command=_ok).pack(side="left", padx=4)
+        tk.Button(bf, text="Annulla", command=top.destroy).pack(side="left", padx=4)
+        top.grab_set()
+        top.wait_window()
+        return res.get("ssid"), res.get("psk")
+
     def _wifi_on() -> None:
-        from tkinter import simpledialog
+        from .core import crypto
+        from .core import wifi as W
         rc = cfg.setdefault("rnode", {})
-        if not rc.get("wifi_ssid"):
-            s = simpledialog.askstring(t("app.title"), "RNode WiFi SSID:")
-            if not s:
+        cur_ssid = crypto.decrypt_secret(rc.get("wifi_ssid") or "")
+        cur_psk = crypto.decrypt_secret(rc.get("wifi_psk") or "")
+        if not cur_ssid or not cur_psk:
+            nets = W.wifi_scan()
+            ss, pk = _wifi_dialog([n["ssid"] for n in nets], cur_ssid, cur_psk)
+            if not ss:
                 return
-            rc["wifi_ssid"] = s
-        if not rc.get("wifi_psk"):
-            p = simpledialog.askstring(t("app.title"), "RNode WiFi PSK:", show="*")
-            if p is None:
-                return
-            rc["wifi_psk"] = p
+            rc["wifi_ssid"] = ss
+            if pk:
+                rc["wifi_psk"] = pk
+        rc["wifi_ssid"] = crypto.encrypt_secret(rc.get("wifi_ssid") or "")
+        rc["wifi_psk"] = crypto.encrypt_secret(rc.get("wifi_psk") or "")
         C.save_config(cfg)
         act(_rnode, "wifi-on")
 
@@ -466,6 +500,9 @@ def main() -> int:
         "transport.mode": ["direwolf", "serial-tnc", "rnode", "heltec"],
         "winlink.engine": ["agwpe", "linux", "serial-tnc"],
     }
+    from .core import crypto as _crypto
+    SECRET_KEYS = {"rnode.wifi_ssid", "rnode.wifi_psk"}
+    MASK_KEYS = {"rnode.wifi_psk"}
     SECTIONS = [
         ("sec.identita", [
             ("f", "identity.callsign", "f.identity.callsign"),
@@ -573,6 +610,8 @@ def main() -> int:
             field_labels.append((fl, ikey))
             FIELD_KEYS.append(key)
             val = C.get(cfg, key)
+            if key in SECRET_KEYS:
+                val = _crypto.decrypt_secret(str(val or ""))
             var = tk.StringVar(value="" if val is None else str(val))
             vars[key] = var
             if key in OPTIONS:
@@ -583,6 +622,7 @@ def main() -> int:
             else:
                 w = tk.Entry(grid, textvariable=var, bg=T.PANEL, fg=T.FG, insertbackground=T.FG,
                              relief="flat", font=T.SMALL, width=34,
+                             show=("*" if key in MASK_KEYS else ""),
                              highlightthickness=1, highlightbackground=T.BORDER)
             w.grid(row=row, column=1, sticky="w", pady=2)
             row += 1
@@ -592,7 +632,10 @@ def main() -> int:
 
     def save_cfg() -> None:
         for key in FIELD_KEYS:
-            C.set_value(cfg, key, vars[key].get())
+            v = vars[key].get()
+            if key in SECRET_KEYS:
+                v = _crypto.encrypt_secret(str(v or ""))
+            C.set_value(cfg, key, v)
         for key in BOOL_LIST:
             C.set_value(cfg, key, bool(vars[key].get()))
         C.save_config(cfg)

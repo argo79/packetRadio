@@ -214,24 +214,37 @@ def cmd_logs(args, cfg) -> int:
 
 
 def cmd_rnode(args, cfg) -> int:
-    from .core import rnode
+    from .core import crypto, rnode, wifi
     port = args.port or cfg.get("transport", {}).get("serial_port")
     if not port:
         print("porta seriale non impostata (transport.serial_port o --port)")
         return 2
     a = args.action
+    if a == "wifi-scan":
+        nets = wifi.wifi_scan()
+        if not nets:
+            print("nessuna rete WiFi trovata (serve nmcli/iw)")
+            return 1
+        for n in nets:
+            print(f"{n['ssid']}  [{n['security']}]")
+        return 0
     if a == "info":
         r = rnode.info(port)
     elif a == "config":
         r = rnode.config(port)
     elif a == "tnc":
-        r = rnode.tnc_mode(port)
+        r = rnode.tnc_with_params(port, cfg.get("rnode", {}))
     elif a == "normal":
         r = rnode.normal_mode(port)
     elif a == "wifi-on":
-        r = rnode.wifi(port, "STATION",
-                       args.ssid or cfg.get("rnode", {}).get("wifi_ssid") or None,
-                       args.psk or cfg.get("rnode", {}).get("wifi_psk") or None)
+        rc = cfg.setdefault("rnode", {})
+        ssid = args.ssid or crypto.decrypt_secret(rc.get("wifi_ssid") or "")
+        psk = args.psk or crypto.decrypt_secret(rc.get("wifi_psk") or "")
+        if args.ssid or args.psk:
+            rc["wifi_ssid"] = crypto.encrypt_secret(ssid)
+            rc["wifi_psk"] = crypto.encrypt_secret(psk)
+            C.save_config(cfg)
+        r = rnode.wifi(port, "STATION", ssid or None, psk or None)
     elif a == "wifi-off":
         r = rnode.wifi(port, "OFF")
     elif a == "eeprom-backup":
@@ -483,7 +496,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--all", action="store_true", help="unisci tutte le sorgenti con prefisso")
     sp = sub.add_parser("rnode", help="controllo RNode/Heltec tramite rnodeconf")
     sp.add_argument("action", choices=["info", "config", "tnc", "normal", "wifi-on",
-                                       "wifi-off", "eeprom-backup", "update"])
+                                       "wifi-off", "wifi-scan", "eeprom-backup", "update"])
     sp.add_argument("--port")
     sp.add_argument("--ssid")
     sp.add_argument("--psk")

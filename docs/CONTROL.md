@@ -150,8 +150,14 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 - **PTT OFF**: forza GPIO basso (sblocco d'emergenza se il PTT resta chiuso).
 - **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata.
 - **RNode/Heltec** (`rnodeconf`): **RNODE INFO · RNODE CFG · TNC MODE · NORMAL ·
-  RNODE WIFI ON · RNODE WIFI OFF** (porta `transport.serial_port`; **SSID/PSK** li dà
-  l'utente: se vuoti, GUI chiede SSID/PSK e li salva in `rnode.wifi_ssid/psk`).
+  RNODE WIFI ON · RNODE WIFI OFF** (porta `transport.serial_port`).
+  **RNODE WIFI ON**: se SSID/PSK non sono salvati, la GUI **scansiona le reti WiFi**
+  (`nmcli`, fallback `iw`/`iwlist`) e chiede **rete + password** (PSK mascherata), poi
+  esegue `rnodeconf -w STATION --ssid --psk`. Da CLI: `packetradio rnode wifi-scan`,
+  `packetradio rnode wifi-on --ssid X --psk Y`. I segreti sono salvati **cifrati**
+  (`enc:…`) in `~/.config/packetradio/config.json` → sezione `rnode` (`wifi_ssid`,
+  `wifi_psk`); chiave locale in `~/.config/packetradio/.key` (0600). I valori in chiaro
+  preesistenti restano leggibili e vengono cifrati al primo salvataggio.
   **TNC MODE** applica i parametri radio dalla config `rnode.tnc_freq/tnc_bw/tnc_txp/
   tnc_sf/tnc_cr` (se compilati) e poi `rnodeconf -T`; sono editabili nella sezione RNODE.
 - **GPS (u-blox)**: **GPS STATUS · GPSD START · GPSD STOP · XGPS** (GUI) / **CGPS**

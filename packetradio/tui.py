@@ -311,16 +311,18 @@ def main() -> int:
             elif action == "normal":
                 r = rnode.normal_mode(port)
             elif action == "wifi-on":
-                if not rc.get("wifi_ssid"):
+                from .core import crypto
+                ssid = crypto.decrypt_secret(rc.get("wifi_ssid") or "")
+                psk = crypto.decrypt_secret(rc.get("wifi_psk") or "")
+                if not ssid:
                     try:
                         self.query_one("#periphst", Static).update(
-                            "imposta rnode.wifi_ssid / wifi_psk in CONFIG")
+                            "WiFi non impostato: usa GUI (RNODE WIFI ON) oppure "
+                            "packetradio rnode wifi-on --ssid X --psk Y")
                     except Exception:  # noqa: BLE001
                         pass
                     return
-                r = rnode.wifi(port, "STATION",
-                               rc.get("wifi_ssid") or None,
-                               rc.get("wifi_psk") or None)
+                r = rnode.wifi(port, "STATION", ssid or None, psk or None)
             else:
                 r = rnode.wifi(port, "OFF")
             try:

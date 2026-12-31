@@ -110,6 +110,8 @@ python3 -m packetradio gen
 | `packetradio import` | importa i valori dai file esistenti (direwolf/packetnet/pat/reticulum) nel profilo |
 | `packetradio backup` | copia tutti i file personali in `~/.local/state/packetradio/backup/<data>/` |
 | `packetradio sync` | riallinea i file dei tool al file unico `config.json` (lo fanno già all'avvio app/script) |
+| `packetradio logs <direwolf\|pat\|rnsd\|yaac>` | mostra le ultime righe del log del tool |
+| `packetradio rnode info\|config\|tnc\|normal\|wifi-on\|wifi-off` | controllo RNode/Heltec via `rnodeconf` (porta: `--port` o `transport.serial_port`) |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
 | `packetradio gen --overwrite` | sovrascrive i file esistenti (con backup automatico) |
 | `packetradio gen --dry-run` | mostra il diff senza scrivere nulla |
@@ -122,9 +124,9 @@ Tema: nero + verde neon `#00ff9c` + arancio fluo `#ff7a00`, font monospace.
 Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 
 **MONITOR** (live)
-- tail di `/tmp/direwolf-$USER.log` con **colori**: RX verde, TX arancio, errori
-  rossi, info grigie; **PAUSA/RIPRENDI**, **CLEAR**, **click su una riga = selezione**
-  (evidenziata).
+- tail con **colori** (RX verde, TX arancio, errori rossi, info grigie);
+  sorgenti selezionabili con i pulsanti **DW · PAT · RNS**; **PAUSA/RIPRENDI**,
+  **CLEAR**, **click su una riga = selezione** (evidenziata).
 
 **TOOLS (avvia/ferma)**
 - **Direwolf** con scelta esplicita: pulsanti **APRS 1200** e **PACKET 2400** (+ **STOP**).
@@ -138,6 +140,8 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
   `[0,0,data,mask,0]`, GPIO3) e **rilascia sempre** il PTT (ON → sleep → OFF in `finally`).
 - **PTT OFF**: forza GPIO basso (sblocco d'emergenza se il PTT resta chiuso).
 - **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata.
+- **RNode/Heltec** (`rnodeconf`): **RNODE INFO · RNODE CFG · TNC MODE · NORMAL ·
+  WIFI ON · WIFI OFF** (porta `transport.serial_port`; SSID/PSK da sezione RNODE).
 
 **CONFIGURAZIONE** — campi raggruppati in sezioni: **IDENTITÀ · AUDIO/PTT ·
 TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**

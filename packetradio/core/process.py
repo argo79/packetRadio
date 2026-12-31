@@ -132,7 +132,7 @@ def start_yaac(cfg: dict | None = None) -> str:
     exe = _which("yaac")
     if not exe:
         raise RuntimeError("yaac non trovato (esegui setup_packet.sh)")
-    _spawn([exe])
+    _spawn([exe], log=LOG_DIR / "yaac.log")
     return "avviato"
 
 

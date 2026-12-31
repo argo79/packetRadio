@@ -95,6 +95,7 @@ def main() -> int:
             super().__init__()
             self.cfg = cfg
             self.tail = None
+            self.mon_src = "direwolf"
             self.lines: list[str] = []
             self.paused = False
             self.sel = None
@@ -110,6 +111,9 @@ def main() -> int:
                     with Horizontal(classes="row"):
                         yield Button("PAUSA", id="mon-pause")
                         yield Button("CLEAR", id="mon-clear")
+                        yield Button("DW", id="src-direwolf")
+                        yield Button("PAT", id="src-pat")
+                        yield Button("RNS", id="src-rnsd")
                         yield Static(i18n.t("hint.select_line"), id="monhint", markup=False)
                 with TabPane(i18n.t("tabs.tools"), id="tools"):
                     with Horizontal(classes="row"):
@@ -133,6 +137,12 @@ def main() -> int:
                         yield Button("PTT TEST", id="ptt")
                         yield Button("PTT OFF", id="ptt-off")
                         yield Button("TONE", id="tone")
+                    with Horizontal(classes="row"):
+                        yield Button("RNODE INFO", id="rnode-info")
+                        yield Button("TNC MODE", id="rnode-tnc")
+                        yield Button("NORMAL", id="rnode-normal")
+                        yield Button("WIFI ON", id="rnode-wifi-on")
+                        yield Button("WIFI OFF", id="rnode-wifi-off")
                     yield Static("", id="periphst", markup=False)
                 with TabPane(i18n.t("tabs.config"), id="config"):
                     with VerticalScroll():
@@ -141,7 +151,7 @@ def main() -> int:
 
         # ---------- lifecycle ----------
         def on_mount(self) -> None:
-            self.tail = monitor.LogTail()
+            self.tail = monitor.LogTail(monitor.sources().get(self.mon_src))
             self.lines = self.tail.last_lines(200)
             self.refresh_header()
             self.refresh_cfg()
@@ -264,10 +274,40 @@ def main() -> int:
             except Exception:
                 pass
 
+        def _rnode(self, action: str) -> None:
+            from .core import rnode
+            port = self.cfg.get("transport", {}).get("serial_port") or "/dev/ttyACM0"
+            if action == "info":
+                r = rnode.info(port)
+            elif action == "tnc":
+                r = rnode.tnc_mode(port)
+            elif action == "normal":
+                r = rnode.normal_mode(port)
+            elif action == "wifi-on":
+                r = rnode.wifi(port, "STATION",
+                               self.cfg.get("rnode", {}).get("wifi_ssid") or None,
+                               self.cfg.get("rnode", {}).get("wifi_psk") or None)
+            else:
+                r = rnode.wifi(port, "OFF")
+            try:
+                self.query_one("#periphst", Static).update(
+                    ("RNODE OK " if r["ok"] else "RNODE FAIL ") + r["detail"])
+            except Exception:
+                pass
+
         @on(Button.Pressed)
         def _btn(self, event) -> None:
             bid = event.button.id or ""
-            if bid == "dw-aprs":
+            if bid.startswith("src-"):
+                self.mon_src = bid[len("src-"):]
+                self.sel = None
+                self.tail = monitor.LogTail(monitor.sources().get(self.mon_src))
+                self.lines = self.tail.last_lines(200)
+                self._render_monitor()
+                self.notify(f"monitor: {self.mon_src}")
+            elif bid.startswith("rnode-"):
+                self._rnode(bid[len("rnode-"):])
+            elif bid == "dw-aprs":
                 self._safe(lambda: process.start_direwolf(self.cfg, "aprs"))
             elif bid == "dw-2400":
                 self._safe(lambda: process.start_direwolf(self.cfg, "2400"))

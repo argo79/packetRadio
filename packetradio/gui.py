@@ -231,6 +231,40 @@ def main() -> int:
     pbtn(t("btn.ptt_off"), do_ptt_off, T.ORANGE)
     pbtn(t("btn.audio_test"), do_tone)
 
+    # ---- RNode / Heltec (rnodeconf) ----
+    pbar2 = tk.Frame(pf, bg=T.BG)
+    pbar2.pack(fill="x", pady=2)
+
+    def _rnode(action: str) -> str:
+        from .core import rnode
+        port = cfg.get("transport", {}).get("serial_port") or "/dev/ttyACM0"
+        if action == "info":
+            r = rnode.info(port)
+        elif action == "config":
+            r = rnode.config(port)
+        elif action == "tnc":
+            r = rnode.tnc_mode(port)
+        elif action == "normal":
+            r = rnode.normal_mode(port)
+        elif action == "wifi-on":
+            r = rnode.wifi(port, "STATION",
+                           cfg.get("rnode", {}).get("wifi_ssid") or None,
+                           cfg.get("rnode", {}).get("wifi_psk") or None)
+        else:
+            r = rnode.wifi(port, "OFF")
+        return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+
+    def rbtn(text, action, fg=T.FG):
+        tk.Button(pbar2, text=text, command=lambda: act(_rnode, action), bg=T.PANEL, fg=fg,
+                  activebackground=fg, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+
+    rbtn("RNODE INFO", "info")
+    rbtn("RNODE CFG", "config")
+    rbtn("TNC MODE", "tnc", T.ORANGE)
+    rbtn("NORMAL", "normal")
+    rbtn("WIFI ON", "wifi-on", T.ORANGE)
+    rbtn("WIFI OFF", "wifi-off")
+
     # ================= MONITOR =================
     mf = frames["MONITOR"]
     mbar = tk.Frame(mf, bg=T.BG)
@@ -242,7 +276,7 @@ def main() -> int:
     montxt.tag_configure("err", foreground=T.RED)
     montxt.tag_configure("info", foreground=T.DIM)
     montxt.tag_configure("sel", background="#123014")
-    mon_state = {"paused": False, "tail": None}
+    mon_state = {"paused": False, "tail": None, "src": "direwolf"}
 
     def mon_clear() -> None:
         montxt.delete("1.0", "end")
@@ -251,10 +285,19 @@ def main() -> int:
         mon_state["paused"] = not mon_state["paused"]
         log("monitor " + ("IN PAUSA" if mon_state["paused"] else "live"))
 
+    def set_mon_src(src: str) -> None:
+        mon_state["src"] = src
+        mon_state["tail"] = None
+        mon_clear()
+        log(f"monitor sorgente: {src}")
+
     tk.Button(mbar, text=t("btn.pause"), command=mon_toggle, bg=T.PANEL, fg=T.ORANGE,
               activebackground=T.ORANGE, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
     tk.Button(mbar, text=t("btn.clear"), command=mon_clear, bg=T.PANEL, fg=T.FG,
               activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+    for _src in ("direwolf", "pat", "rnsd"):
+        tk.Button(mbar, text=_src.upper(), command=lambda s=_src: set_mon_src(s), bg=T.PANEL,
+                  fg=T.FG, activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 4))
 
     def mon_select(event) -> None:
         ln = montxt.index(f"@{event.x},{event.y}").split(".")[0]
@@ -275,7 +318,7 @@ def main() -> int:
         try:
             if not mon_state["paused"]:
                 if mon_state["tail"] is None:
-                    mon_state["tail"] = monitor.LogTail()
+                    mon_state["tail"] = monitor.LogTail(monitor.sources().get(mon_state["src"]))
                     for line in mon_state["tail"].last_lines(200):
                         _mon_add(line)
                 else:
@@ -311,6 +354,12 @@ def main() -> int:
         ]),
         ("sec.trasporto", [
             ("f", "transport.mode", "f.transport.mode"),
+            ("f", "transport.serial_port", "f.transport.serial_port"),
+        ]),
+        ("sec.rnode", [
+            ("f", "rnode.wifi_mode", "f.rnode.wifi_mode"),
+            ("f", "rnode.wifi_ssid", "f.rnode.wifi_ssid"),
+            ("f", "rnode.wifi_psk", "f.rnode.wifi_psk"),
         ]),
         ("sec.aprs", [
             ("b", "aprs.enabled", "config.aprs_enabled"),

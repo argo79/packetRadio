@@ -83,6 +83,11 @@ DEFAULTS: dict = {
         "enabled": False,
         "kiss_speed": 1200,
     },
+    "rnode": {
+        "wifi_mode": "OFF",
+        "wifi_ssid": "",
+        "wifi_psk": "",
+    },
     "ui": {"theme": "cyber", "lang": "it"},
     "tools": {"autostart": ["direwolf"]},
 }

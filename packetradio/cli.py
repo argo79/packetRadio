@@ -165,6 +165,55 @@ def cmd_ptt(args, cfg) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_logs(args, cfg) -> int:
+    from .core import monitor
+    srcs = monitor.sources()
+    name = args.tool or "direwolf"
+    if name not in srcs:
+        print("sorgenti disponibili:", ", ".join(srcs))
+        return 2
+    p = srcs[name]
+    try:
+        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        print(f"log non trovato: {p}")
+        return 1
+    print("\n".join(lines[-(args.lines or 40):]))
+    return 0
+
+
+def cmd_rnode(args, cfg) -> int:
+    from .core import rnode
+    port = args.port or cfg.get("transport", {}).get("serial_port")
+    if not port:
+        print("porta seriale non impostata (transport.serial_port o --port)")
+        return 2
+    a = args.action
+    if a == "info":
+        r = rnode.info(port)
+    elif a == "config":
+        r = rnode.config(port)
+    elif a == "tnc":
+        r = rnode.tnc_mode(port)
+    elif a == "normal":
+        r = rnode.normal_mode(port)
+    elif a == "wifi-on":
+        r = rnode.wifi(port, "STATION",
+                       args.ssid or cfg.get("rnode", {}).get("wifi_ssid") or None,
+                       args.psk or cfg.get("rnode", {}).get("wifi_psk") or None)
+    elif a == "wifi-off":
+        r = rnode.wifi(port, "OFF")
+    elif a == "eeprom-backup":
+        r = rnode.eeprom_backup(port)
+    elif a == "update":
+        r = rnode.firmware_update(port)
+    else:
+        print("azione sconosciuta")
+        return 2
+    print(("OK   " if r["ok"] else "FAIL ") + r["detail"])
+    return 0 if r["ok"] else 1
+
+
 def cmd_sync(args, cfg) -> int:
     res = gen.sync_on_start(cfg)
     if res is None:
@@ -248,6 +297,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("import", help="importa i valori dai file esistenti nel profilo")
     sub.add_parser("backup", help="salva una copia dei file personali (profilo + config)")
     sub.add_parser("sync", help="allinea i file dei tool al file unico config.json")
+    sp = sub.add_parser("logs", help="mostra il log di un tool")
+    sp.add_argument("tool", nargs="?", choices=["direwolf", "pat", "rnsd", "yaac"])
+    sp.add_argument("--lines", type=int, default=40)
+    sp = sub.add_parser("rnode", help="controllo RNode/Heltec tramite rnodeconf")
+    sp.add_argument("action", choices=["info", "config", "tnc", "normal", "wifi-on",
+                                       "wifi-off", "eeprom-backup", "update"])
+    sp.add_argument("--port")
+    sp.add_argument("--ssid")
+    sp.add_argument("--psk")
     sub.add_parser("tools", help="elenco tool e stato")
     sub.add_parser("up", help="avvia direwolf (+ autostart)")
     sub.add_parser("down", help="ferma tutti i tool")
@@ -283,6 +341,7 @@ def main(argv=None) -> int:
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
         "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
+        "logs": cmd_logs, "rnode": cmd_rnode,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

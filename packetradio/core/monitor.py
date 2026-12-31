@@ -14,6 +14,18 @@ COLORS = {"rx": "#00ff9c", "tx": "#ff7a00", "err": "#ff2e4d", "info": "#37503a"}
 LABELS = {"rx": "RX", "tx": "TX", "err": "ERR", "info": "INFO"}
 
 
+def sources() -> dict:
+    """Mappa nome-sorgente -> path del log del rispettivo tool."""
+    from pathlib import Path
+    home = Path.home()
+    return {
+        "direwolf": process.DW_LOG,
+        "pat": home / ".local" / "state" / "pat" / "pat.log",
+        "rnsd": process.LOG_DIR / "rnsd.log",
+        "yaac": process.LOG_DIR / "yaac.log",
+    }
+
+
 def classify(line: str) -> str:
     """Tipo di riga: rx (ricevuto), tx (trasmesso), err (errore), info."""
     low = line.lower()

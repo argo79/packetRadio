@@ -98,8 +98,8 @@ DEFAULTS: dict = {
         "packet": ["direwolf:2400", "ax25"],
     },
     "devices": [
-        {"name": "LoRa APRS", "host": "192.168.1.186", "protocol": "kiss-tcp",
-         "port": 8001, "web_port": 80},
+        {"name": "LoRa APRS", "type": "lora-aprs", "host": "192.168.1.186",
+         "protocol": "kiss-tcp", "port": 8001, "web_port": 80},
     ],
     "map_port": 8088,
 }

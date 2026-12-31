@@ -303,6 +303,55 @@ def main() -> int:
     gbtn("GPSD STOP", "stop")
     gbtn("XGPS", "xgps", T.ORANGE)
 
+    # ---- RETE (LoRa APRS / ADS-B) ----
+    pbar4 = tk.Frame(pf, bg=T.BG)
+    pbar4.pack(fill="x", pady=2)
+
+    def _net_scan() -> str:
+        from .core import network
+        res = network.scan()
+        if not res:
+            return f"scansione {network.local_subnet() or '?'}: nessun dispositivo"
+        return "; ".join(f"{r['host']} {r['type']} ({','.join(map(str, r['ports']))})" for r in res)
+
+    def _net_probe() -> str:
+        from .core import network
+        res = network.probe_all(cfg)
+        if not res:
+            return "nessun dispositivo configurato"
+        out = []
+        for r in res:
+            ports = " ".join(f"{p}:{'OPEN' if o else '-'}" for p, o in r["ports"].items())
+            out.append(f"{r['name']} [{r.get('type', '?')}] {r['host']} "
+                       f"ping={'OK' if r['ping'] else '-'} {ports}")
+        return "; ".join(out)
+
+    def _add_device() -> None:
+        from tkinter import simpledialog
+        from .core import network
+        s = simpledialog.askstring(t("app.title"),
+                                   "Dispositivo: <nome> <lora-aprs|adsb> <ip> [porta] [web_port]")
+        if not s:
+            return
+        parts = s.split()
+        if len(parts) < 3:
+            log("formato: <nome> <lora-aprs|adsb> <ip> [porta] [web_port]")
+            return
+        name, dtype, host = parts[0], parts[1], parts[2]
+        port = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else None
+        web = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else None
+        network.add_device(cfg, name, dtype, host, port, web)
+        C.save_config(cfg)
+        log(f"dispositivo salvato: {name} {dtype} {host}")
+
+    def nbtn(text, cmd, fg=T.FG):
+        tk.Button(pbar4, text=text, command=cmd, bg=T.PANEL, fg=fg,
+                  activebackground=fg, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+
+    nbtn("SCAN RETE", lambda: act(_net_scan))
+    nbtn("NET", lambda: act(_net_probe))
+    nbtn("AGGIUNGI DISP", _add_device, T.ORANGE)
+
     # ================= MONITOR =================
     mf = frames["MONITOR"]
     mbar = tk.Frame(mf, bg=T.BG)

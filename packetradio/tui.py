@@ -148,6 +148,9 @@ def main() -> int:
                         yield Button("GPSD START", id="gps-start")
                         yield Button("GPSD STOP", id="gps-stop")
                         yield Button("CGPS", id="gps-cgps")
+                    with Horizontal(classes="row"):
+                        yield Button("SCAN RETE", id="net-scan")
+                        yield Button("NET", id="net-probe")
                     yield Static("", id="periphst", markup=False)
                 with TabPane(i18n.t("tabs.config"), id="config"):
                     with VerticalScroll():
@@ -323,6 +326,24 @@ def main() -> int:
             except Exception:
                 pass
 
+        def _net(self, action: str) -> None:
+            from .core import network
+            if action == "scan":
+                res = network.scan()
+                txt = "\n".join(
+                    f"{r['host']} {r['type']} ({','.join(map(str, r['ports']))})" for r in res
+                ) or "nessun dispositivo"
+            else:
+                res = network.probe_all(self.cfg)
+                txt = "\n".join(
+                    f"{r['name']} [{r.get('type', '?')}] {r['host']} "
+                    f"ping={'OK' if r['ping'] else '-'}" for r in res
+                ) or "nessun dispositivo configurato"
+            try:
+                self.query_one("#periphst", Static).update(txt)
+            except Exception:
+                pass
+
         @on(Button.Pressed)
         def _btn(self, event) -> None:
             bid = event.button.id or ""
@@ -337,6 +358,8 @@ def main() -> int:
                 self._rnode(bid[len("rnode-"):])
             elif bid.startswith("gps-"):
                 self._gps(bid[len("gps-"):])
+            elif bid.startswith("net-"):
+                self._net(bid[len("net-"):])
             elif bid == "dw-aprs":
                 self._safe(lambda: process.start_direwolf(self.cfg, "aprs"))
             elif bid == "dw-2400":

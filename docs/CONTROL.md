@@ -115,7 +115,9 @@ python3 -m packetradio gen
 | `packetradio check` | valida la configurazione prima di avviare |
 | `packetradio detect` | rileva audio, Digirig (0d8c), **RNode** (Espressif/FTDI/CP210x), **GPS u-blox (1546)**, tty→VID:PID, udev, hidraw, ADEVICE suggerito |
 | `packetradio gps status\|start\|stop\|restart\|fix\|cgps\|xgps` | GPS u-blox: gpsd + client **cgps** (terminale, ok via SSH) / **xgps** (GUI locale); `fix` sistema `/etc/default/gpsd` (DEVICES="" + USBAUTO) |
-| `packetradio net` | probe dei dispositivi di rete configurati (`devices`) |
+| `packetradio net` | probe dei dispositivi di rete configurati (`devices`: LoRa APRS, ADS-B) |
+| `packetradio scan [subnet]` | **scansione LAN**: trova LoRa APRS Guzman (:8001 KISS + :80) e ADS-B (:30005/:30003 + :8080) |
+| `packetradio device list\|add\|rm` | gestione dispositivi di rete a mano (`add <nome> <lora-aprs\|adsb> <ip> [--port] [--web-port]`) |
 | `packetradio map [--port N]` | avvia la mappa web (Leaflet/OSM) con filtri per sorgente |
 | `packetradio up <profilo>` | avvia un profilo (`aprs`,`packet2400`,`winlink`,`rns`,`packet`) |
 | `packetradio logs --all` | log aggregato di tutte le sorgenti con prefisso |
@@ -152,6 +154,9 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 - **GPS (u-blox)**: **GPS STATUS · GPSD START · GPSD STOP · XGPS** (GUI) / **CGPS**
   (TUI, terminale). `detect` mostra tty→VID:PID, RNode e GPS; nota: gpsd va sul tty
   del GPS (1546), non sul RNode.
+- **RETE** (LoRa APRS / ADS-B): **SCAN RETE** · **NET** · **AGGIUNGI DISP** (GUI, manuale:
+  `nome tipo ip [porta] [web_port]`, tipo `lora-aprs|adsb`). In TUI: **SCAN RETE · NET**.
+  Dispositivi in `devices` del file unico (auto da scan o manuali).
 
 **CONFIGURAZIONE** — campi raggruppati in sezioni: **IDENTITÀ · AUDIO/PTT ·
 TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**

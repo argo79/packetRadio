@@ -330,7 +330,49 @@ def cmd_net(args, cfg) -> int:
         return 0
     for r in res:
         ports = " ".join(f"{p}:{'OPEN' if o else '-'}" for p, o in r["ports"].items())
-        print(f"  {r['name']}  {r['host']}  ping={'OK' if r['ping'] else '-'}  {ports}")
+        print(f"  {r['name']} [{r.get('type', '?')}]  {r['host']}  "
+              f"ping={'OK' if r['ping'] else '-'}  {ports}")
+    return 0
+
+
+def cmd_scan(args, cfg) -> int:
+    from .core import network
+    net = args.subnet or network.local_subnet()
+    print(f"scansione {net or '?'} (LoRa APRS :8001, ADS-B :30005/:30003) ...")
+    res = network.scan(args.subnet)
+    if not res:
+        print("nessun dispositivo trovato")
+        return 0
+    for r in res:
+        title = network.http_title(r["host"], r["web_port"]) if r.get("web_port") else ""
+        print(f"  {r['host']:<15} {r['type']:<10} porte: {', '.join(map(str, r['ports']))}"
+              + (f"  web: {title}" if title else ""))
+    return 0
+
+
+def cmd_device(args, cfg) -> int:
+    from .core import network
+    a = args.action
+    if a == "list":
+        for d in (cfg.get("devices") or []):
+            print(f"  {d.get('name')}  type={d.get('type')}  {d.get('host')}:{d.get('port')}  web={d.get('web_port')}")
+        return 0
+    if a == "add":
+        if not (args.name and args.dtype and args.host):
+            print("uso: packetradio device add <nome> <lora-aprs|adsb> <host> [--port P] [--web-port W]")
+            return 2
+        devs = network.add_device(cfg, args.name, args.dtype, args.host, args.port, args.web_port)
+        C.save_config(cfg)
+        print(f"dispositivo '{args.name}' salvato (tot {len(devs)})")
+        return 0
+    if a == "rm":
+        if not args.name:
+            print("uso: packetradio device rm <nome>")
+            return 2
+        devs = network.remove_device(cfg, args.name)
+        C.save_config(cfg)
+        print(f"rimosso '{args.name}' (restano {len(devs)})")
+        return 0
     return 0
 
 
@@ -451,6 +493,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("check", help="valida la configurazione prima di avviare")
     sub.add_parser("detect", help="rileva audio/Digirig/udev/hidraw/ADEVICE")
     sub.add_parser("net", help="probe dei dispositivi di rete configurati")
+    sp = sub.add_parser("scan", help="scansione LAN per LoRa APRS / ADS-B")
+    sp.add_argument("subnet", nargs="?")
+    sp = sub.add_parser("device", help="gestione dispositivi di rete (list/add/rm)")
+    sp.add_argument("action", choices=["list", "add", "rm"])
+    sp.add_argument("name", nargs="?")
+    sp.add_argument("dtype", nargs="?", choices=["lora-aprs", "adsb"])
+    sp.add_argument("host", nargs="?")
+    sp.add_argument("--port", type=int)
+    sp.add_argument("--web-port", type=int)
     sp = sub.add_parser("gps", help="GPS u-blox (gpsd + cgps/xgps)")
     sp.add_argument("action", choices=["status", "start", "stop", "restart", "fix", "cgps", "xgps"])
     sp = sub.add_parser("map", help="avvia la mappa web (Leaflet/OSM) con filtri sorgente")
@@ -490,6 +541,7 @@ def main(argv=None) -> int:
         "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
         "logs": cmd_logs, "rnode": cmd_rnode,
         "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map, "gps": cmd_gps,
+        "scan": cmd_scan, "device": cmd_device,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

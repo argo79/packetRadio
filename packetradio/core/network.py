@@ -96,6 +96,24 @@ def scan(subnet: str | None = None, max_hosts: int = 254, timeout: float = 0.4) 
     return res
 
 
+def find_rnode_wifi_ip(subnet: str | None = None, port: int = 7633,
+                       timeout: float = 0.4) -> str | None:
+    """Trova l'IP di un RNode in WiFi (KISS TCP 7633) sulla LAN corrente."""
+    subnet = subnet or local_subnet()
+    if not subnet:
+        return None
+    try:
+        net = ipaddress.ip_network(subnet, strict=False)
+    except ValueError:
+        return None
+    hosts = [str(h) for h in net.hosts()][:254]
+    with ThreadPoolExecutor(max_workers=64) as ex:
+        for h, ok in zip(hosts, ex.map(lambda x: tcp_open(x, port, timeout=timeout), hosts)):
+            if ok:
+                return h
+    return None
+
+
 def probe(dev: dict) -> dict:
     host = dev.get("host", "")
     ports = [p for p in (dev.get("port"), dev.get("web_port")) if p]

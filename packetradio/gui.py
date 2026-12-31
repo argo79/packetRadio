@@ -163,10 +163,19 @@ def main() -> int:
     small_btn(fr, t("btn.packet2400"), lambda: act(process.start_direwolf, cfg, "2400"))
     small_btn(fr, t("btn.aprs1200"), lambda: act(process.start_direwolf, cfg, "aprs"))
 
+    def do_rns_status() -> str:
+        from .core import network, status as st
+        s = st.rnsd_status(cfg)
+        ip = network.find_rnode_wifi_ip()
+        return (f"rnsd {'ON' if s['running'] else 'OFF'} pid={s.get('pids') or '-'} "
+                f"rnode-wifi-ip={ip or '-'}")
+
     for key in ("pat", "rnsd", "yaac"):
         fr = card(tf, key, process.TOOL_LABELS.get(key, key))
         small_btn(fr, t("btn.stop"), lambda k=key: act(process.stop, k), T.ORANGE)
         small_btn(fr, t("btn.start"), lambda k=key: act(process.start, k, cfg))
+        if key == "rnsd":
+            small_btn(fr, "RNS STATUS", do_rns_status)
 
     def do_ax25(action: str) -> str:
         from .core import ax25
@@ -539,6 +548,9 @@ def main() -> int:
         ("sec.trasporto", [
             ("f", "transport.mode", "f.transport.mode"),
             ("f", "transport.serial_port", "f.transport.serial_port"),
+            ("f", "transport.serial_baud", "f.transport.serial_baud"),
+            ("f", "transport.rnode_host", "f.transport.rnode_host"),
+            ("f", "transport.rnode_port", "f.transport.rnode_port"),
         ]),
         ("sec.rnode", [
             ("f", "rnode.wifi_mode", "f.rnode.wifi_mode"),

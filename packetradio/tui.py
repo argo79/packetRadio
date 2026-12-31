@@ -130,6 +130,7 @@ def main() -> int:
                     with Horizontal(classes="row"):
                         yield Button("RNSD", id="start-rnsd")
                         yield Button("RNSD STOP", id="stop-rnsd")
+                        yield Button("RNS STATUS", id="rns-status")
                         yield Button("YAAC", id="start-yaac")
                         yield Button("YAAC STOP", id="stop-yaac")
                     with Horizontal(classes="row"):
@@ -381,6 +382,15 @@ def main() -> int:
                 ) or "nessun dispositivo configurato"
             self._bg(work, "#periphst")
 
+        def _rns_status(self) -> None:
+            def work() -> str:
+                from .core import network, status as st
+                s = st.rnsd_status(self.cfg)
+                ip = network.find_rnode_wifi_ip()
+                return (f"rnsd {'ON' if s['running'] else 'OFF'} pid={s.get('pids') or '-'} "
+                        f"rnode-wifi-ip={ip or '-'}")
+            self._bg(work, "#toolsst")
+
         @on(Button.Pressed)
         def _btn(self, event) -> None:
             bid = event.button.id or ""
@@ -391,6 +401,8 @@ def main() -> int:
                 self.lines = self.tail.last_lines(200)
                 self._render_monitor()
                 self.notify(f"monitor: {self.mon_src}")
+            elif bid == "rns-status":
+                self._rns_status()
             elif bid.startswith("rnode-"):
                 self._rnode(bid[len("rnode-"):])
             elif bid.startswith("gps-"):

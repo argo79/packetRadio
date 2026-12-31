@@ -143,6 +143,10 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 **TOOLS (avvia/ferma)**
 - **Direwolf** con scelta esplicita: pulsanti **APRS 1200** e **PACKET 2400** (+ **STOP**).
 - **Pat**, **rnsd**, **YAAC** con START/STOP e LED.
+- **RNS STATUS**: mostra `rnsd` ON/OFF + PID e l'**IP dell'RNode WiFi** rilevato sulla LAN
+  (porta 7633; l'IP assegnato non è leggibile via `rnodeconf`, solo dal display del RNode,
+  dal router, o dalla scansione LAN/ARP).
+- **CONFIGURAZIONE → TRASPORTO** ora include `serial_baud`, `rnode_host`, `rnode_port`.
 - **ax0 (packet IP)**: pulsanti **UP / DOWN** (chiamano `configs/ax25_up.sh` via sudo) + stato.
 
 **PERIFERICHE (rileva + testa)**
@@ -197,7 +201,7 @@ Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 
   (`gen --overwrite` + riavvio Pat), `m` = modalità **SELEZIONE**: disattiva il mouse
   e **congela lo schermo** (niente refresh) così selezioni col mouse e incolli col tasto
   centrale; premi `m` di nuovo per riprendere.
-- **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · YAAC · **AX25 UP / AX25 DOWN**.
+- **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · **RNS STATUS** · YAAC · **AX25 UP / AX25 DOWN**.
 - **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,
   packet IP, Winlink, Reticulum), con `*** MANCANTE ***` sui campi critici vuoti.

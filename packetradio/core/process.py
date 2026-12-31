@@ -95,10 +95,11 @@ def start_direwolf(cfg: dict, mode: str | None = None) -> str:
         raise RuntimeError("direwolf non installato (esegui setup_packet.sh)")
     if mode is None:
         mode = "aprs" if cfg["aprs"].get("enabled") else "2400"
-    conf = (Path.home() / "direwolf.conf" if mode == "aprs"
-            else repo_root() / "configs" / "direwolf-packet-2400.conf")
+    from .gen import targets
+    t = targets()
+    conf = t["direwolf"] if mode == "aprs" else t["direwolf2400"]
     if not Path(conf).is_file():
-        raise RuntimeError(f"config Direwolf mancante: {conf} (esegui 'packetradio gen')")
+        raise RuntimeError(f"config Direwolf mancante: {conf} (avvia packetradio-tui/gui o 'packetradio sync')")
     _spawn([exe, "-c", str(conf)], log=DW_LOG)
     start_socat()
     return f"avviato ({mode})"

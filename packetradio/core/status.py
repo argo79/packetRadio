@@ -67,9 +67,10 @@ def _grep(path: Path, needles: list[str]) -> str:
 
 
 def _modem_lines() -> list[str]:
+    from .gen import targets
+    tg = targets()
     out = []
-    for c in (Path.home() / "direwolf.conf",
-              repo_root() / "configs" / "direwolf-packet-2400.conf"):
+    for c in (tg["direwolf"], tg["direwolf2400"]):
         try:
             for line in c.read_text(encoding="utf-8", errors="replace").splitlines():
                 s = line.strip()

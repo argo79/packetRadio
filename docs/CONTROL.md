@@ -174,7 +174,8 @@ Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 
 - **MONITOR** (default): righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
   `c` = clear, `r` = aggiorna, `g` = genera config, `o` = applica
-  (`gen --overwrite` + riavvio Pat).
+  (`gen --overwrite` + riavvio Pat), `m` = mouse capture ON/OFF (**OFF** = selezione
+  nativa del terminale col mouse + incolla col tasto centrale).
 - **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · YAAC · **AX25 UP / AX25 DOWN**.
 - **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,

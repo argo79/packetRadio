@@ -87,6 +87,7 @@ def main() -> int:
             ("o", "apply_overwrite", "Applica"),
             ("space", "toggle_pause", "Pausa"),
             ("c", "clear_mon", "Clear"),
+            ("m", "toggle_mouse", "Mouse"),
             ("up", "sel_up", "Sel-"),
             ("down", "sel_down", "Sel+"),
         ]
@@ -100,6 +101,7 @@ def main() -> int:
             self.paused = False
             self.sel = None
             self._n = 0
+            self._mouse_on = True
 
         def compose(self) -> ComposeResult:
             yield Header(show_clock=True)
@@ -114,7 +116,7 @@ def main() -> int:
                         yield Button("DW", id="src-direwolf")
                         yield Button("PAT", id="src-pat")
                         yield Button("RNS", id="src-rnsd")
-                        yield Static(i18n.t("hint.select_line"), id="monhint", markup=False)
+                        yield Static(i18n.t("hint.select_line") + " · m mouse", id="monhint", markup=False)
                 with TabPane(i18n.t("tabs.tools"), id="tools"):
                     with Horizontal(classes="row"):
                         yield Button("DW 1200", id="dw-aprs")
@@ -223,6 +225,22 @@ def main() -> int:
         def action_toggle_pause(self) -> None:
             self.paused = not self.paused
             self.notify("monitor IN PAUSA" if self.paused else "monitor live")
+
+        def action_toggle_mouse(self) -> None:
+            """Mouse capture ON/OFF: OFF = selezione nativa del terminale (tasto centrale)."""
+            drv = getattr(self, "_driver", None)
+            if drv is None:
+                return
+            self._mouse_on = not getattr(self, "_mouse_on", True)
+            try:
+                if self._mouse_on:
+                    drv._enable_mouse_support()
+                    self.notify("mouse ON (tasti/pulsanti)")
+                else:
+                    drv._disable_mouse_support()
+                    self.notify("mouse OFF: seleziona col mouse + tasto centrale")
+            except Exception:  # noqa: BLE001
+                pass
 
         def action_clear_mon(self) -> None:
             self.lines = []

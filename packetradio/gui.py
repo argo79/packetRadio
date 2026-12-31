@@ -94,7 +94,11 @@ def main() -> int:
     def log(msg: str) -> None:
         logbox.configure(state="normal")
         logbox.insert("end", f"› {msg}\n")
-        logbox.see("end")
+        try:
+            if not logbox.tag_ranges("sel"):
+                logbox.see("end")
+        except Exception:  # noqa: BLE001
+            pass
         logbox.configure(state="disabled")
 
     def act(fn, *args) -> None:
@@ -399,7 +403,11 @@ def main() -> int:
         montxt.insert("end", line + "\n", kind)
         if int(montxt.index("end-1c").split(".")[0]) > 800:
             montxt.delete("1.0", "100.0")
-        montxt.see("end")
+        try:
+            if not montxt.tag_ranges("sel"):
+                montxt.see("end")
+        except Exception:  # noqa: BLE001
+            pass
 
     def mon_poll() -> None:
         try:

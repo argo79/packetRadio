@@ -377,7 +377,8 @@ def cmd_device(args, cfg) -> int:
         return 0
     if a == "add":
         if not (args.name and args.dtype and args.host):
-            print("uso: packetradio device add <nome> <lora-aprs|adsb> <host> [--port P] [--web-port W]")
+            print("uso: packetradio device add <nome> "
+                  "<lora-aprs|adsb|rnode-wifi|reticulum-tcp> <host> [--port P] [--web-port W]")
             return 2
         devs = network.add_device(cfg, args.name, args.dtype, args.host, args.port, args.web_port)
         C.save_config(cfg)
@@ -521,7 +522,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("device", help="gestione dispositivi di rete (list/add/rm)")
     sp.add_argument("action", choices=["list", "add", "rm"])
     sp.add_argument("name", nargs="?")
-    sp.add_argument("dtype", nargs="?", choices=["lora-aprs", "adsb"])
+    sp.add_argument("dtype", nargs="?",
+                    choices=["lora-aprs", "adsb", "rnode-wifi", "reticulum-tcp"])
     sp.add_argument("host", nargs="?")
     sp.add_argument("--port", type=int)
     sp.add_argument("--web-port", type=int)

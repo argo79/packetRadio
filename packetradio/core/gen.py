@@ -190,14 +190,26 @@ def render_pat(cfg: dict, existing: dict | None = None) -> dict:
 
 def render_reticulum(cfg: dict) -> str:
     i, r = cfg["identity"], cfg["reticulum"]
+    t = cfg.get("transport", {})
     enabled = "yes" if r.get("enabled") else "no"
-    return "\n".join([
+    lines = [
         "",
-        "  # Reticulum su packet radio via Direwolf (generato da packetRadio Control)",
+        "  # Reticulum — interfacce (generato da packetRadio Control)",
         "  # Aggiungi sotto [interfaces] in ~/.reticulum/config",
+        "  # 8001=KISS Direwolf/LoRa APRS  7633=RNode WiFi  4242=Reticulum TCP",
+        "",
+        "  # Direwolf/Digirig: KISS over TCP diretto (niente socat)",
         "  [[Digirig via Direwolf]]",
-        "    type = AX25KISSInterface",
+        "    type = TCPClientInterface",
         f"    enabled = {enabled}",
+        "    target_host = 127.0.0.1",
+        "    target_port = 8001",
+        "    kiss_framing = yes",
+        "",
+        "  # Direwolf/Digirig: KISS su PTY (socat) - alternativa AX.25",
+        "  [[Digirig via Direwolf (AX25)]]",
+        "    type = AX25KISSInterface",
+        "    enabled = no",
         f"    callsign = {i['callsign']}",
         f"    ssid = {i.get('ssid', 0)}",
         "    port = /tmp/kiss-direwolf",
@@ -210,7 +222,55 @@ def render_reticulum(cfg: dict) -> str:
         "    txtail = 10",
         "    persistence = 200",
         "    slottime = 20",
-    ]) + "\n"
+    ]
+    if t.get("mode") in ("rnode", "heltec", "serial-tnc"):
+        lines += [
+            "",
+            "  # RNode in modalita TNC (KISS seriale)",
+            "  [[RNode TNC]]",
+            "    type = KISSInterface",
+            f"    enabled = {enabled}",
+            f"    port = {t.get('serial_port') or '/dev/ttyACM0'}",
+            f"    speed = {t.get('serial_baud', 115200)}",
+            "    flow_control = false",
+        ]
+    for d in (cfg.get("devices") or []):
+        dt, host, name = d.get("type"), d.get("host"), d.get("name", d.get("host", "?"))
+        if not host:
+            continue
+        if dt == "lora-aprs":
+            lines += [
+                "",
+                f"  # LoRa APRS: {name} (KISS TCP)",
+                f"  [[{name}]]",
+                "    type = TCPClientInterface",
+                "    enabled = no",
+                f"    target_host = {host}",
+                f"    target_port = {d.get('port') or 8001}",
+                "    kiss_framing = yes",
+            ]
+        elif dt == "rnode-wifi":
+            lines += [
+                "",
+                f"  # RNode WiFi: {name} (KISS TCP)",
+                f"  [[{name}]]",
+                "    type = TCPClientInterface",
+                "    enabled = no",
+                f"    target_host = {host}",
+                f"    target_port = {d.get('port') or 7633}",
+                "    kiss_framing = yes",
+            ]
+        elif dt == "reticulum-tcp":
+            lines += [
+                "",
+                f"  # Reticulum TCP: {name}",
+                f"  [[{name}]]",
+                "    type = TCPClientInterface",
+                "    enabled = no",
+                f"    target_host = {host}",
+                f"    target_port = {d.get('port') or 4242}",
+            ]
+    return "\n".join(lines) + "\n"
 
 
 def targets(cfg: dict | None = None) -> dict:

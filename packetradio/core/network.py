@@ -7,8 +7,9 @@ import socket
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-# porte note: 8001=KISS TCP (LoRa Guzman), 30005/30003=Beast/SBS (ADS-B dump1090)
-SCAN_PORTS = (80, 8080, 8001, 30003, 30005)
+# porte note: 8001=KISS TCP (LoRa Guzman/Direwolf), 30005/30003=Beast/SBS (ADS-B),
+# 7633=RNode WiFi (KISS TCP), 4242=Reticulum TCP (rnsd/transport)
+SCAN_PORTS = (80, 8080, 8001, 30003, 30005, 7633, 4242)
 
 
 def tcp_open(host: str, port, timeout: float = 1.0) -> bool:
@@ -63,6 +64,10 @@ def identify(open_ports) -> str:
         return "lora-aprs"
     if 30003 in p or 30005 in p:
         return "adsb"
+    if 7633 in p:
+        return "rnode-wifi"
+    if 4242 in p:
+        return "reticulum-tcp"
     return "unknown"
 
 
@@ -119,6 +124,10 @@ def add_device(cfg: dict, name: str, dtype: str, host: str, port=None, web_port=
     elif dtype == "adsb":
         dev.setdefault("port", 30005)
         dev.setdefault("web_port", 8080)
+    elif dtype == "rnode-wifi":
+        dev.setdefault("port", 7633)
+    elif dtype == "reticulum-tcp":
+        dev.setdefault("port", 4242)
     devs = [d for d in (cfg.get("devices") or []) if d.get("name") != name]
     devs.append(dev)
     cfg["devices"] = devs

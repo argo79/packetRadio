@@ -78,7 +78,10 @@ python3 -m packetradio config show
 `gen` scrive (compatibili con gli script esistenti) — **tutti fuori dal repo**, in home:
 `~/direwolf.conf`, `~/.config/packetradio/direwolf-packet-2400.conf`,
 `~/.config/packetradio/packetnet.conf`, `~/.config/pat/config.json`,
-`~/.config/packetradio/reticulum-kiss-interface.txt`.
+`~/.config/packetradio/reticulum-kiss-interface.txt` (interfacce Reticulum generate:
+Direwolf/Digirig KISS via `TCPClientInterface kiss_framing=yes` su 127.0.0.1:8001,
+alternativa `AX25KISSInterface` su PTY; RNode TNC seriale `KISSInterface`;
+per ogni device: `lora-aprs`→8001, `rnode-wifi`→7633, `reticulum-tcp`→4242).
 (Così `git pull` non può MAI cancellarli.)
 ```bash
 python3 -m packetradio gen
@@ -168,9 +171,11 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
   (`x-terminal-emulator` → `gnome-terminal` → `konsole` → `xterm`), così non rovina la
   TUI; se non c'è display/emulatore mostra il comando. `detect` mostra
   tty→VID:PID, RNode e GPS; nota: gpsd va sul tty del GPS (1546), non sul RNode.
-- **RETE** (LoRa APRS / ADS-B): **SCAN RETE** · **NET** · **AGGIUNGI DISP** · **APRI WEB**
+- **RETE** (LoRa APRS / ADS-B / RNode / Reticulum): **SCAN RETE** · **NET** · **AGGIUNGI DISP** · **APRI WEB**
   (GUI: apre la web UI del device, es. tar1090; manuale: `nome tipo ip [porta] [web_port]`,
-  tipo `lora-aprs|adsb`). In TUI: **SCAN RETE · NET**.
+  tipo `lora-aprs|adsb|rnode-wifi|reticulum-tcp`). In TUI: **SCAN RETE · NET**.
+  Porte rilevate: **8001** LoRa APRS/Direwolf KISS · **30003/30005** ADS-B ·
+  **7633** RNode WiFi (KISS TCP) · **4242** Reticulum TCP (rnsd/transport).
   Dispositivi in `devices` del file unico (auto da scan o manuali).
 
 **CONFIGURAZIONE** — campi raggruppati in sezioni: **IDENTITÀ · AUDIO/PTT ·

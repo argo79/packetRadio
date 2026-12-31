@@ -334,8 +334,33 @@ def main() -> int:
             ("b", "reticulum.enabled", "config.reticulum_enabled"),
         ]),
     ]
-    grid = tk.Frame(cf, bg=T.BG)
-    grid.pack(fill="x", pady=4)
+    cf_box = tk.Frame(cf, bg=T.BG)
+    cf_box.pack(fill="both", expand=True)
+    canvas = tk.Canvas(cf_box, bg=T.BG, highlightthickness=0)
+    vbar = tk.Scrollbar(cf_box, orient="vertical", command=canvas.yview)
+    canvas.configure(yscrollcommand=vbar.set)
+    vbar.pack(side="right", fill="y")
+    canvas.pack(side="left", fill="both", expand=True)
+    grid = tk.Frame(canvas, bg=T.BG)
+    _win = canvas.create_window((0, 0), window=grid, anchor="nw")
+
+    def _on_grid_configure(_e=None):
+        canvas.configure(scrollregion=canvas.bbox("all"))
+
+    def _on_canvas_configure(e):
+        canvas.itemconfigure(_win, width=e.width)
+
+    grid.bind("<Configure>", _on_grid_configure)
+    canvas.bind("<Configure>", _on_canvas_configure)
+
+    def _wheel(units):
+        if frames["CONFIGURAZIONE"].winfo_ismapped():
+            canvas.yview_scroll(units, "units")
+
+    canvas.bind_all("<Button-4>", lambda e: _wheel(-1))
+    canvas.bind_all("<Button-5>", lambda e: _wheel(1))
+    canvas.bind_all("<MouseWheel>", lambda e: _wheel(-1 if e.delta > 0 else 1))
+
     field_labels = []
     section_headers = []
     bool_checks = []

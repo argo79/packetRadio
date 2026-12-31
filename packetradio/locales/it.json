@@ -25,6 +25,7 @@
   "btn.clear": "CLEAR",
   "btn.save": "SALVA CONFIG",
   "btn.save_gen": "SALVA & RIGENERA",
+  "ask.overwrite": "Sovrascrivere i file generati dal profilo? (backup automatico)",
   "btn.import": "IMPORTA DAI FILE",
   "f.identity.callsign": "Nominativo",
   "f.identity.ssid": "SSID",

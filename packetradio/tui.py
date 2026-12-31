@@ -84,6 +84,7 @@ def main() -> int:
             ("q", "quit", "Quit"),
             ("r", "refresh", "Aggiorna"),
             ("g", "gen", "Genera"),
+            ("o", "apply_overwrite", "Applica"),
             ("space", "toggle_pause", "Pausa"),
             ("c", "clear_mon", "Clear"),
             ("up", "sel_up", "Sel-"),
@@ -234,6 +235,22 @@ def main() -> int:
                 self.notify(msg[:120])
             except Exception as e:  # noqa: BLE001
                 self.notify(f"gen ERRORE: {e}")
+            self.refresh_cfg()
+
+        def action_apply_overwrite(self) -> None:
+            try:
+                res = gen.generate_all(self.cfg, overwrite=True)
+                msg = "; ".join(f"{st} {p.name}" for p, st in res)
+                if process.is_running("pat"):
+                    process.stop("pat")
+                    try:
+                        process.start("pat", self.cfg)
+                        msg += " | Pat riavviato"
+                    except Exception as e:  # noqa: BLE001
+                        msg += f" | Pat ERR {e}"
+                self.notify(msg[:120])
+            except Exception as e:  # noqa: BLE001
+                self.notify(f"applica ERRORE: {e}")
             self.refresh_cfg()
 
         # ---------- buttons ----------

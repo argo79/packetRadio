@@ -17,6 +17,7 @@ def main() -> int:
     except Exception:
         print("tkinter non disponibile (installa: sudo apt install python3-tk)")
         return 1
+    from tkinter import messagebox as mb
 
     cfg = C.load_config()
     i18n.set_lang(cfg.get("ui", {}).get("lang"))
@@ -415,9 +416,28 @@ def main() -> int:
         ident_lbl.configure(text=ident())
         log("configurazione salvata in " + str(C.CONFIG_PATH))
 
-    def do_gen() -> str:
-        res = gen.generate_all(cfg)
+    def do_gen(overwrite: bool = False) -> str:
+        res = gen.generate_all(cfg, overwrite=overwrite)
         return "; ".join(f"{st} {p.name}" for p, st in res)
+
+    def apply_gen() -> None:
+        save_cfg()
+        if not mb.askyesno(t("app.title"), t("ask.overwrite")):
+            return
+
+        def job() -> str:
+            res = gen.generate_all(cfg, overwrite=True)
+            msg = "; ".join(f"{st} {p.name}" for p, st in res)
+            if process.is_running("pat"):
+                process.stop("pat")
+                try:
+                    process.start("pat", cfg)
+                    msg += " | Pat riavviato"
+                except Exception as e:  # noqa: BLE001
+                    msg += f" | Pat restart ERRORE {e}"
+            return msg
+
+        act(job)
 
     def import_cfg() -> None:
         from .core import importer
@@ -433,7 +453,7 @@ def main() -> int:
 
     tk.Button(cbar, text=t("btn.save"), command=save_cfg, bg=T.PANEL, fg=T.FG,
               activebackground=T.FG, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
-    tk.Button(cbar, text=t("btn.save_gen"), command=lambda: (save_cfg(), act(do_gen)),
+    tk.Button(cbar, text=t("btn.save_gen"), command=apply_gen,
               bg=T.PANEL, fg=T.ORANGE, activebackground=T.ORANGE, activeforeground=T.BG,
               **BTN).pack(side="left", padx=(0, 6))
     tk.Button(cbar, text=t("btn.import"), command=import_cfg, bg=T.PANEL, fg=T.FG,

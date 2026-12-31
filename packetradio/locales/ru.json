@@ -25,6 +25,7 @@
   "btn.clear": "ОЧИСТИТЬ",
   "btn.save": "СОХРАНИТЬ",
   "btn.save_gen": "СОХРАНИТЬ И ПЕРЕСОЗДАТЬ",
+  "ask.overwrite": "Перезаписать файлы, созданные из профиля? (авто-бэкап)",
   "btn.import": "ИМПОРТ ИЗ ФАЙЛОВ",
   "f.identity.callsign": "Позывной",
   "f.identity.ssid": "SSID",

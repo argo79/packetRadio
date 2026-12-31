@@ -127,15 +127,18 @@ TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**
 (ognuna con i propri campi e checkbox `aprs.enabled`, `aprs.beacon_rf`,
 `winlink.listen_ax25`, `reticulum.enabled`).
 - **SALVA CONFIG** → `~/.config/packetradio/config.json`;
-  **SALVA & RIGENERA** (salva + `gen` con backup); **IMPORTA DAI FILE** (legge i
-  valori esistenti → profilo).
+  **SALVA & RIGENERA** → salva, chiede conferma, **riscrive i file generati**
+  (`gen --overwrite`, con backup) e **riavvia Pat** se attivo → applica le modifiche
+  (es. `winlink.ssid` → `mycall` di Pat); **IMPORTA DAI FILE** (legge i valori
+  esistenti → profilo).
 
 ## TUI (Textual) — layout futuristico
 
 Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 tab:
 - **MONITOR** (default): righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
-  `c` = clear, `r` = aggiorna, `g` = genera config.
+  `c` = clear, `r` = aggiorna, `g` = genera config, `o` = applica
+  (`gen --overwrite` + riavvio Pat).
 - **TOOLS**: DW 1200 / DW 2400 / DW STOP · PAT · PAT STOP · RNSD · YAAC · **AX25 UP / AX25 DOWN**.
 - **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,

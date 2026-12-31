@@ -110,6 +110,27 @@ def cmd_tools(args, cfg) -> int:
 
 
 def cmd_up(args, cfg) -> int:
+    gen.sync_on_start(cfg)
+    prof = getattr(args, "profile", None)
+    if prof:
+        profiles = cfg.get("profiles") or {}
+        items = profiles.get(prof)
+        if items is None:
+            print("profili disponibili:", ", ".join(profiles))
+            return 2
+        for item in items:
+            try:
+                if item.startswith("direwolf:"):
+                    mode = item.split(":", 1)[1]
+                    print(f"direwolf[{mode}]: {process.start_direwolf(cfg, mode)}")
+                elif item == "ax25":
+                    from .core import ax25
+                    print("ax25:", ax25.up().get("detail", ""))
+                else:
+                    print(f"{item}: {process.start(item, cfg)}")
+            except Exception as e:  # noqa: BLE001
+                print(f"{item}: {e}")
+        return 0
     print(f"direwolf: {process.start_direwolf(cfg)}")
     for tool in cfg.get("tools", {}).get("autostart", []):
         if tool != "direwolf" and tool in process.TOOL_KEYS:
@@ -168,6 +189,16 @@ def cmd_ptt(args, cfg) -> int:
 def cmd_logs(args, cfg) -> int:
     from .core import monitor
     srcs = monitor.sources()
+    if getattr(args, "all", False):
+        n = args.lines or 20
+        for name, p in srcs.items():
+            try:
+                lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            for ln in lines[-n:]:
+                print(f"[{name}] {ln}")
+        return 0
     name = args.tool or "direwolf"
     if name not in srcs:
         print("sorgenti disponibili:", ", ".join(srcs))
@@ -212,6 +243,75 @@ def cmd_rnode(args, cfg) -> int:
         return 2
     print(("OK   " if r["ok"] else "FAIL ") + r["detail"])
     return 0 if r["ok"] else 1
+
+
+def cmd_check(args, cfg) -> int:
+    from .core import check as chk
+    probs = chk.check(cfg)
+    if not probs:
+        print("OK: configurazione valida")
+        return 0
+    print("PROBLEMI:")
+    for p in probs:
+        print("  - " + p)
+    return 1
+
+
+def cmd_detect(args, cfg) -> int:
+    from .core import detect as det
+    d = det.detect()
+    print("== AUDIO ==")
+    for c in d["audio"]:
+        print(f"  {c['plughw']}  {c['name']} — {c['desc']}")
+    print(f"  ADEVICE suggerito: {d['adevice_suggested']}")
+    print("== DIGIRIG (C-Media 0d8c) ==")
+    for u in d["digirig_usb"]:
+        print("  " + u)
+    if not d["digirig_usb"]:
+        print("  (nessuno)")
+    print("== CM108 GPIO ==")
+    for c in d["cm108"]:
+        print(f"  {c['hid']}  {c['plughw']}")
+    print("== UDEV ==")
+    for r in d["udev_rules"]:
+        print("  " + r)
+    if not d["udev_rules"]:
+        print("  (nessuna regola udev CM108)")
+    print("== HIDRAW ==")
+    for h in d["hidraw"]:
+        print(f"  {h['dev']}  {h['mode']}")
+    print(f"== gruppo audio: {d['audio_group']} ==")
+    return 0
+
+
+def cmd_net(args, cfg) -> int:
+    from .core import network
+    res = network.probe_all(cfg)
+    if not res:
+        print("nessun dispositivo configurato (chiave devices)")
+        return 0
+    for r in res:
+        ports = " ".join(f"{p}:{'OPEN' if o else '-'}" for p, o in r["ports"].items())
+        print(f"  {r['name']}  {r['host']}  ping={'OK' if r['ping'] else '-'}  {ports}")
+    return 0
+
+
+def cmd_map(args, cfg) -> int:
+    import webbrowser
+    from .core import mapserver
+    port = getattr(args, "port", None) or cfg.get("map_port", 8088)
+    srv = mapserver.serve(cfg, port)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"MAPPA su {url}  (Ctrl-C per fermare)")
+    try:
+        webbrowser.open(url)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
 
 
 def cmd_sync(args, cfg) -> int:
@@ -300,6 +400,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("logs", help="mostra il log di un tool")
     sp.add_argument("tool", nargs="?", choices=["direwolf", "pat", "rnsd", "yaac"])
     sp.add_argument("--lines", type=int, default=40)
+    sp.add_argument("--all", action="store_true", help="unisci tutte le sorgenti con prefisso")
     sp = sub.add_parser("rnode", help="controllo RNode/Heltec tramite rnodeconf")
     sp.add_argument("action", choices=["info", "config", "tnc", "normal", "wifi-on",
                                        "wifi-off", "eeprom-backup", "update"])
@@ -307,7 +408,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--ssid")
     sp.add_argument("--psk")
     sub.add_parser("tools", help="elenco tool e stato")
-    sub.add_parser("up", help="avvia direwolf (+ autostart)")
+    sp = sub.add_parser("up", help="avvia direwolf (+ profilo o autostart)")
+    sp.add_argument("profile", nargs="?", help="nome profilo (vedi config profiles)")
+    sub.add_parser("check", help="valida la configurazione prima di avviare")
+    sub.add_parser("detect", help="rileva audio/Digirig/udev/hidraw/ADEVICE")
+    sub.add_parser("net", help="probe dei dispositivi di rete configurati")
+    sp = sub.add_parser("map", help="avvia la mappa web (Leaflet/OSM) con filtri sorgente")
+    sp.add_argument("--port", type=int)
     sub.add_parser("down", help="ferma tutti i tool")
 
     for name in ("start", "stop", "open"):
@@ -342,6 +449,7 @@ def main(argv=None) -> int:
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
         "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
         "logs": cmd_logs, "rnode": cmd_rnode,
+        "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

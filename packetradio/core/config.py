@@ -90,6 +90,18 @@ DEFAULTS: dict = {
     },
     "ui": {"theme": "cyber", "lang": "it"},
     "tools": {"autostart": ["direwolf"]},
+    "profiles": {
+        "aprs": ["direwolf:aprs"],
+        "packet2400": ["direwolf:2400"],
+        "winlink": ["direwolf:aprs", "pat"],
+        "rns": ["direwolf:aprs", "rnsd"],
+        "packet": ["direwolf:2400", "ax25"],
+    },
+    "devices": [
+        {"name": "LoRa APRS", "host": "192.168.1.186", "protocol": "kiss-tcp",
+         "port": 8001, "web_port": 80},
+    ],
+    "map_port": 8088,
 }
 
 

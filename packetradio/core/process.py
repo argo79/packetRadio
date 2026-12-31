@@ -147,7 +147,13 @@ STARTERS = {
 def start(tool: str, cfg: dict) -> str:
     if tool not in STARTERS:
         raise RuntimeError(f"tool sconosciuto: {tool}")
-    return STARTERS[tool](cfg)
+    res = STARTERS[tool](cfg)
+    try:
+        from . import events
+        events.publish("component.started", {"tool": tool, "result": res})
+    except Exception:  # noqa: BLE001
+        pass
+    return res
 
 
 def stop(tool: str, timeout: float = 4.0) -> int:
@@ -167,4 +173,9 @@ def stop(tool: str, timeout: float = 4.0) -> int:
             pass
     if tool == "direwolf":
         stop("socat", timeout=1.0)
+    try:
+        from . import events
+        events.publish("component.stopped", {"tool": tool, "pids": len(pids)})
+    except Exception:  # noqa: BLE001
+        pass
     return len(pids)

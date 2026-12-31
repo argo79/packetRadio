@@ -112,6 +112,12 @@ python3 -m packetradio gen
 | `packetradio sync` | riallinea i file dei tool al file unico `config.json` (lo fanno già all'avvio app/script) |
 | `packetradio logs <direwolf\|pat\|rnsd\|yaac>` | mostra le ultime righe del log del tool |
 | `packetradio rnode info\|config\|tnc\|normal\|wifi-on\|wifi-off` | controllo RNode/Heltec via `rnodeconf` (porta: `--port` o `transport.serial_port`) |
+| `packetradio check` | valida la configurazione prima di avviare |
+| `packetradio detect` | rileva audio, Digirig (0d8c), regole udev, hidraw, ADEVICE suggerito |
+| `packetradio net` | probe dei dispositivi di rete configurati (`devices`) |
+| `packetradio map [--port N]` | avvia la mappa web (Leaflet/OSM) con filtri per sorgente |
+| `packetradio up <profilo>` | avvia un profilo (`aprs`,`packet2400`,`winlink`,`rns`,`packet`) |
+| `packetradio logs --all` | log aggregato di tutte le sorgenti con prefisso |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
 | `packetradio gen --overwrite` | sovrascrive i file esistenti (con backup automatico) |
 | `packetradio gen --dry-run` | mostra il diff senza scrivere nulla |
@@ -194,6 +200,21 @@ packetradio gen --overwrite                               # applica (con backup)
   **descrizione + tooltip** (`config.aprs_enabled`, `config.winlink_listen_ax25`,
   `config.reticulum_enabled` + `.hint`).
 - **TUI**: tab, hint e voci CONFIG tradotte (descrittori per i tre toggle).
+
+## Componenti / Profili / Mappa (v0.2)
+
+- **`core/components.py`**: interfaccia formale `Component` (is_running/start/stop/status/
+  config_path/logs) per Direwolf, Pat, rnsd, YAAC, AX.25 → aggiungere backend è incrementale.
+- **Profili** (nel file unico, chiave `profiles`): `aprs`, `packet2400`, `winlink`, `rns`,
+  `packet` → `packetradio up <profilo>` avvia i componenti elencati.
+- **`core/events.py`**: bus pub/sub minimale (`component.started/stopped`, …).
+- **`core/network.py`**: probe dispositivi di rete (`devices`: es. LoRa APRS Guzman
+  `192.168.1.186` web 80 + KISS TCP 8001) → `packetradio net`.
+- **`core/positions.py` + `core/mapserver.py`**: posizioni APRS da Direwolf (log) e LoRa APRS
+  (KISS TCP) → **mappa web Leaflet/OSM** con **filtri (checkbox) per sorgente** →
+  `packetradio map` (default `http://127.0.0.1:8088/`).
+- **`core/check.py` / `core/detect.py`**: validazione pre-avvio e rilevamento periferiche.
+- **Test**: `python3 -m unittest discover -s tests -v`.
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

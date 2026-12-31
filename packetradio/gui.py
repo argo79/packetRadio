@@ -197,16 +197,25 @@ def main() -> int:
         detbox.configure(state="disabled")
 
     def do_detect() -> None:
-        info = hardware.detect_all()
+        from .core import detect as det
+        info = det.detect()
         lines = ["== AUDIO =="]
         lines += [f"  {c['plughw']:<14} {c['name']} — {c['desc']}" for c in info["audio"]] or ["  (nessuna)"]
+        lines += [f"  ADEVICE suggerito: {info.get('adevice_suggested')}"]
         lines += ["== CM108 (GPIO PTT) =="]
         lines += [f"  hid={d['hid']}  {d['plughw']}" for d in info["cm108"]] or ["  (nessun CM108)"]
-        lines += ["== SERIALI ==", "  " + (", ".join(info["serial"]) or "(nessuna)")]
-        lines += ["== USB (radio/TNC) =="] + ["  " + u for u in info["usb"]]
-        lines += [f"== gruppo audio: {info['audio_group']} =="]
-        lines += ["== STRUMENTI ==",
-                  "  " + "  ".join(f"{k}={'OK' if v else '-'}" for k, v in info["tools"].items())]
+        dig = info.get("digirig_usb") or []
+        lines += ["== DIGIRIG (C-Media 0d8c) =="] + (["  " + u for u in dig] if dig else ["  (nessuno)"])
+        tm = info.get("tty_map") or {}
+        lines += ["== TTY -> VID:PID =="] + ([f"  {t}  {v or '-'}" for t, v in tm.items()] or ["  (nessuna)"])
+        rn = info.get("rnode") or []
+        lines += ["== RNODE (Espressif/FTDI/CP210x) =="] + (["  " + t for t in rn] if rn else ["  (nessuno)"])
+        gp = info.get("gps") or []
+        lines += ["== GPS (u-blox 1546) =="] + (["  " + t for t in gp] if gp else ["  (nessuno)"])
+        ur = info.get("udev_rules") or []
+        lines += ["== UDEV =="] + (["  " + r for r in ur] if ur else ["  (nessuna regola CM108)"])
+        lines += ["== HIDRAW =="] + [f"  {h['dev']} {h['mode']}" for h in info.get("hidraw", [])]
+        lines += [f"== gruppo audio: {info.get('audio_group')} =="]
         det_write("\n".join(lines))
         log("rilevamento periferiche aggiornato")
 
@@ -264,6 +273,34 @@ def main() -> int:
     rbtn("NORMAL", "normal")
     rbtn("WIFI ON", "wifi-on", T.ORANGE)
     rbtn("WIFI OFF", "wifi-off")
+
+    # ---- GPS u-blox (gpsd / cgps / xgps) ----
+    pbar3 = tk.Frame(pf, bg=T.BG)
+    pbar3.pack(fill="x", pady=2)
+
+    def _gps(action: str) -> str:
+        from .core import gps
+        if action == "status":
+            st = gps.gpsd_running()
+            return f"tty={gps.gps_tty() or '-'}  gpsd=" + (f"attivo ({st['device']})" if st["pids"] else "non attivo")
+        if action == "start":
+            r = gps.start()
+        elif action == "stop":
+            r = gps.stop()
+        elif action == "cgps":
+            r = gps.open_cgps()
+        else:
+            r = gps.open_xgps()
+        return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+
+    def gbtn(text, action, fg=T.FG):
+        tk.Button(pbar3, text=text, command=lambda: act(_gps, action), bg=T.PANEL, fg=fg,
+                  activebackground=fg, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+
+    gbtn("GPS STATUS", "status")
+    gbtn("GPSD START", "start", T.ORANGE)
+    gbtn("GPSD STOP", "stop")
+    gbtn("XGPS", "xgps", T.ORANGE)
 
     # ================= MONITOR =================
     mf = frames["MONITOR"]

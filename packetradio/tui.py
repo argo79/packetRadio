@@ -143,6 +143,11 @@ def main() -> int:
                         yield Button("NORMAL", id="rnode-normal")
                         yield Button("WIFI ON", id="rnode-wifi-on")
                         yield Button("WIFI OFF", id="rnode-wifi-off")
+                    with Horizontal(classes="row"):
+                        yield Button("GPS STATUS", id="gps-status")
+                        yield Button("GPSD START", id="gps-start")
+                        yield Button("GPSD STOP", id="gps-stop")
+                        yield Button("CGPS", id="gps-cgps")
                     yield Static("", id="periphst", markup=False)
                 with TabPane(i18n.t("tabs.config"), id="config"):
                     with VerticalScroll():
@@ -295,6 +300,29 @@ def main() -> int:
             except Exception:
                 pass
 
+        def _gps(self, action: str) -> None:
+            from .core import gps
+            if action == "status":
+                st = gps.gpsd_running()
+                msg = (f"tty={gps.gps_tty() or '-'}  gpsd="
+                       + (f"attivo ({st['device']})" if st["pids"] else "non attivo"))
+            elif action == "start":
+                r = gps.start()
+                msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
+            elif action == "stop":
+                r = gps.stop()
+                msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
+            elif action == "cgps":
+                r = gps.open_cgps()
+                msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
+            else:
+                r = gps.open_xgps()
+                msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
+            try:
+                self.query_one("#periphst", Static).update(msg)
+            except Exception:
+                pass
+
         @on(Button.Pressed)
         def _btn(self, event) -> None:
             bid = event.button.id or ""
@@ -307,6 +335,8 @@ def main() -> int:
                 self.notify(f"monitor: {self.mon_src}")
             elif bid.startswith("rnode-"):
                 self._rnode(bid[len("rnode-"):])
+            elif bid.startswith("gps-"):
+                self._gps(bid[len("gps-"):])
             elif bid == "dw-aprs":
                 self._safe(lambda: process.start_direwolf(self.cfg, "aprs"))
             elif bid == "dw-2400":
@@ -326,12 +356,16 @@ def main() -> int:
                 self.query_one("#toolsst", Static).update(
                     ("AX25 DOWN OK " if r["ok"] else "AX25 DOWN FAIL ") + r["detail"])
             elif bid == "periph":
-                info = hardware.detect_all()
-                txt = (f"audio: {', '.join(c['plughw'] for c in info['audio'])}\n"
-                       f"cm108: {', '.join(d['hid'] for d in info['cm108']) or '-'}\n"
-                       f"seriali: {', '.join(info['serial']) or '-'}\n"
-                       f"usb: {'; '.join(info['usb'])}\n"
-                       f"audio_group: {info['audio_group']}")
+                from .core import detect as det
+                d = det.detect()
+                tm = d.get("tty_map") or {}
+                ttytxt = ", ".join(f"{t}={v}" if v else t for t, v in tm.items()) or "-"
+                txt = (f"ADEVICE: {d.get('adevice_suggested')}\n"
+                       f"cm108: {', '.join(x['hid'] for x in d['cm108']) or '-'}\n"
+                       f"tty: {ttytxt}\n"
+                       f"rnode: {', '.join(d.get('rnode', [])) or '-'}\n"
+                       f"gps: {', '.join(d.get('gps', [])) or '-'}\n"
+                       f"audio_group: {d.get('audio_group')}")
                 self.query_one("#periphst", Static).update(txt)
             elif bid == "ptt":
                 r = ptt.test_ptt(self.cfg, seconds=2.0)

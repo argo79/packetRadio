@@ -113,7 +113,8 @@ python3 -m packetradio gen
 | `packetradio logs <direwolf\|pat\|rnsd\|yaac>` | mostra le ultime righe del log del tool |
 | `packetradio rnode info\|config\|tnc\|normal\|wifi-on\|wifi-off` | controllo RNode/Heltec via `rnodeconf` (porta: `--port` o `transport.serial_port`) |
 | `packetradio check` | valida la configurazione prima di avviare |
-| `packetradio detect` | rileva audio, Digirig (0d8c), regole udev, hidraw, ADEVICE suggerito |
+| `packetradio detect` | rileva audio, Digirig (0d8c), **RNode** (Espressif/FTDI/CP210x), **GPS u-blox (1546)**, tty→VID:PID, udev, hidraw, ADEVICE suggerito |
+| `packetradio gps status\|start\|stop\|restart\|cgps\|xgps` | GPS u-blox: gpsd + client **cgps** (terminale, ok via SSH) / **xgps** (GUI locale) |
 | `packetradio net` | probe dei dispositivi di rete configurati (`devices`) |
 | `packetradio map [--port N]` | avvia la mappa web (Leaflet/OSM) con filtri per sorgente |
 | `packetradio up <profilo>` | avvia un profilo (`aprs`,`packet2400`,`winlink`,`rns`,`packet`) |
@@ -148,6 +149,9 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 - **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata.
 - **RNode/Heltec** (`rnodeconf`): **RNODE INFO · RNODE CFG · TNC MODE · NORMAL ·
   WIFI ON · WIFI OFF** (porta `transport.serial_port`; SSID/PSK da sezione RNODE).
+- **GPS (u-blox)**: **GPS STATUS · GPSD START · GPSD STOP · XGPS** (GUI) / **CGPS**
+  (TUI, terminale). `detect` mostra tty→VID:PID, RNode e GPS; nota: gpsd va sul tty
+  del GPS (1546), non sul RNode.
 
 **CONFIGURAZIONE** — campi raggruppati in sezioni: **IDENTITÀ · AUDIO/PTT ·
 TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**

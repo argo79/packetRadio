@@ -281,7 +281,40 @@ def cmd_detect(args, cfg) -> int:
     for h in d["hidraw"]:
         print(f"  {h['dev']}  {h['mode']}")
     print(f"== gruppo audio: {d['audio_group']} ==")
+    print("== RNODE (Espressif/FTDI/CP210x) ==")
+    for t in d.get("rnode", []):
+        print("  " + t)
+    if not d.get("rnode"):
+        print("  (nessun RNode rilevato)")
+    print("== GPS (u-blox 1546) ==")
+    for t in d.get("gps", []):
+        print("  " + t)
+    if not d.get("gps"):
+        print("  (nessun GPS rilevato)")
     return 0
+
+
+def cmd_gps(args, cfg) -> int:
+    from .core import gps
+    a = args.action
+    if a == "status":
+        st = gps.gpsd_running()
+        print(f"GPS u-blox tty : {gps.gps_tty() or 'non trovato'}")
+        print(f"gpsd           : {'attivo: ' + st['device'] if st['pids'] else 'non attivo'}")
+        print(f"porta 2947     : {'OPEN' if gps.gpsd_port_open() else '-'}")
+        return 0
+    if a == "start":
+        r = gps.start()
+    elif a == "stop":
+        r = gps.stop()
+    elif a == "restart":
+        r = gps.restart()
+    elif a == "cgps":
+        r = gps.open_cgps()
+    else:
+        r = gps.open_xgps()
+    print(("OK   " if r["ok"] else "FAIL ") + r["detail"])
+    return 0 if r["ok"] else 1
 
 
 def cmd_net(args, cfg) -> int:
@@ -413,6 +446,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("check", help="valida la configurazione prima di avviare")
     sub.add_parser("detect", help="rileva audio/Digirig/udev/hidraw/ADEVICE")
     sub.add_parser("net", help="probe dei dispositivi di rete configurati")
+    sp = sub.add_parser("gps", help="GPS u-blox (gpsd + cgps/xgps)")
+    sp.add_argument("action", choices=["status", "start", "stop", "restart", "cgps", "xgps"])
     sp = sub.add_parser("map", help="avvia la mappa web (Leaflet/OSM) con filtri sorgente")
     sp.add_argument("--port", type=int)
     sub.add_parser("down", help="ferma tutti i tool")
@@ -449,7 +484,7 @@ def main(argv=None) -> int:
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
         "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
         "logs": cmd_logs, "rnode": cmd_rnode,
-        "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map,
+        "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map, "gps": cmd_gps,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

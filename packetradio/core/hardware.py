@@ -83,6 +83,25 @@ def have() -> dict:
              "rnodeconf", "aplay", "kissattach")}
 
 
+def usb_tty_map() -> dict:
+    """Mappa /dev/ttyUSB*|ttyACM* -> 'vid:pid' (via udevadm), '' se sconosciuto."""
+    res: dict = {}
+    for path in sorted(glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*")):
+        vid = pid = ""
+        try:
+            out = subprocess.run(["udevadm", "info", "-q", "property", "-n", path],
+                                 capture_output=True, text=True, timeout=3).stdout
+            for line in out.splitlines():
+                if line.startswith("ID_VENDOR_ID="):
+                    vid = line.split("=", 1)[1].strip().lower()
+                elif line.startswith("ID_MODEL_ID="):
+                    pid = line.split("=", 1)[1].strip().lower()
+        except (OSError, subprocess.SubprocessError):
+            pass
+        res[path] = f"{vid}:{pid}" if (vid and pid) else ""
+    return res
+
+
 def detect_all() -> dict:
     return {
         "audio": audio_cards(),

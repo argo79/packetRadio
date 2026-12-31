@@ -292,6 +292,7 @@ install_sudoers() {
     return 0
   fi
   printf '%s ALL=(root) NOPASSWD: %s *\n' "${REAL_USER}" "${script}" | sudo tee "$rule" >/dev/null
+  printf '%s ALL=(root) NOPASSWD: /usr/sbin/gpsd *, /usr/bin/pkill -x gpsd\n' "${REAL_USER}" | sudo tee -a "$rule" >/dev/null
   sudo chmod 0440 "$rule"
   if sudo visudo -cf "$rule" >/dev/null 2>&1; then
     ok "sudoers: $rule"

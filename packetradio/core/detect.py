@@ -42,6 +42,14 @@ def detect() -> dict:
                      if "usb" in (c.get("name", "") + c.get("desc", "")).lower()]
         if usb_cards:
             adev = usb_cards[0]["plughw"]
+    tty_map = hardware.usb_tty_map()
+    rnodes = []
+    gps = []
+    for tty, vidpid in tty_map.items():
+        if vidpid.startswith("1546:"):
+            gps.append(tty)
+        elif vidpid.startswith(("303a:", "0403:", "10c4:", "1a86:")):
+            rnodes.append(tty)
     return {
         "audio": cards,
         "cm108": cm,
@@ -50,4 +58,7 @@ def detect() -> dict:
         "hidraw": hidraw,
         "audio_group": hardware.in_audio_group(),
         "adevice_suggested": adev,
+        "tty_map": tty_map,
+        "rnode": rnodes,
+        "gps": gps,
     }

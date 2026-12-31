@@ -257,7 +257,7 @@ def main() -> int:
         elif action == "config":
             r = rnode.config(port)
         elif action == "tnc":
-            r = rnode.tnc_mode(port)
+            r = rnode.tnc_with_params(port, cfg.get("rnode", {}))
         elif action == "normal":
             r = rnode.normal_mode(port)
         elif action == "wifi-on":
@@ -268,15 +268,32 @@ def main() -> int:
             r = rnode.wifi(port, "OFF")
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
 
+    def _wifi_on() -> None:
+        from tkinter import simpledialog
+        rc = cfg.setdefault("rnode", {})
+        if not rc.get("wifi_ssid"):
+            s = simpledialog.askstring(t("app.title"), "RNode WiFi SSID:")
+            if not s:
+                return
+            rc["wifi_ssid"] = s
+        if not rc.get("wifi_psk"):
+            p = simpledialog.askstring(t("app.title"), "RNode WiFi PSK:", show="*")
+            if p is None:
+                return
+            rc["wifi_psk"] = p
+        C.save_config(cfg)
+        act(_rnode, "wifi-on")
+
     def rbtn(text, action, fg=T.FG):
-        tk.Button(pbar2, text=text, command=lambda: act(_rnode, action), bg=T.PANEL, fg=fg,
+        cmd = action if callable(action) else (lambda: act(_rnode, action))
+        tk.Button(pbar2, text=text, command=cmd, bg=T.PANEL, fg=fg,
                   activebackground=fg, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
 
     rbtn("RNODE INFO", "info")
     rbtn("RNODE CFG", "config")
     rbtn("TNC MODE", "tnc", T.ORANGE)
     rbtn("NORMAL", "normal")
-    rbtn("RNODE WIFI ON", "wifi-on", T.ORANGE)
+    rbtn("RNODE WIFI ON", _wifi_on, T.ORANGE)
     rbtn("RNODE WIFI OFF", "wifi-off")
 
     # ---- GPS u-blox (gpsd / cgps / xgps) ----
@@ -293,7 +310,7 @@ def main() -> int:
         elif action == "stop":
             r = gps.stop()
         elif action == "cgps":
-            r = gps.open_cgps()
+            r = gps.open_cgps_term()
         else:
             r = gps.open_xgps()
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
@@ -352,9 +369,25 @@ def main() -> int:
         tk.Button(pbar4, text=text, command=cmd, bg=T.PANEL, fg=fg,
                   activebackground=fg, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
 
+    def _open_web() -> None:
+        from tkinter import simpledialog
+        import webbrowser
+        devs = cfg.get("devices") or []
+        d0 = devs[0] if devs else {}
+        default = f"{d0.get('host', '')} {d0.get('web_port', 80)}".strip()
+        s = simpledialog.askstring(t("app.title"), "Apri web: <ip> [porta]", initialvalue=default)
+        if not s:
+            return
+        parts = s.split()
+        host = parts[0]
+        port = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 80
+        webbrowser.open(f"http://{host}:{port}/")
+        log(f"web: http://{host}:{port}/")
+
     nbtn("SCAN RETE", lambda: act(_net_scan))
     nbtn("NET", lambda: act(_net_probe))
     nbtn("AGGIUNGI DISP", _add_device, T.ORANGE)
+    nbtn("APRI WEB", _open_web)
 
     # ================= MONITOR =================
     mf = frames["MONITOR"]
@@ -455,6 +488,11 @@ def main() -> int:
             ("f", "rnode.wifi_mode", "f.rnode.wifi_mode"),
             ("f", "rnode.wifi_ssid", "f.rnode.wifi_ssid"),
             ("f", "rnode.wifi_psk", "f.rnode.wifi_psk"),
+            ("f", "rnode.tnc_freq", "f.rnode.tnc_freq"),
+            ("f", "rnode.tnc_bw", "f.rnode.tnc_bw"),
+            ("f", "rnode.tnc_txp", "f.rnode.tnc_txp"),
+            ("f", "rnode.tnc_sf", "f.rnode.tnc_sf"),
+            ("f", "rnode.tnc_cr", "f.rnode.tnc_cr"),
         ]),
         ("sec.aprs", [
             ("b", "aprs.enabled", "config.aprs_enabled"),

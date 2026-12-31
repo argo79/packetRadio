@@ -303,16 +303,24 @@ def main() -> int:
         def _rnode(self, action: str) -> None:
             from .core import rnode
             port = self.cfg.get("transport", {}).get("serial_port") or "/dev/ttyACM0"
+            rc = self.cfg.get("rnode", {})
             if action == "info":
                 r = rnode.info(port)
             elif action == "tnc":
-                r = rnode.tnc_mode(port)
+                r = rnode.tnc_with_params(port, rc)
             elif action == "normal":
                 r = rnode.normal_mode(port)
             elif action == "wifi-on":
+                if not rc.get("wifi_ssid"):
+                    try:
+                        self.query_one("#periphst", Static).update(
+                            "imposta rnode.wifi_ssid / wifi_psk in CONFIG")
+                    except Exception:  # noqa: BLE001
+                        pass
+                    return
                 r = rnode.wifi(port, "STATION",
-                               self.cfg.get("rnode", {}).get("wifi_ssid") or None,
-                               self.cfg.get("rnode", {}).get("wifi_psk") or None)
+                               rc.get("wifi_ssid") or None,
+                               rc.get("wifi_psk") or None)
             else:
                 r = rnode.wifi(port, "OFF")
             try:
@@ -334,8 +342,8 @@ def main() -> int:
                 r = gps.stop()
                 msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
             elif action == "cgps":
-                r = gps.open_cgps()
-                msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]
+                # cgps e' fullscreen (curses): NON va lanciato dentro la TUI
+                msg = "cgps: aprilo in un ALTRO terminale (qui romperebbe la TUI)"
             else:
                 r = gps.open_xgps()
                 msg = ("OK " if r["ok"] else "FAIL ") + r["detail"]

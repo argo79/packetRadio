@@ -137,6 +137,28 @@ def fix() -> dict:
             "detail": (r["detail"] + f" | devices={devs}").strip()}
 
 
+def _terminal_cmd(cmd: list[str]):
+    for emu in (["x-terminal-emulator", "-e"], ["gnome-terminal", "--"],
+                ["konsole", "-e"], ["xterm", "-e"]):
+        if shutil.which(emu[0]):
+            return emu + cmd
+    return None
+
+
+def open_cgps_term() -> dict:
+    """Apre cgps in una FINESTRA di terminale separata (non dentro la GUI/TUI)."""
+    if not shutil.which("cgps"):
+        return {"ok": False, "detail": "cgps non installato (apt install gpsd-clients)"}
+    t = _terminal_cmd(["cgps"])
+    if not t:
+        return {"ok": False, "detail": "nessun emulatore di terminale; esegui 'cgps' a mano"}
+    try:
+        subprocess.Popen(t, start_new_session=True)
+    except OSError as e:
+        return {"ok": False, "detail": str(e)}
+    return {"ok": True, "detail": "cgps in finestra terminale"}
+
+
 def open_cgps() -> dict:
     exe = _exe("cgps")
     if not exe:

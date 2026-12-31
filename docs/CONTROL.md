@@ -150,12 +150,17 @@ Schede **MONITOR · TOOLS · PERIFERICHE · CONFIGURAZIONE**; in fondo il log.
 - **PTT OFF**: forza GPIO basso (sblocco d'emergenza se il PTT resta chiuso).
 - **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata.
 - **RNode/Heltec** (`rnodeconf`): **RNODE INFO · RNODE CFG · TNC MODE · NORMAL ·
-  WIFI ON · WIFI OFF** (porta `transport.serial_port`; SSID/PSK da sezione RNODE).
+  RNODE WIFI ON · RNODE WIFI OFF** (porta `transport.serial_port`; **SSID/PSK** li dà
+  l'utente: se vuoti, GUI chiede SSID/PSK e li salva in `rnode.wifi_ssid/psk`).
+  **TNC MODE** applica i parametri radio dalla config `rnode.tnc_freq/tnc_bw/tnc_txp/
+  tnc_sf/tnc_cr` (se compilati) e poi `rnodeconf -T`; sono editabili nella sezione RNODE.
 - **GPS (u-blox)**: **GPS STATUS · GPSD START · GPSD STOP · XGPS** (GUI) / **CGPS**
-  (TUI, terminale). `detect` mostra tty→VID:PID, RNode e GPS; nota: gpsd va sul tty
-  del GPS (1546), non sul RNode.
-- **RETE** (LoRa APRS / ADS-B): **SCAN RETE** · **NET** · **AGGIUNGI DISP** (GUI, manuale:
-  `nome tipo ip [porta] [web_port]`, tipo `lora-aprs|adsb`). In TUI: **SCAN RETE · NET**.
+  (TUI = solo promemoria: `cgps` è fullscreen, va aperto in un **altro terminale**).
+  In GUI `cgps` si apre in una **finestra di terminale separata**. `detect` mostra
+  tty→VID:PID, RNode e GPS; nota: gpsd va sul tty del GPS (1546), non sul RNode.
+- **RETE** (LoRa APRS / ADS-B): **SCAN RETE** · **NET** · **AGGIUNGI DISP** · **APRI WEB**
+  (GUI: apre la web UI del device, es. tar1090; manuale: `nome tipo ip [porta] [web_port]`,
+  tipo `lora-aprs|adsb`). In TUI: **SCAN RETE · NET**.
   Dispositivi in `devices` del file unico (auto da scan o manuali).
 
 **CONFIGURAZIONE** — campi raggruppati in sezioni: **IDENTITÀ · AUDIO/PTT ·

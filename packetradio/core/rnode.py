@@ -43,6 +43,23 @@ def tnc_mode(port: str) -> dict:
     return _run(["-T", port])
 
 
+def tnc_with_params(port: str, rnode_cfg: dict) -> dict:
+    """Applica i parametri TNC (freq/bw/txp/sf/cr) dalla config, poi imposta -T."""
+    r = rnode_cfg or {}
+    args = []
+    for k, opt in (("tnc_freq", "--freq"), ("tnc_bw", "--bw"), ("tnc_txp", "--txp"),
+                   ("tnc_sf", "--sf"), ("tnc_cr", "--cr")):
+        v = r.get(k)
+        if v not in (None, ""):
+            args += [opt, str(v)]
+    if args:
+        args.append(port)
+        res = _run(args)
+        if not res["ok"]:
+            return res
+    return tnc_mode(port)
+
+
 def normal_mode(port: str) -> dict:
     """Modalità RNode normale (host/Reticulum)."""
     return _run(["-N", port])

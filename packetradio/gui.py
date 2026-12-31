@@ -570,6 +570,11 @@ def main() -> int:
 
     def mon_clear() -> None:
         montxt.delete("1.0", "end")
+        if mon_state["tail"] is not None:
+            try:
+                mon_state["tail"].last_lines(0)   # riallinea a EOF: le vecchie righe non tornano
+            except Exception:  # noqa: BLE001
+                pass
 
     def mon_toggle() -> None:
         mon_state["paused"] = not mon_state["paused"]
@@ -646,6 +651,7 @@ def main() -> int:
         ("sec.audio", [
             ("f", "audio.device", "f.audio.device"),
             ("f", "audio.modem", "f.audio.modem"),
+            ("f", "audio.channels", "f.audio.channels"),
             ("f", "audio.ptt", "f.audio.ptt"),
             ("f", "audio.ptt_hid", "f.audio.ptt_hid"),
         ]),
@@ -671,25 +677,52 @@ def main() -> int:
             ("f", "aprs.igserver", "f.aprs.igserver"),
             ("f", "aprs.lat", "f.aprs.lat"),
             ("f", "aprs.lon", "f.aprs.lon"),
+            ("f", "aprs.comment", "f.aprs.comment"),
             ("b", "aprs.beacon_rf", "f.aprs.beacon_rf"),
         ]),
         ("sec.packet_ip", [
+            ("b", "packet_ip.enabled", "f.packet_ip.enabled"),
             ("f", "packet_ip.ip", "f.packet_ip.ip"),
             ("f", "packet_ip.subnet", "f.packet_ip.subnet"),
             ("f", "packet_ip.ssid", "f.packet_ip.ssid"),
+            ("f", "packet_ip.freq_mhz", "f.packet_ip.freq_mhz"),
+            ("f", "packet_ip.baud", "f.packet_ip.baud"),
             ("f", "packet_ip.peer_ip", "f.packet_ip.peer_ip"),
             ("f", "packet_ip.peer_callsign", "f.packet_ip.peer_callsign"),
+            ("f", "packet_ip.kiss_mode", "f.packet_ip.kiss_mode"),
+            ("f", "packet_ip.kiss_host", "f.packet_ip.kiss_host"),
+            ("f", "packet_ip.kiss_port", "f.packet_ip.kiss_port"),
+            ("f", "packet_ip.txdelay", "f.packet_ip.txdelay"),
+            ("f", "packet_ip.txtail", "f.packet_ip.txtail"),
+            ("f", "packet_ip.persist", "f.packet_ip.persist"),
+            ("f", "packet_ip.slottime", "f.packet_ip.slottime"),
+            ("f", "packet_ip.filter_multicast", "f.packet_ip.filter_multicast"),
         ]),
         ("sec.winlink", [
+            ("b", "winlink.enabled", "f.winlink.enabled"),
             ("b", "winlink.listen_ax25", "config.winlink_listen_ax25"),
             ("f", "winlink.ssid", "f.winlink.ssid"),
             ("f", "winlink.engine", "f.winlink.engine"),
             ("f", "winlink.agwpe_addr", "f.winlink.agwpe_addr"),
+            ("f", "winlink.password", "f.winlink.password"),
         ]),
         ("sec.reticulum", [
             ("b", "reticulum.enabled", "config.reticulum_enabled"),
+            ("f", "reticulum.kiss_speed", "f.reticulum.kiss_speed"),
+        ]),
+        ("sec.generale", [
+            ("f", "ui.theme", "f.ui.theme"),
+            ("f", "map_port", "f.map_port"),
         ]),
     ]
+    def _active_summary() -> str:
+        return (f"ATTIVO · transport={cfg['transport'].get('mode')} · "
+                f"APRS={'on' if cfg['aprs'].get('enabled') else 'off'} · "
+                f"Winlink={'on' if cfg['winlink'].get('enabled') else 'off'} · "
+                f"Reticulum={'on' if cfg['reticulum'].get('enabled') else 'off'}")
+
+    act_lbl = tk.Label(cf, text=_active_summary(), bg=T.BG, fg=T.ORANGE, font=T.SMALL, anchor="w")
+    act_lbl.pack(fill="x", pady=(0, 4))
     cf_box = tk.Frame(cf, bg=T.BG)
     cf_box.pack(fill="both", expand=True)
     canvas = tk.Canvas(cf_box, bg=T.BG, highlightthickness=0)
@@ -775,6 +808,10 @@ def main() -> int:
             C.set_value(cfg, key, bool(vars[key].get()))
         C.save_config(cfg)
         ident_lbl.configure(text=ident())
+        try:
+            act_lbl.configure(text=_active_summary())
+        except Exception:  # noqa: BLE001
+            pass
         log("configurazione salvata in " + str(C.CONFIG_PATH))
 
     def do_gen(overwrite: bool = False) -> str:

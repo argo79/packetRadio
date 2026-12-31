@@ -25,6 +25,8 @@ def cfg_text(cfg: dict) -> str:
     ap, p, w, r = cfg["aprs"], cfg["packet_ip"], cfg["winlink"], cfg["reticulum"]
     pc = "set" if i.get("aprs_passcode") else "*** MANCANTE ***"
     return "\n".join([
+        f"ATTIVO: transport={t['mode']}  APRS={'on' if ap.get('enabled') else 'off'}  "
+        f"Winlink={'on' if w.get('enabled') else 'off'}  Reticulum={'on' if r.get('enabled') else 'off'}",
         "== IDENTITA ==",
         f"  callsign      : {i['callsign']}",
         f"  ssid          : {i['ssid']}",
@@ -32,23 +34,28 @@ def cfg_text(cfg: dict) -> str:
         f"  locator       : {i['locator']}",
         f"  aprs_passcode : {pc}",
         "== AUDIO / PTT ==",
-        f"  device        : {a['device']}",
+        f"  device        : {a['device']}  channels {a.get('channels')}",
         f"  modem         : {a['modem']}",
         f"  ptt           : {a['ptt']}  {a.get('ptt_hid','')}",
         "== TRASPORTO ==",
         f"  mode          : {t['mode']}",
         f"  seriale       : {t['serial_port']} @ {t['serial_baud']}",
+        f"  rnode tcp     : {t.get('rnode_host','')} : {t.get('rnode_port',7633)}",
         "== APRS ==",
         f"  {i18n.t('config.aprs_enabled')}: {ap['enabled']}",
         f"  igserver      : {ap['igserver']}",
-        f"  beacon_rf     : {ap['beacon_rf']}",
+        f"  beacon_rf     : {ap['beacon_rf']}  comment {ap.get('comment','')}",
         f"  posizione     : {ap['lat']} {ap['lon']}",
         "== PACKET IP ==",
+        f"  enabled       : {p.get('enabled')}",
         f"  ip            : {p['ip']}  subnet {p['subnet']}",
-        f"  ssid          : {p['ssid']}   baud {p['baud']}",
+        f"  ssid          : {p['ssid']}   freq {p.get('freq_mhz')}  baud {p['baud']}",
         f"  peer          : {p.get('peer_ip','')} {p.get('peer_callsign','')}",
-        f"  kiss          : {p['kiss_mode']}",
+        f"  kiss          : {p['kiss_mode']} {p.get('kiss_host','')}:{p.get('kiss_port',8001)}",
+        f"  timing        : txdelay {p.get('txdelay')} txtail {p.get('txtail')} "
+        f"persist {p.get('persist')} slottime {p.get('slottime')} mc_filter {p.get('filter_multicast')}",
         "== WINLINK (Pat) ==",
+        f"  enabled       : {w.get('enabled')}",
         f"  mycall        : {C.call_with_ssid(i['callsign'], w.get('ssid', 0))}",
         f"  engine        : {w['engine']}",
         f"  agwpe         : {w['agwpe_addr']}",
@@ -56,6 +63,10 @@ def cfg_text(cfg: dict) -> str:
         f"  password      : {'set' if w.get('password') else '*** MANCANTE ***'}",
         "== RETICULUM ==",
         f"  {i18n.t('config.reticulum_enabled')}: {r['enabled']}   speed {r.get('kiss_speed')}",
+        f"  contatti      : {len(r.get('contacts') or [])}",
+        "== GENERALE ==",
+        f"  theme         : {cfg.get('ui', {}).get('theme')}   map_port {cfg.get('map_port')}",
+        f"  autostart     : {', '.join(cfg.get('tools', {}).get('autostart') or [])}",
     ])
 
 
@@ -328,7 +339,17 @@ def main() -> int:
         def action_clear_mon(self) -> None:
             self.lines = []
             self.sel = None
+            try:
+                self.tail = monitor.LogTail(monitor.sources().get(self.mon_src))
+                self.tail.last_lines(0)   # riallinea a EOF: le vecchie righe non tornano
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                self.query_one("#monitor", RichLog).clear()
+            except Exception:  # noqa: BLE001
+                pass
             self._render_monitor()
+            self.notify("monitor pulito")
 
         def action_sel_up(self) -> None:
             if not self.lines:

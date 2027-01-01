@@ -7,6 +7,24 @@ from __future__ import annotations
 import shutil
 
 
+_HW_CACHE = {"t": 0.0, "v": None}
+
+
+def hw_cached(ttl: float = 30.0) -> dict:
+    """Come hw() ma con cache (evita udevadm a ogni refresh)."""
+    import time
+    now = time.time()
+    if _HW_CACHE["v"] is None or now - _HW_CACHE["t"] > ttl:
+        _HW_CACHE["v"] = hw()
+        _HW_CACHE["t"] = now
+    return _HW_CACHE["v"]
+
+
+def mark(available: bool, active: bool) -> str:
+    """Pallino a 3 stati: attivo ● / disponibile ○ / assente –."""
+    return "●" if active else ("○" if available else "–")
+
+
 def _which(name: str):
     e = shutil.which(name)
     if e:

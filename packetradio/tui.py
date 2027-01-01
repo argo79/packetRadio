@@ -293,12 +293,16 @@ def main() -> int:
             try:
                 st = status.collect(self.cfg)
                 dw, pat, ax = st["direwolf"], st["pat"], st["ax25"]
-                strip = (f"dw {onoff(dw['running'])} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
-                         f"| pat {onoff(pat['running'])} http:{onoff(pat['http'])} "
-                         f"| rnsd {onoff(st['rnsd']['running'])} | yaac {onoff(st['yaac']['running'])} "
-                         f"| ax0 {onoff(ax['present'])} | tnc0 {onoff(st['tncattach']['present'])} "
-                         f"| gpsd {onoff(st['gpsd']['running'])} | rtl433 {onoff(st['rtl433']['running'])} "
-                         f"| dump1090 {onoff(st['dump1090']['running'])}")
+                from .core import availability as _av
+                h = _av.hw_cached()
+                mk = _av.mark
+                strip = (f"dw {mk(h['audio'], dw['running'])} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
+                         f"| pat {mk(dw['running'], pat['running'])} http:{onoff(pat['http'])} "
+                         f"| rnsd {mk(dw['running'] or h['rnode'], st['rnsd']['running'])} "
+                         f"| yaac {onoff(st['yaac']['running'])} "
+                         f"| ax0 {mk(dw['running'], ax['present'])} | tnc0 {mk(dw['running'], st['tncattach']['present'])} "
+                         f"| gpsd {mk(h['gps'], st['gpsd']['running'])} | rtl433 {mk(h['sdr'], st['rtl433']['running'])} "
+                         f"| dump1090 {mk(h['sdr'], st['dump1090']['running'])}")
                 self.query_one("#strip", Static).update(strip)
             except Exception:
                 pass

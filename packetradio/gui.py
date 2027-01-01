@@ -960,9 +960,15 @@ def main() -> int:
         cards["ax25"].config(text=f"ax0  {dot(ax['present'])}  {ax['addr']}",
                              fg=T.FG if ax["present"] else T.DIM)
         try:
+            from .core import availability as _av
+            h = _av.hw_cached()
+            mk = _av.mark
             strip_lbl.configure(text=(
-                f"tnc0 {dot(st['tncattach']['present'])}  gpsd {dot(st['gpsd']['running'])}  "
-                f"rtl433 {dot(st['rtl433']['running'])}  dump1090 {dot(st['dump1090']['running'])}"))
+                f"tnc0 {mk(bool(dw['running']), st['tncattach']['present'])}  "
+                f"gpsd {mk(h['gps'], st['gpsd']['running'])}  "
+                f"rtl433 {mk(h['sdr'], st['rtl433']['running'])}  "
+                f"dump1090 {mk(h['sdr'], st['dump1090']['running'])}   "
+                "(● attivo · ○ disponibile · – assente)"))
         except Exception:  # noqa: BLE001
             pass
         cur.configure(

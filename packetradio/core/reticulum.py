@@ -77,6 +77,95 @@ def rnode_params(path=None) -> dict:
     return out
 
 
+def _reticulum_cfg_path():
+    from pathlib import Path
+    return Path.home() / ".reticulum" / "config"
+
+
+def _edit_reticulum(transform, dry_run: bool = False) -> dict:
+    """Applica `transform(lines)` -> (nuove_righe, dettaglio) a ~/.reticulum/config (con .bak)."""
+    path = _reticulum_cfg_path()
+    if not path.is_file():
+        return {"ok": False, "detail": f"{path} non trovato"}
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as e:  # noqa: BLE001
+        return {"ok": False, "detail": str(e)}
+    new_lines, detail = transform(list(lines))
+    if new_lines == lines:
+        return {"ok": True, "changed": False, "detail": detail or "nessuna modifica"}
+    if not dry_run:
+        try:
+            path.with_suffix(".bak").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+        except OSError as e:  # noqa: BLE001
+            return {"ok": False, "detail": str(e)}
+    return {"ok": True, "changed": True, "detail": detail}
+
+
+def _insert_under_interfaces(lines: list, block: list) -> tuple[list, str]:
+    """Inserisce `block` subito dopo la riga `[interfaces]` (o la crea)."""
+    for i, ln in enumerate(lines):
+        if ln.strip() == "[interfaces]":
+            return lines[:i + 1] + block + lines[i + 1:], "ok"
+    return lines + ["", "[interfaces]"] + block, "created"
+
+
+def add_tcp_interface(cfg: dict | None = None, host: str = "", port: int = 4242,
+                      name: str | None = None) -> dict:
+    """Aggiunge un'interfaccia `TCPClientInterface` (host:port) in ~/.reticulum/config."""
+    if not host:
+        return {"ok": False, "detail": "host mancante"}
+    label = name or f"packetRadio TCP {host}"
+
+    def tf(lines):
+        text = "\n".join(lines)
+        if (f"target_host = {host}" in text) and (f"target_port = {int(port)}" in text):
+            return lines, f"TCPClientInterface {host}:{int(port)} già presente"
+        block = [f"  [[{label}]]", "    type = TCPClientInterface", "    enabled = yes",
+                 f"    target_host = {host}", f"    target_port = {int(port)}",
+                 "    kiss_framing = yes", ""]
+        out, how = _insert_under_interfaces(lines, block)
+        return out, (f"aggiunto TCPClientInterface {host}:{int(port)}"
+                     if how == "ok" else f"creato [interfaces] + TCPClientInterface {host}:{int(port)}")
+
+    return _edit_reticulum(tf)
+
+
+def set_rnode_tcp(cfg: dict | None = None, host: str = "", port: int = 7633) -> dict:
+    """Imposta l'`RNodeInterface` con `port = tcp://host[:port]` in ~/.reticulum/config."""
+    if not host:
+        return {"ok": False, "detail": "host mancante"}
+    target = f"tcp://{host}" if int(port or 7633) == 7633 else f"tcp://{host}:{int(port)}"
+
+    def tf(lines):
+        out, cur_type, done = [], None, False
+        for line in lines:
+            m = re.match(r"\s*\[\[(.+?)\]\]", line)
+            if m:
+                cur_type = None
+            else:
+                m2 = re.match(r"\s*type\s*=\s*(\S+)", line)
+                if m2:
+                    cur_type = m2.group(1)
+            if cur_type == "RNodeInterface" and not done:
+                mp = re.match(r"(\s*port\s*=\s*)(\S+)(\s*)$", line)
+                if mp:
+                    line = f"{mp.group(1)}{target}{mp.group(3)}"
+                    done = True
+            out.append(line)
+        if done:
+            return out, f"RNodeInterface port = {target}"
+        block = ["  [[RNode WiFi]]", "    type = RNodeInterface", "    enabled = yes",
+                 f"    port = {target}", "    frequency = 869525000", "    bandwidth = 250000",
+                 "    txpower = 14", "    spreadingfactor = 9", "    codingrate = 5", ""]
+        out2, how = _insert_under_interfaces(lines, block)
+        return out2, (f"aggiunto RNodeInterface {target}" if how == "ok"
+                      else f"creato [interfaces] + RNodeInterface {target}")
+
+    return _edit_reticulum(tf)
+
+
 def sync_rnode_ip(cfg: dict | None = None, dry_run: bool = False) -> dict:
     """Aggiorna ``port = tcp://<ip>`` dell'RNodeInterface in ~/.reticulum/config con l'IP
     attuale dell'RNode WiFi (porta 7633). Evita il problema del DHCP che cambia IP."""

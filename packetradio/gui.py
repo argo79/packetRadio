@@ -539,9 +539,16 @@ def main() -> int:
         return f"dump1090 fermati: {sdr.stop_dump1090()}"
 
     def _adsb_open() -> str:
+        import webbrowser
         from .core import network
-        r = network.open_device_web(cfg, dtype="adsb")
-        return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
+        url = network.adsb_monitor_url(cfg)
+        if url:
+            webbrowser.open(url)
+            return f"ADS-B monitor: {url}"
+        a = cfg.get("adsb") or {}
+        if a.get("host"):
+            return f"feed ADS-B registrato: {a['host']}:{a.get('port')} (nessuna web UI)"
+        return "nessun feed ADS-B: SCAN RETE → USO FEED"
 
     fr = card(tf, "sdr", "SDR (GQRX / rtl_433 / ADS-B)")
     small_btn(fr, "ADS-B", lambda: act(_adsb_open), T.FG, "adsb")
@@ -882,8 +889,23 @@ def main() -> int:
             sd["tcp_port"] = int(s.get("port") or 1234)
             C.save_config(cfg)
             return f"SDR via IP attivato: {s['host']}:{sd['tcp_port']} → GQRX/RTL433 in TOOLS"
+        if action == "feed":
+            from .core import network
+            r = network.register_adsb_feed(cfg, s["host"], s.get("port"), s.get("web_port"))
+            C.save_config(cfg)
+            return r["detail"]
+        if action == "kiss":
+            from .core import network
+            r = network.register_lora_kiss(cfg, s.get("name") or s["host"], s["host"],
+                                           s.get("port"), s.get("web_port"))
+            C.save_config(cfg)
+            return r["detail"]
         if action == "rns":
-            return f"RNS: {process.start('rnsd', cfg)}"
+            from .core import reticulum
+            return reticulum.add_tcp_interface(cfg, s["host"], int(s.get("port") or 4242))["detail"]
+        if action == "rnode":
+            from .core import reticulum
+            return reticulum.set_rnode_tcp(cfg, s["host"], int(s.get("port") or 7633))["detail"]
         if action == "pkt":
             pi = cfg.setdefault("packet_ip", {})
             pi["kiss_host"] = s["host"]
@@ -904,14 +926,22 @@ def main() -> int:
                      font=T.SMALL, anchor="w").pack(side="left", padx=6)
             kind = str(s.get("kind") or "")
             specs = []
-            if s.get("web_port"):
-                specs.append(("APRI WEB", "web"))
-            if kind in ("rtl-tcp", "spyserver"):
+            if kind == "adsb":
+                specs.append(("USO FEED", "feed"))
+            elif kind == "lora-aprs":
+                if s.get("web_port"):
+                    specs.append(("APRI WEB", "web"))
+                specs.append(("KISS APRS", "kiss"))
+            elif kind in ("rtl-tcp", "spyserver"):
                 specs.append(("ATTIVA SDR IP", "sdr"))
-            if kind in ("rnode-wifi", "reticulum-tcp"):
-                specs.append(("RNS", "rns"))
-            if kind in ("direwolf", "kiss-tnc", "agwpe", "lora-aprs"):
+            elif kind == "reticulum-tcp":
+                specs.append(("AGGIUNGI RNS", "rns"))
+            elif kind == "rnode-wifi":
+                specs.append(("AGGIUNGI RNODE", "rnode"))
+            elif kind in ("direwolf", "kiss-tnc", "agwpe"):
                 specs.append(("PACKET", "pkt"))
+            elif s.get("web_port"):
+                specs.append(("APRI WEB", "web"))
             for text, act_key in reversed(specs):
                 tk.Button(row, text=text, command=lambda a=act_key, i=i: act(_svc_action, a, i),
                           bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG,

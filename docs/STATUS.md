@@ -71,6 +71,17 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.14 — azioni di rete per tipo**:
+  `adsb` → **`USO FEED`** (registra `adsb.host/port` = porta **dati** trovata 30003/30005;
+  `network.register_adsb_feed`) e il tool **ADS-B** in TOOLS usa il feed (`network.adsb_monitor_url`).
+  `reticulum-tcp (4242)` → **`AGGIUNGI RNS`** (`reticulum.add_tcp_interface` → `TCPClientInterface`
+  in `~/.reticulum/config`). `rnode-wifi (7633)` → **`AGGIUNGI RNODE`**
+  (`reticulum.set_rnode_tcp` → `RNodeInterface port=tcp://host`). `lora-aprs` → **`APRI WEB`** +
+  **`KISS APRS`** (`network.register_lora_kiss` → device `lora-aprs` per `aprs_ingest`).
+  `direwolf/kiss-tnc/agwpe` → **`PACKET`**. `rtl-tcp/spyserver` → **`ATTIVA SDR IP`**.
+  Niente più "APRI WEB" a caso sulle porte dedicate.
+  **Audio**: `hw()["audio"]` = **Digirig/CM108 presente** (`hardware.cm108_devices()`, non una
+  scheda audio qualunque): senza Digirig i modi digitali/Direwolf/PTT-TONE sono grigi.
 - **UI v0.2.13 — niente gating, layout compatto**:
   **rimosso del tutto `interfaces.*`** (nessun mascheramento): **rilevato = utilizzabile**, i
   pulsanti delle periferiche locali (DIREWOLF/RNODE/GPS/SDR) e i device online sono attivi appena

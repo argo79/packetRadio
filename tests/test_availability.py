@@ -171,6 +171,29 @@ class TestAvailabilitySdrRete(unittest.TestCase):
     def test_adsb_senza_device(self):
         self.assertEqual(acts()["adsb"]["state"], "absent")
 
+    def test_adsb_feed_registrato(self):
+        """adsb.host registrato (USO FEED) = tool ADS-B disponibile anche senza device."""
+        cfg = C.deep_merge(C.DEFAULTS, {"adsb": {"host": "192.168.1.23", "port": 30003}})
+        self.assertEqual(acts(cfg=cfg)["adsb"]["state"], "ready")
+
+    def test_hw_audio_richiede_digirig(self):
+        """hw()['audio'] e' vero solo con Digirig/CM108, non con una scheda audio qualsiasi."""
+        with mock.patch.object(hardware, "cm108_devices", return_value=[]), \
+                mock.patch.object(hardware, "audio_cards", return_value=[{"plughw": "plughw:0,3"}]), \
+                mock.patch.object(availability, "_sdr_entries", return_value=[]), \
+                mock.patch.object(availability, "_which", return_value=None), \
+                mock.patch("packetradio.core.rnode.find_port", return_value=None), \
+                mock.patch("packetradio.core.gps.gps_tty", return_value=None), \
+                mock.patch("packetradio.core.gps.gpsd_running", return_value={"pids": []}):
+            self.assertFalse(availability.hw()["audio"])
+        with mock.patch.object(hardware, "cm108_devices", return_value=[{"plughw": "plughw:1,0"}]), \
+                mock.patch.object(availability, "_sdr_entries", return_value=[]), \
+                mock.patch.object(availability, "_which", return_value=None), \
+                mock.patch("packetradio.core.rnode.find_port", return_value=None), \
+                mock.patch("packetradio.core.gps.gps_tty", return_value=None), \
+                mock.patch("packetradio.core.gps.gpsd_running", return_value={"pids": []}):
+            self.assertTrue(availability.hw()["audio"])
+
     def test_interfaces_ignorate(self):
         """`interfaces.*` non maschera più: rilevato = utilizzabile, i tool restano attivi."""
         cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False, "sdr": False,

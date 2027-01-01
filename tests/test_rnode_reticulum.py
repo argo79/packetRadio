@@ -62,5 +62,50 @@ class TestRnodeBt(unittest.TestCase):
         self.assertTrue(all(c[-1] == "/dev/ttyACM0" for c in calls))
 
 
+RNS_SAMPLE = """
+[reticulum]
+  enable_transport = no
+
+[interfaces]
+  [[RNode LoRa Interface]]
+    type = RNodeInterface
+    enabled = no
+    port = tcp://10.0.0.1
+    frequency = 869000000
+"""
+
+
+class TestReticulumInterfaces(unittest.TestCase):
+    def _write(self, tmp):
+        p = Path(tmp) / "config"
+        p.write_text(RNS_SAMPLE, encoding="utf-8")
+        return p
+
+    def test_add_tcp_interface(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self._write(d)
+            with mock.patch.object(reticulum, "_reticulum_cfg_path", return_value=p):
+                r = reticulum.add_tcp_interface({}, "192.168.1.11", 4242)
+            self.assertTrue(r["ok"])
+            self.assertTrue(r["changed"])
+            txt = p.read_text(encoding="utf-8")
+            self.assertIn("type = TCPClientInterface", txt)
+            self.assertIn("target_host = 192.168.1.11", txt)
+            self.assertIn("target_port = 4242", txt)
+            with mock.patch.object(reticulum, "_reticulum_cfg_path", return_value=p):
+                r2 = reticulum.add_tcp_interface({}, "192.168.1.11", 4242)
+            self.assertFalse(r2["changed"])            # idempotente
+
+    def test_set_rnode_tcp(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self._write(d)
+            with mock.patch.object(reticulum, "_reticulum_cfg_path", return_value=p):
+                r = reticulum.set_rnode_tcp({}, "192.168.1.184", 7633)
+            self.assertTrue(r["ok"])
+            txt = p.read_text(encoding="utf-8")
+            self.assertIn("port = tcp://192.168.1.184", txt)
+            self.assertNotIn("tcp://10.0.0.1", txt)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -157,6 +157,26 @@ class TestServices(unittest.TestCase):
         self.assertEqual(network.service_label(s2), "RTL-TCP 192.168.1.50:1234")
 
 
+class TestFeedAdsbEKiss(unittest.TestCase):
+    def test_register_adsb_feed(self):
+        cfg = {}
+        r = network.register_adsb_feed(cfg, "192.168.1.23", 30003, 8080)
+        self.assertTrue(r["ok"])
+        self.assertEqual(cfg["adsb"], {"host": "192.168.1.23", "port": 30003, "web_port": 8080})
+        self.assertEqual(network.adsb_monitor_url(cfg), "http://192.168.1.23:8080")
+
+    def test_adsb_monitor_senza_host(self):
+        self.assertIsNone(network.adsb_monitor_url({}))
+
+    def test_register_lora_kiss(self):
+        cfg = {"devices": []}
+        r = network.register_lora_kiss(cfg, "LoRa APRS", "192.168.1.186", 8001, 80)
+        self.assertTrue(r["ok"])
+        self.assertEqual(cfg["devices"][0]["type"], "lora-aprs")
+        self.assertEqual(cfg["devices"][0]["host"], "192.168.1.186")
+        self.assertEqual(cfg["devices"][0]["port"], 8001)
+
+
 class TestScanCache(unittest.TestCase):
     def setUp(self):
         network._SCAN_CACHE.update(key=None, t=0.0, data=[])

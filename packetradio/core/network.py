@@ -288,6 +288,38 @@ def services(cfg: dict, subnet: str | None = None) -> list:
     return rows
 
 
+def register_adsb_feed(cfg: dict, host: str, port, web_port=None) -> dict:
+    """Registra un feed ADS-B (host + porta dati 30003/30005) come sorgente per i tool."""
+    if not host:
+        return {"ok": False, "detail": "host mancante"}
+    a = cfg.setdefault("adsb", {})
+    a["host"] = host
+    a["port"] = int(port) if port else 30005
+    if web_port:
+        a["web_port"] = int(web_port)
+    return {"ok": True, "detail": f"feed ADS-B registrato: {host}:{a['port']}"
+                                  + (f" (web {a['web_port']})" if a.get("web_port") else "")}
+
+
+def adsb_monitor_url(cfg: dict) -> str | None:
+    """URL del monitor/mappa per il feed ADS-B registrato (web UI del device), o None."""
+    a = cfg.get("adsb") or {}
+    host = a.get("host")
+    if not host:
+        return None
+    wp = a.get("web_port")
+    return f"http://{host}:{wp}" if wp else None
+
+
+def register_lora_kiss(cfg: dict, name: str, host: str, port=8001, web_port=None) -> dict:
+    """Registra un device `lora-aprs` (KISS Guzman) così `aprs_ingest` lo usa come sorgente."""
+    if not host:
+        return {"ok": False, "detail": "host mancante"}
+    nm = name or host
+    add_device(cfg, nm, "lora-aprs", host, port=port or 8001, web_port=web_port)
+    return {"ok": True, "detail": f"KISS APRS registrato: {nm} {host}:{int(port or 8001)}"}
+
+
 def open_device_web(cfg: dict, dtype: str | None = None, name: str | None = None) -> dict:
     """Apre la web UI (web_port) di un device configurato (es. dtype='adsb')."""
     import webbrowser

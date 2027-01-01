@@ -227,7 +227,11 @@ parametri `RNodeInterface` letti da `~/.reticulum/config` (mostrati come riferim
   AGWPE :8000, SDR rtl_tcp :1234 / spyserver :5555, ADS-B :30003/:30005, RNode :7633, Reticulum :4242,
   web :80/:8080) · **NET** (solo interfacce radio: **configurati + rilevati**, gli host con solo web
   80/8080 = `unknown` sono scartati; riga `IP  porta:ruolo …  [tipo]`, senza `*` né ping) ·
-  **SCAN RETE** in TUI/GUI crea una **riga per servizio** con i pulsanti di gestione · **AGGIUNGI DISP** · **APRI WEB**
+  **SCAN RETE** in TUI/GUI crea una **riga per servizio** con pulsanti **per tipo**: `adsb`→**`USO FEED`**
+  (registra la porta dati 30003/30005), `reticulum-tcp`→**`AGGIUNGI RNS`** (aggiunge `TCPClientInterface`
+  a `~/.reticulum/config`), `rnode-wifi`→**`AGGIUNGI RNODE`** (`RNodeInterface port=tcp://host`),
+  `lora-aprs`→**`APRI WEB`**+**`KISS APRS`**, `direwolf/kiss-tnc/agwpe`→**`PACKET`**,
+  `rtl-tcp/spyserver`→**`ATTIVA SDR IP`** · **AGGIUNGI DISP** · **APRI WEB**
   (GUI: apre la web UI del device, es. tar1090; manuale: `nome tipo ip [porta] [web_port]`,
   tipo `lora-aprs|adsb|rnode-wifi|reticulum-tcp`). In TUI: **SCAN RETE · NET**.
   Porte rilevate: **8001** LoRa APRS/Direwolf KISS · **30003/30005** ADS-B ·

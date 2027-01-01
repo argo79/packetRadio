@@ -690,15 +690,22 @@ def main() -> int:
             for i, s in enumerate(rows):
                 kind = str(s.get("kind") or "")
                 items = [Static(f"○ {network.service_label(s)}", markup=False, classes="netlbl")]
-                if s.get("web_port"):
-                    items.append(Button("MAPPA" if kind == "adsb" else "APRI WEB",
-                                        id=f"netweb-{i}"))
-                if kind in ("rtl-tcp", "spyserver"):
+                if kind == "adsb":
+                    items.append(Button("USO FEED", id=f"netfeed-{i}"))
+                elif kind == "lora-aprs":
+                    if s.get("web_port"):
+                        items.append(Button("APRI WEB", id=f"netweb-{i}"))
+                    items.append(Button("KISS APRS", id=f"netkiss-{i}"))
+                elif kind in ("rtl-tcp", "spyserver"):
                     items.append(Button("ATTIVA SDR IP", id=f"netsdr-{i}"))
-                if kind in ("rnode-wifi", "reticulum-tcp"):
-                    items.append(Button("RNS", id=f"netrns-{i}"))
-                if kind in ("direwolf", "kiss-tnc", "agwpe", "lora-aprs"):
+                elif kind == "reticulum-tcp":
+                    items.append(Button("AGGIUNGI RNS", id=f"netrns-{i}"))
+                elif kind == "rnode-wifi":
+                    items.append(Button("AGGIUNGI RNODE", id=f"netrnode-{i}"))
+                elif kind in ("direwolf", "kiss-tnc", "agwpe"):
                     items.append(Button("PACKET", id=f"netpkt-{i}"))
+                elif s.get("web_port"):
+                    items.append(Button("APRI WEB", id=f"netweb-{i}"))
                 box.mount(Horizontal(*items, classes="netrow"))
 
         def _svc_do(self, action: str, idx: int) -> None:
@@ -715,6 +722,18 @@ def main() -> int:
                     url = f"http://{s['host']}:{port}"
                     webbrowser.open(url)
                     return f"APRI WEB {url}"
+                if action == "feed":
+                    from .core import network
+                    r = network.register_adsb_feed(self.cfg, s["host"], s.get("port"),
+                                                   s.get("web_port"))
+                    C.save_config(self.cfg)
+                    return r["detail"]
+                if action == "kiss":
+                    from .core import network
+                    r = network.register_lora_kiss(self.cfg, s.get("name") or s["host"],
+                                                   s["host"], s.get("port"), s.get("web_port"))
+                    C.save_config(self.cfg)
+                    return r["detail"]
                 if action == "sdr":
                     sd = self.cfg.setdefault("sdr", {})
                     sd["tcp_host"] = s["host"]
@@ -723,8 +742,13 @@ def main() -> int:
                     return (f"SDR via IP attivato: {s['host']}:{sd['tcp_port']} "
                             "→ ora GQRX/RTL433 in TOOLS")
                 if action == "rns":
-                    from .core import process
-                    return f"RNS: {process.start('rnsd', self.cfg)}"
+                    from .core import reticulum
+                    return reticulum.add_tcp_interface(self.cfg, s["host"],
+                                                       int(s.get("port") or 4242))["detail"]
+                if action == "rnode":
+                    from .core import reticulum
+                    return reticulum.set_rnode_tcp(self.cfg, s["host"],
+                                                   int(s.get("port") or 7633))["detail"]
                 if action == "pkt":
                     pi = self.cfg.setdefault("packet_ip", {})
                     pi["kiss_host"] = s["host"]
@@ -1101,9 +1125,17 @@ def main() -> int:
                 self._rnode_mode(bid[len("rnode-"):])
             elif bid == "adsb-open":
                 def _adsb_work() -> str:
+                    import webbrowser
                     from .core import network
-                    r = network.open_device_web(self.cfg, dtype="adsb")
-                    return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
+                    url = network.adsb_monitor_url(self.cfg)
+                    if url:
+                        webbrowser.open(url)
+                        return f"ADS-B monitor: {url}"
+                    a = self.cfg.get("adsb") or {}
+                    if a.get("host"):
+                        return (f"feed ADS-B registrato: {a['host']}:{a.get('port')} "
+                                "(nessuna web UI configurata)")
+                    return "nessun feed ADS-B: SCAN RETE → USO FEED"
                 self._bg(_adsb_work, "#toolsst")
             elif bid == "pat-web":
                 def _pat_web_work() -> str:
@@ -1118,9 +1150,11 @@ def main() -> int:
                 self._winlink(bid[len("winlink-"):])
             elif bid.startswith("rnode-"):
                 self._rnode(bid[len("rnode-"):])
-            elif bid.startswith(("netweb-", "netsdr-", "netrns-", "netpkt-")):
+            elif bid.startswith(("netweb-", "netsdr-", "netrns-", "netpkt-",
+                                 "netfeed-", "netkiss-", "netrnode-")):
                 tag, _, idx = bid.partition("-")
-                act_map = {"netweb": "web", "netsdr": "sdr", "netrns": "rns", "netpkt": "pkt"}
+                act_map = {"netweb": "web", "netsdr": "sdr", "netrns": "rns", "netpkt": "pkt",
+                           "netfeed": "feed", "netkiss": "kiss", "netrnode": "rnode"}
                 try:
                     i = int(idx)
                 except ValueError:

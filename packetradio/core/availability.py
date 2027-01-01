@@ -55,7 +55,7 @@ def hw() -> dict:
     from . import gps as _gps, hardware, rnode as _rnode
     audio = False
     try:
-        audio = bool(hardware.audio_cards())
+        audio = bool(hardware.cm108_devices())      # interfaccia radio = Digirig/CM108 (PTT)
     except Exception:  # noqa: BLE001
         audio = False
     rnode = False
@@ -136,10 +136,11 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
             put(key, False, f"SDR occupato da {sdr_app}")
         else:
             put(key, True, active=(sdr_app == app))
-    # --- ADS-B: SDR esterno/IP configurato (device tipo adsb) ---
+    # --- ADS-B: device adsb configurato oppure feed registrato (adsb.host) ---
     adsb_devs = [d for d in sdr_net if str(d.get("type") or "").lower() == "adsb"]
-    put("adsb", bool(adsb_devs),
-        "nessun dispositivo ADS-B (packetradio device add <nome> adsb <ip>)")
+    adsb_feed = bool((cfg.get("adsb") or {}).get("host"))
+    put("adsb", bool(adsb_devs) or adsb_feed,
+        "nessun feed ADS-B (SCAN RETE -> USO FEED)")
     # --- RNode: modalità MUTUAMENTE ESCLUSIVE (TNC/NORMAL/WIFI/BT) ---
     rmode = str((cfg.get("rnode") or {}).get("mode") or "").lower()
     for key, name in (("rnode_tnc", "tnc"), ("rnode_normal", "normal"),

@@ -17,7 +17,7 @@ font-family:monospace;padding:8px;border:1px solid #00ff9c}</style></head>
 <script>
 var map=L.map('m').setView([41.9,12.5],6);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
-var colors={direwolf:'#00ff9c'};
+var colors={direwolf:'#00ff9c',RF:'#00ff9c',LoRa:'#22d3ee',iGate:'#ff7a00'};
 var layers={};
 function colorOf(s){return colors[s]||'#38bdf8'}
 function render(data){
@@ -57,7 +57,16 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/positions.json"):
-            body = json.dumps(positions.snapshot(self.cfg)).encode()
+            data = list(positions.snapshot(self.cfg) or [])
+            try:
+                from . import aprs_ingest
+                for s in aprs_ingest.STATIONS.values():
+                    data.append({"call": s.get("call"), "lat": s.get("lat"), "lon": s.get("lon"),
+                                 "comment": s.get("comment"),
+                                 "source": s.get("source", "APRS")})
+            except Exception:  # noqa: BLE001
+                pass
+            body = json.dumps(data).encode()
             ctype = "application/json"
         else:
             body = HTML.encode()

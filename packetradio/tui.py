@@ -182,6 +182,12 @@ def main() -> int:
             yield Static("", id="strip", markup=False)
             with TabbedContent(initial="periph"):
                 with TabPane(i18n.t("tabs.peripherals"), id="periph"):
+                    yield Static("INTERFACCE (attiva/disattiva)", classes="grp")
+                    with Horizontal(classes="row"):
+                        yield Button("IF AUDIO", id="if-audio")
+                        yield Button("IF RNODE", id="if-rnode")
+                        yield Button("IF GPS", id="if-gps")
+                        yield Button("IF SDR", id="if-sdr")
                     yield Static(i18n.t("grp.radio"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("RNODE INFO", id="rnode-info")
@@ -547,6 +553,20 @@ def main() -> int:
                         b.variant = "success" if st == "active" else "default"
                     except Exception:  # noqa: BLE001
                         pass
+            h = availability.hw_cached()
+            ic = self.cfg.get("interfaces", {}) if isinstance(self.cfg.get("interfaces"), dict) else {}
+            for kind in ("audio", "rnode", "gps", "sdr"):
+                try:
+                    b = self.query_one(f"#if-{kind}", Button)
+                except Exception:  # noqa: BLE001
+                    continue
+                present = bool(h.get(kind))
+                on = bool(ic.get(kind, True))
+                b.disabled = not present
+                try:
+                    b.variant = "success" if (present and on) else "default"
+                except Exception:  # noqa: BLE001
+                    pass
 
         def _rns_status(self) -> None:
             def work() -> str:
@@ -647,6 +667,17 @@ def main() -> int:
                 self.lines = self.tail.last_lines(200)
                 self._render_monitor()
                 self.notify(f"monitor: {self.mon_src}")
+            elif bid.startswith("if-"):
+                from .core import availability as _av2
+                kind = bid[3:]
+                cur = self.cfg.get("interfaces", {}).get(kind, True)
+                _av2.set_iface(self.cfg, kind, not cur)
+                try:
+                    C.save_config(self.cfg)
+                except Exception:  # noqa: BLE001
+                    pass
+                self._apply_availability()
+                self.notify(f"interfaccia {kind}: {'ON' if not cur else 'OFF'}")
             elif bid == "rns-status":
                 self._rns_status()
             elif bid == "app-nomadnet":

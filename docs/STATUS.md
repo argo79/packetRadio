@@ -45,6 +45,12 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   il focus NON cambia colore (Textual usava `text-style: reverse` sul focus -> ora `bold` + tint
   transparent). PTT TEST resta cliccabile anche con Direwolf attivo (usa il PTT, non la scheda);
   TONE resta bloccato se Direwolf occupa la scheda audio.
+- **UI v0.2.6**: `availability.interface_states()` → per audio/rnode/gps/sdr `present/on/active`
+  + **nome device** (`Digirig [plughw:1,0]`, `/dev/ttyACM0`, `dongle 1 (sdr0)`); **IF verdi solo
+  se in uso** (audio<-Direwolf/modi digitali, gps<-gpsd, sdr<-app, rnode<-rnsd+RNode), spenta ->
+  `IF X OFF`. Selettori con nome (`AUDIO: <dev> ▸`). **Direwolf 1200/2400/TNC spostato in
+  INTERFACCE**; **APRS IGATE/BEACON RF/DIGIPEAT con pallino in TOOLS**. TONE tornato cliccabile
+  come PTT TEST (servono solo scheda/PTT presenti).
 - **RETE / NET unificato (v0.2.5)**: `network.scan()` cerca anche **SDR in ascolto** (rtl_tcp :1234,
   spyserver :5555) e radio su **KISS :8001 / AGWPE :8000** (identify: direwolf 8000+8001, kiss-tnc,
   agwpe, lora-aprs, rtl-tcp, spyserver, adsb, rnode-wifi, reticulum-tcp) con cache 15s;
@@ -66,7 +72,7 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
 ## Test / smoke
 ```
 python3 -m compileall -q packetradio
-python3 -m unittest discover -s tests          # 98 test
+python3 -m unittest discover -s tests          # 106 test
  timeout 6 python3 -m packetradio gui           # rc 124 = ok
 timeout 8 script -qc 'packetradio-tui' /dev/null  # nessun Traceback
 ```

@@ -187,46 +187,58 @@ def main() -> int:
         if not force and _avail_n["n"] % 5:
             return
         try:
-            from .core import availability as _av
-            acts = _av.actions(cfg)
+            from .core import availability as _av, status as _st
+            st = _st.collect(cfg)
+            acts = _av.actions(cfg, st=st)
+            ifs = _av.interface_states(cfg, st=st)
         except Exception:  # noqa: BLE001
             return
         for btn, key, base in AVAIL_BTNS:
             a = acts.get(key)
             if not a:
                 continue
-            st = a.get("state", "absent")
+            stt = a.get("state", "absent")
             try:
-                if st == "absent":
+                if stt == "absent":
                     btn.configure(state="disabled", fg=T.DIM, bg=T.PANEL)
-                elif st == "active":
+                elif stt == "active":
                     btn.configure(state="normal", fg=T.BG, bg=base or T.FG)
                 else:
                     btn.configure(state="normal", fg=base, bg=T.PANEL)
             except Exception:  # noqa: BLE001
                 pass
         try:
-            h = _av.hw_cached()
-            ic = cfg.get("interfaces", {}) if isinstance(cfg.get("interfaces"), dict) else {}
+            names = {"audio": "AUDIO", "rnode": "RNODE", "gps": "GPS", "sdr": "SDR"}
             for kind, b in IF_BTNS.items():
-                present = bool(h.get(kind))
-                on = bool(ic.get(kind, True))
-                if not present:
-                    b.configure(state="disabled", fg=T.DIM, bg=T.PANEL)
-                elif on:
-                    b.configure(state="normal", fg=T.BG, bg=T.FG)
+                stt = ifs.get(kind) or {}
+                s = stt.get("state", "absent")
+                txt = f"IF {names[kind]}" + ("" if stt.get("on", True) else " OFF")
+                if s == "absent":
+                    b.configure(state="disabled", text=txt, fg=T.DIM, bg=T.PANEL)
+                elif s == "active":
+                    b.configure(state="normal", text=txt, fg=T.BG, bg=T.FG)
                 else:
-                    b.configure(state="normal", fg=T.FG, bg=T.PANEL)
+                    b.configure(state="normal", text=txt, fg=T.FG, bg=T.PANEL)
         except Exception:  # noqa: BLE001
             pass
 
-    # --- RADIO PACKET ---
-    cat(tf, t("cat.radio"))
-    fr = card(tf, "direwolf", "Direwolf")
-    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "direwolf"), T.ORANGE, "dw_stop")
-    small_btn(fr, t("btn.packet2400"), lambda: act(process.start_direwolf, cfg, "2400"), T.FG, "dw_2400")
-    small_btn(fr, "TNC 1200", lambda: act(process.start_direwolf, cfg, "tnc1200"), T.FG, "dw_tnc1200")
-    small_btn(fr, t("btn.aprs1200"), lambda: act(process.start_direwolf, cfg, "aprs"), T.FG, "dw_aprs")
+    # --- APRS (APRS-IS / RF): igate, beacon RF, digipeat (pallino = toggle config) ---
+    cat(tf, "APRS (APRS-IS / RF)")
+
+    def _toggle_aprs(ckey: str) -> str:
+        ap = cfg.setdefault("aprs", {})
+        ap[ckey] = not bool(ap.get(ckey))
+        C.save_config(cfg)
+        try:
+            root.after(0, lambda: _apply_avail(True))
+        except Exception:  # noqa: BLE001
+            pass
+        return f"APRS {ckey}: {'ON' if ap[ckey] else 'OFF'}"
+
+    fr = card(tf, "aprs", "APRS (richiede Direwolf)")
+    small_btn(fr, "DIGIPEAT", lambda: act(_toggle_aprs, "digipeat"), T.FG, "digipeat")
+    small_btn(fr, "BEACON RF", lambda: act(_toggle_aprs, "beacon_rf"), T.FG, "beacon_rf")
+    small_btn(fr, "IGATE", lambda: act(_toggle_aprs, "enabled"), T.ORANGE, "igate")
 
     # --- WINLINK ---
     cat(tf, t("cat.winlink"))
@@ -581,6 +593,23 @@ def main() -> int:
         _cb = tk.Button(if_bar, text=f"{_kind.upper()}>", command=lambda k=_kind: act(_cycle_iface, k),
                         bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG, **BTN)
         _cb.pack(side="left", padx=(0, 6))
+
+    dw_bar = pgroup("RADIO · MODEM (Direwolf)")
+    cards["direwolf"] = tk.Label(dw_bar, text="Direwolf  ○", bg=T.PANEL, fg=T.DIM, font=T.SMALL)
+    cards["direwolf"].pack(side="left", padx=(0, 10))
+
+    def dwbtn(text, cmd, fg=T.FG, akey=None):
+        b = tk.Button(dw_bar, text=text, command=cmd, bg=T.PANEL, fg=fg,
+                      activebackground=fg, activeforeground=T.BG, **BTN)
+        b.pack(side="left", padx=(0, 6))
+        if akey:
+            AVAIL_BTNS.append((b, akey, fg))
+        return b
+
+    dwbtn("DW STOP", lambda: act(process.stop, "direwolf"), T.ORANGE, "dw_stop")
+    dwbtn("DW TNC 1200", lambda: act(process.start_direwolf, cfg, "tnc1200"), T.FG, "dw_tnc1200")
+    dwbtn("DW 2400", lambda: act(process.start_direwolf, cfg, "2400"), T.FG, "dw_2400")
+    dwbtn("DW APRS 1200", lambda: act(process.start_direwolf, cfg, "aprs"), T.FG, "dw_aprs")
 
     pbar2 = pgroup(t("grp.radio"))
     pbar3 = pgroup(t("grp.gps"))
@@ -1272,10 +1301,18 @@ def main() -> int:
         except Exception:  # noqa: BLE001
             pass
         _apply_avail()
+        try:
+            from .core import availability as _av2
+            _ifs = _av2.interface_states(cfg)
+            _names = " · ".join(f"{k}={_ifs[k].get('label') or '-'}"
+                                for k in ("audio", "rnode", "gps", "sdr") if k in _ifs)
+        except Exception:  # noqa: BLE001
+            _names = ""
         cur.configure(
             text=f"scheda: {cfg['audio'].get('device')}   modem: {cfg['audio'].get('modem')}   "
                  f"PTT: {cfg['audio'].get('ptt')} {cfg['audio'].get('ptt_hid','')}   "
-                 f"trasporto: {cfg['transport'].get('mode')}")
+                 f"trasporto: {cfg['transport'].get('mode')}"
+                 + (f"   |   {_names}" if _names else ""))
 
     def refresh() -> None:
         try:

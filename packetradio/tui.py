@@ -206,17 +206,23 @@ def main() -> int:
             with TabbedContent(initial=os.environ.get("PACKETRADIO_TUI_TAB") or "periph"):
                 with TabPane(i18n.t("tabs.peripherals"), id="periph"):
                     with VerticalScroll(id="periphscroll"):
-                        yield Static("RILEVA · INTERFACCE (verde = attiva)", classes="grp")
+                        yield Static("RILEVA · INTERFACCE (verde = in uso)", classes="grp")
                         with Horizontal(classes="row"):
                             yield Button("RILEVA", id="periph")
                             yield Button("IF AUDIO", id="if-audio")
                             yield Button("IF RNODE", id="if-rnode")
                             yield Button("IF GPS", id="if-gps")
                             yield Button("IF SDR", id="if-sdr")
+                        yield Static("", id="iflabels", markup=False)
                         with Horizontal(classes="row"):
-                            yield Button("AUDIO▶", id="sel-audio")
-                            yield Button("SDR▶", id="sel-sdr")
-                        yield Static("RADIO · RNode · WiFi", classes="grp")
+                            yield Button("AUDIO ▸", id="sel-audio")
+                            yield Button("SDR ▸", id="sel-sdr")
+                        yield Static("RADIO · MODEM (Direwolf) · RNode", classes="grp")
+                        with Horizontal(classes="row"):
+                            yield Button("DW APRS 1200", id="dw-aprs")
+                            yield Button("DW 2400", id="dw-2400")
+                            yield Button("DW TNC 1200", id="dw-tnc1200")
+                            yield Button("DW STOP", id="stop-direwolf")
                         with Horizontal(classes="row"):
                             yield Button("RNODE INFO", id="rnode-info")
                             yield Button("TNC MODE", id="rnode-tnc")
@@ -247,13 +253,6 @@ def main() -> int:
                     with VerticalScroll(id="toolsscroll"):
                         with Horizontal(id="toolscols"):
                             with Vertical(classes="col"):
-                                yield Static(i18n.t("cat.radio"), classes="grp")
-                                with Horizontal(classes="row"):
-                                    yield Button("DW APRS", id="dw-aprs")
-                                    yield Button("DW TNC", id="dw-tnc1200")
-                                with Horizontal(classes="row"):
-                                    yield Button("DW 2400", id="dw-2400")
-                                    yield Button("DW STOP", id="stop-direwolf")
                                 yield Static(i18n.t("cat.winlink"), classes="grp")
                                 with Horizontal(classes="row"):
                                     yield Button("PAT", id="start-pat")
@@ -273,7 +272,11 @@ def main() -> int:
                                 with Horizontal(classes="row"):
                                     yield Button("RNCP", id="app-rncp")
                                     yield Button("CONTATTI", id="app-contacts")
-                                yield Static(i18n.t("cat.aprs"), classes="grp")
+                                yield Static("APRS (APRS-IS / RF)", classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("IGATE", id="aprs-igate")
+                                    yield Button("BEACON RF", id="aprs-beacon")
+                                    yield Button("DIGIPEAT", id="aprs-digipeat")
                                 with Horizontal(classes="row"):
                                     yield Button("YAAC", id="start-yaac")
                                     yield Button("YAAC STOP", id="stop-yaac")
@@ -353,9 +356,14 @@ def main() -> int:
                 mk = _av.mark
                 ap = self.cfg.get("aprs", {})
                 dw_on = bool(dw["running"])
-                sdr_on = bool(st["rtl433"]["running"] or st["dump1090"]["running"])
-                line1 = (f"IFACE audio {mk(h['audio'], dw_on)} rnode {mk(h['rnode'], False)} "
-                         f"gps {mk(h['gps'], st['gpsd']['running'])} sdr {mk(h['sdr'], sdr_on)}")
+                ifs = _av.interface_states(self.cfg, st=st)
+
+                def _mif(k):
+                    i = ifs.get(k) or {}
+                    return mk(bool(i.get("present")), bool(i.get("active")))
+
+                line1 = (f"IFACE audio {_mif('audio')} rnode {_mif('rnode')} "
+                         f"gps {_mif('gps')} sdr {_mif('sdr')}")
                 line2 = (f"TOOLS dw {mk(h['audio'], dw_on)} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
                          f"| pat {mk(dw_on, pat['running'])} | rnsd {mk(dw_on or h['rnode'], st['rnsd']['running'])} "
                          f"| yaac {onoff(st['yaac']['running'])} | ax0 {mk(dw_on, ax['present'])} "
@@ -609,8 +617,10 @@ def main() -> int:
 
         def _apply_availability(self) -> None:
             try:
-                from .core import availability
-                acts = availability.actions(self.cfg)
+                from .core import availability, status as _st
+                st = _st.collect(self.cfg)
+                acts = availability.actions(self.cfg, st=st)
+                ifs = availability.interface_states(self.cfg, st=st)
             except Exception:  # noqa: BLE001
                 return
             # unica tabella condivisa (start + stop + controlli): stato coerente ovunque
@@ -623,17 +633,30 @@ def main() -> int:
                 except Exception:  # noqa: BLE001
                     continue
                 self._style_btn(b, a.get("state", "absent"))
-            h = availability.hw_cached()
-            ic = self.cfg.get("interfaces", {}) if isinstance(self.cfg.get("interfaces"), dict) else {}
-            for kind in ("audio", "rnode", "gps", "sdr"):
+            # INTERFACCE: verde = in uso; etichetta "IF X OFF" quando spenta; nomi device
+            names = {"audio": "AUDIO", "rnode": "RNODE", "gps": "GPS", "sdr": "SDR"}
+            for kind, stt in ifs.items():
                 try:
                     b = self.query_one(f"#if-{kind}", Button)
+                    b.label = f"IF {names[kind]}" + ("" if stt.get("on") else " OFF")
                 except Exception:  # noqa: BLE001
-                    continue
-                present = bool(h.get(kind))
-                on = bool(ic.get(kind, True))
-                self._style_btn(b, "active" if (present and on) else
-                                ("ready" if present else "absent"))
+                    pass
+                try:
+                    self._style_btn(self.query_one(f"#if-{kind}", Button), stt.get("state"))
+                except Exception:  # noqa: BLE001
+                    pass
+            lbl = " · ".join(
+                f"{names[k]}: {ifs[k].get('label') or '–'}" for k in ("audio", "rnode", "gps", "sdr")
+                if k in ifs)
+            self._set_static("#iflabels", lbl)
+            for kind in ("audio", "sdr"):
+                stt = ifs.get(kind) or {}
+                try:
+                    b = self.query_one(f"#sel-{kind}", Button)
+                    b.label = f"{names[kind]}: {stt.get('label') or '–'} ▸"
+                    self._style_btn(b, stt.get("state") or "absent")
+                except Exception:  # noqa: BLE001
+                    pass
 
         def _staz(self) -> None:
             def work() -> str:
@@ -833,6 +856,7 @@ def main() -> int:
                 except Exception:  # noqa: BLE001
                     pass
                 self.notify(f"{kind}: istanza {nxt} ({lst[nxt].get('dev') if lst else '-'})")
+                self._apply_availability()
             elif bid.startswith("if-"):
                 from .core import availability as _av2
                 kind = bid[3:]
@@ -889,6 +913,18 @@ def main() -> int:
                 self._aprs("pos")
             elif bid == "aprs-sos":
                 self._aprs("sos")
+            elif bid in ("aprs-igate", "aprs-beacon", "aprs-digipeat"):
+                key = {"aprs-igate": "enabled", "aprs-beacon": "beacon_rf",
+                       "aprs-digipeat": "digipeat"}[bid]
+                ap = self.cfg.setdefault("aprs", {})
+                ap[key] = not bool(ap.get(key))
+                try:
+                    C.save_config(self.cfg)
+                except Exception:  # noqa: BLE001
+                    pass
+                self._apply_availability()
+                self.refresh_header()
+                self.notify(f"APRS {key}: {'ON' if ap[key] else 'OFF'}")
             elif bid == "rnode-tnc":
                 self._tnc_dialog()
             elif bid.startswith("fldigi-"):

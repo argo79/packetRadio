@@ -113,11 +113,11 @@ class TestAvailabilityControlli(unittest.TestCase):
     def test_ptt_e_tone(self):
         self.assertEqual(acts()["ptt_test"]["state"], "ready")
         self.assertEqual(acts()["tone_test"]["state"], "ready")
-        # PTT TEST non usa la scheda audio -> resta cliccabile anche con Direwolf attivo
+        # PTT TEST e TONE servono solo scheda/PTT presenti: restano cliccabili con Direwolf attivo
         self.assertEqual(acts(dw=True)["ptt_test"]["state"], "ready")
-        # TONE invece suona sulla scheda audio: bloccato mentre Direwolf la occupa
-        self.assertEqual(acts(dw=True)["tone_test"]["state"], "absent")
+        self.assertEqual(acts(dw=True)["tone_test"]["state"], "ready")
         self.assertEqual(acts(hw={"audio": False})["ptt_test"]["state"], "absent")
+        self.assertEqual(acts(hw={"audio": False})["tone_test"]["state"], "absent")
         # PTT OFF e' sempre disponibile (sblocco d'emergenza)
         self.assertEqual(acts()["ptt_off"]["state"], "ready")
         self.assertEqual(acts(hw={"audio": False})["ptt_off"]["state"], "ready")
@@ -135,6 +135,73 @@ class TestAvailabilityControlli(unittest.TestCase):
         a = acts(dw=True)
         self.assertEqual(a["winlink_ics213"]["state"], "ready")
         self.assertEqual(a["pat_connect"]["state"], "ready")
+
+
+class TestInterfaceStates(unittest.TestCase):
+    """INTERFACCE: verde (=active) solo se realmente in uso; nomi device esposti."""
+
+    IFS = {
+        "audio": [{"id": 0, "dev": "plughw:1,0", "name": "USB Audio", "digirig": True},
+                  {"id": 1, "dev": "plughw:2,0", "name": "Onboard", "digirig": False}],
+        "rnode": [{"id": 0, "dev": "/dev/ttyACM0", "name": None}],
+        "gps": [{"id": 0, "dev": "/dev/ttyACM1", "name": None}],
+        "sdr": [{"id": 0, "dev": "sdr0", "name": None}],
+    }
+
+    def states(self, ifaces=None, cfg=None, sc=False, sdr_app=None, **kw):
+        st = _st(**kw)
+        with mock.patch.object(availability, "ifaces_cached",
+                               return_value=self.IFS if ifaces is None else ifaces), \
+                mock.patch.object(status, "collect", return_value=st), \
+                mock.patch.object(availability, "_running_x",
+                                  side_effect=lambda n: bool(sc and n == "fldigi")), \
+                mock.patch.object(sdr, "sdr_user", return_value=sdr_app):
+            return availability.interface_states(cfg or CFG, st=st)
+
+    def test_presente_ma_fermo_e_neutro(self):
+        s = self.states()
+        for k in ("audio", "rnode", "gps", "sdr"):
+            self.assertTrue(s[k]["present"], k)
+            self.assertFalse(s[k]["active"], k)
+            self.assertEqual(s[k]["state"], "ready", k)
+
+    def test_audio_in_uso_con_direwolf_o_modi_digitali(self):
+        self.assertEqual(self.states(dw=True)["audio"]["state"], "active")
+        self.assertEqual(self.states(sc=True)["audio"]["state"], "active")
+
+    def test_gps_in_uso_con_gpsd(self):
+        self.assertEqual(self.states(gpsd=True)["gps"]["state"], "active")
+
+    def test_sdr_in_uso_con_app(self):
+        self.assertEqual(self.states(sdr_app="rtl_433")["sdr"]["state"], "active")
+
+    def test_rnode_in_uso_solo_con_rnsd_e_presente(self):
+        self.assertEqual(self.states(rnsd=True)["rnode"]["state"], "active")
+        self.assertEqual(self.states(ifaces=dict(self.IFS, rnode=[]), rnsd=True)["rnode"]["state"],
+                         "absent")
+
+    def test_assente_e_grigio(self):
+        s = self.states(ifaces={"audio": [], "rnode": [], "gps": [], "sdr": []})
+        for k in ("audio", "rnode", "gps", "sdr"):
+            self.assertEqual(s[k]["state"], "absent", k)
+            self.assertEqual(s[k]["label"], "", k)
+
+    def test_interfaccia_off(self):
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False}})
+        s = self.states(cfg=cfg, dw=True)
+        self.assertFalse(s["audio"]["on"])
+        self.assertFalse(s["audio"]["active"])          # spenta -> non "in uso"
+        self.assertEqual(s["audio"]["state"], "ready")
+
+    def test_nomi_device(self):
+        s = self.states()
+        self.assertEqual(s["audio"]["label"], "Digirig [plughw:1,0]")   # digirig riconosciuto
+        self.assertEqual(s["sdr"]["label"], "dongle 1 (sdr0)")
+        self.assertEqual(s["gps"]["label"], "/dev/ttyACM1")
+        self.assertEqual(s["audio"]["count"], 2)
+        # seconda scheda selezionata -> nome della seconda
+        cfg = C.deep_merge(C.DEFAULTS, {"iface_sel": {"audio": 1}})
+        self.assertEqual(self.states(cfg=cfg)["audio"]["label"], "Onboard [plughw:2,0]")
 
 
 if __name__ == "__main__":

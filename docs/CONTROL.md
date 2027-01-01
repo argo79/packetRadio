@@ -142,11 +142,13 @@ python3 -m packetradio gen
 
 Tema: nero + verde neon `#00ff9c` + arancio fluo `#ff7a00`, font monospace.
 Schede **INTERFACCE · TOOLS · MONITOR · CONFIGURAZIONE** (si apre su INTERFACCE); in fondo
-il log. In INTERFACCE i pulsanti sono raggruppati in card: **RADIO · RNode**, **GPS**,
-**RETE · dispositivi**, **TEST · audio/PTT**.
+il log. In INTERFACCE i gruppi sono: **INTERFACCE (attiva/disattiva)** con i nomi dei device
+selezionati, **RADIO · MODEM (Direwolf)** (DW APRS 1200/2400/TNC 1200/STOP), **RADIO · RNode**,
+**GPS**, **RETE · dispositivi**, **TEST · audio/PTT**.
 **TOOLS** è su **due colonne**: card con etichetta sopra e riga di pulsanti sotto
-(sinistra: RADIO PACKET · WINLINK · RETICULUM · APRS CLIENT; destra: PACKET IP ·
-MODI DIGITALI · SDR · EMERGENZA). Stesso gating della TUI (sotto).
+(sinistra: APRS (IGATE/BEACON RF/DIGIPEAT) · WINLINK · RETICULUM · APRS CLIENT; destra:
+PACKET IP · MODI DIGITALI · SDR · EMERGENZA). Stesso gating della TUI (sotto):
+le **IF** sono verdi solo se **in uso**, le interfacce spente mostrano `IF <X> OFF`.
 
 **MONITOR** (live)
 - tail con **colori** (RX verde, TX arancio, errori rossi, info grigie);
@@ -238,16 +240,21 @@ TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**
 Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 tab
 (**INTERFACCE**, **TOOLS**, **MONITOR**, **CONFIGURAZIONE**):
 - **INTERFACCE** (ordine logico: prima si rileva, poi si sceglie/attiva, poi si testa):
-  1. **RILEVA · INTERFACCE** — pulsante **RILEVA** (hardware: audio/CM108/RNode/GPS/SDR),
-     toggle **IF AUDIO/RNODE/GPS/SDR** e selezione istanza **AUDIO▶ / SDR▶**;
-  2. **RADIO · RNode · WiFi** — **RNODE INFO · TNC MODE · NORMAL** e
-     **WF SCAN** (reti WiFi vicine) · **RN WIFI ON · RN WIFI OFF**;
-  3. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE**;
+  1. **RILEVA · INTERFACCE (verde = in uso)** — pulsante **RILEVA** (hardware:
+     audio/CM108/RNode/GPS/SDR) + toggle **IF AUDIO/RNODE/GPS/SDR**; sotto, una riga con i
+     **nomi dei device** selezionati (`AUDIO: Digirig [plughw:1,0] · RNODE: /dev/ttyACM0 · …`)
+     e i pulsanti **AUDIO: <nome> ▸ / SDR: <nome> ▸** che ciclano l'istanza mostrandone il nome;
+  2. **RADIO · MODEM (Direwolf) · RNode** — **DW APRS 1200 · DW 2400 · DW TNC 1200 · DW STOP**
+     (il modem sta qui, non in TOOLS), poi **RNODE INFO · TNC MODE · NORMAL** e
+     **WF SCAN** · **RN WIFI ON · RN WIFI OFF**;
+  3. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE** (cliccabili con scheda/PTT presenti,
+     anche con Direwolf attivo);
   4. **GPS** — **GPS STATUS · GPSD START · GPSD STOP · CGPS**;
   5. **RETE · dispositivi** — **SCAN RETE · NET · MAPPA · IMP MAPPA**.
 - **TOOLS** in **due colonne** dentro un contenitore **scrollabile** (`#toolsscroll`):
-  sinistra = RADIO PACKET · WINLINK · RETICULUM · APRS; destra = PACKET IP · MODI DIGITALI ·
-  SDR · EMERGENZA. Etichette corte, righe da 2–3 pulsanti.
+  sinistra = WINLINK · RETICULUM · APRS (**IGATE · BEACON RF · DIGIPEAT**, ognuno con il suo
+  pallino, + YAAC); destra = PACKET IP · MODI DIGITALI · SDR · EMERGENZA (APRS POS/SOS).
+  Etichette corte, righe da 2–3 pulsanti.
 - **MONITOR**: righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
   `c` = clear, `r` = aggiorna, `g` = genera config, `o` = applica
@@ -434,42 +441,46 @@ packetradio gen --overwrite                               # applica (con backup)
   come `minNativeZoom`/`maxNativeZoom` (Leaflet scala l'ultimo livello: con tilemaker
   `maxzoom 14`, zoomando oltre si ingrandisce il livello 14 invece di una pagina vuota).
 
-## Disponibilità pulsanti (v0.2.4) — unica fonte di verità
+## Disponibilità pulsanti (v0.2.6) — unica fonte di verità
 
-`core/availability.py::actions(cfg)` dà a **ogni** pulsante uno stato
-`absent` (disabilitato) / `ready` (cliccabile) / `active` (cliccabile + evidenziato).
-`availability.BUTTON_ACTIONS` è la tabella condivisa **id pulsante → chiave azione**,
-usata dalla TUI; la GUI usa le stesse chiavi come `akey`. Così i due frontend si
-comportano allo stesso modo.
+`core/availability.py`:
+- `actions(cfg, st=None)` → per **ogni** azione uno stato `absent` (disabilitato) /
+  `ready` (cliccabile) / `active` (cliccabile + verde).
+- `interface_states(cfg, st=None)` → per le **interfacce** (audio/rnode/gps/sdr):
+  `present`, `on` (interfaccia accesa nel profilo), **`active` (realmente in uso)** e
+  **`label`** (nome device leggibile, es. `Digirig [plughw:1,0]`, `/dev/ttyACM0`,
+  `dongle 1 (sdr0)`).
+- `BUTTON_ACTIONS` = tabella condivisa **id pulsante → chiave azione** (TUI); la GUI usa le
+  stesse chiavi come `akey`.
 
 Regole:
-- **Start** (`dw_aprs`, `dw_tnc1200`, `dw_2400`, `pat`, `rnsd`, `yaac`, app soundcard, SDR,
-  `rnode_*`, `gpsd`, `ax25`, `tncattach`): disponibili se l'hardware/le precondizioni ci sono
-  (scheda audio libera, dongle SDR, RNode presente, Direwolf attivo per Pat/AX25/tncattach);
-  `active` quando il servizio gira (pulsante verde).
+- **Start** (`dw_*`, `pat`, `rnsd`, `yaac`, app soundcard, SDR, `rnode_*`, `gpsd`, `ax25`,
+  `tncattach`, APRS `igate`/`beacon_rf`/`digipeat`): disponibili se hardware/precondizioni
+  ok; `active` (verde) quando il servizio gira.
 - **STOP / DOWN** (`dw_stop`, `pat_stop`, `rnsd_stop`, `yaac_stop`, `rtl433_stop`,
-  `dump1090_stop`, `gpsd_stop`, `ax25_down`, `tncattach_down`): disponibili **solo se il
-  servizio è attivo** (altrimenti disabilitati).
-- **Controlli che richiedono il tool attivo**: `fldigi_ctl` (MODO/FREQ/STATO) solo con
-  fldigi in esecuzione; `rnsd_apps` (NomadNet/RNX/RNSH/RNCP) solo con rnsd attivo;
-  `pat_connect` / `winlink_ics213` con Direwolf attivo; `rnode_info` / `rnode_wifi_off` con
-  RNode presente.
-- **Test audio/PTT**: `ptt_test` disponibile con PTT/scheda audio presente (CM108) — **anche
-  con Direwolf attivo**, perché pilota il PTT (GPIO/HID o rigctl) e non la scheda audio;
-  `tone_test` (TONE) solo con scheda audio presente **e Direwolf fermo** (suona sulla scheda);
-  `ptt_off` sempre disponibile (sblocco d'emergenza).
+  `dump1090_stop`, `gpsd_stop`, `ax25_down`, `tncattach_down`): cliccabili **solo se il
+  servizio è attivo** (restano neutri: il verde resta sull'avvio).
+- **Controlli che richiedono il tool attivo**: `fldigi_ctl` (MODO/FREQ/STATO) solo con fldigi
+  in esecuzione; `rnsd_apps` (NomadNet/RNX/RNSH/RNCP) solo con rnsd attivo; `pat_connect` /
+  `winlink_ics213` con Direwolf attivo; `rnode_info` / `rnode_wifi_off` con RNode presente.
+- **Test audio/PTT**: `ptt_test` e `tone_test` sono cliccabili con scheda/PTT presenti
+  (CM108) **anche con Direwolf attivo**; `ptt_off` sempre disponibile (sblocco d'emergenza).
+- **Interfacce** (`interface_states`): **verde = in uso** —
+  `audio` ← Direwolf o un modo digitale (scheda occupata); `gps` ← gpsd; `sdr` ← app SDR;
+  `rnode` ← rnsd attivo **con** RNode presente. "Presente ma fermo" = **neutro**;
+  assente = **grigio**. Se l'interfaccia è spenta nel profilo l'etichetta diventa
+  `IF <X> OFF`.
 - **Sempre attivi**: RILEVA, WF SCAN, MAPPA, IMP MAPPA, SCAN RETE, NET, CONTATTI,
   monitor (PAUSA/CLEAR/sorgenti), STAZ/STAZ AUTO, APRS POS/SOS (emergenza), GPS STATUS/CGPS.
 
 **Come si leggono i 3 stati nella TUI** (classi CSS `b-on` / `b-ready` / `:disabled`):
-- **verde pieno** (`b-on`) = **attivo/acceso** (servizio in esecuzione, interfaccia ON);
+- **verde pieno** (`b-on`) = **in uso / in esecuzione**;
 - **neutro** (fondo scuro, testo verde) = **disponibile/cliccabile**;
 - **grigio scuro** (`:disabled`) = **assente/non cliccabile**.
-Il **focus** (pulsante selezionato/click) **non cambia il colore**: Textual di default usa
-`text-style: reverse` sul focus (sembrava che il pulsante diventasse verde) → qui è forzato
-a `bold` con `background-tint: transparent`. Per i servizi in esecuzione il verde sta sul
-pulsante di **avvio**; lo **STOP** diventa cliccabile ma resta neutro (uno solo verde per
-servizio, come i pallini ●/○/– della status strip).
+Il **focus** (click) **non cambia il colore**: Textual di default usa `text-style: reverse`
+sul focus → qui è forzato a `bold` con `background-tint: transparent`. Per i servizi in
+esecuzione il verde sta sul pulsante di **avvio**; lo **STOP** è cliccabile ma neutro
+(uno solo verde per servizio, come i pallini ●/○/– della status strip).
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

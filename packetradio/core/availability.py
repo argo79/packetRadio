@@ -68,7 +68,7 @@ def hw() -> dict:
     return {"audio": audio, "rnode": rnode, "gps": gps, "sdr": sdr}
 
 
-def actions(cfg: dict) -> dict:
+def actions(cfg: dict, st: dict | None = None) -> dict:
     """Stato per azione/pulsante: {available, active, reason}.
 
     Regole:
@@ -78,7 +78,7 @@ def actions(cfg: dict) -> dict:
       - Pat/AX25/tncattach richiedono Direwolf attivo (AGWPE/KISS).
     """
     from . import process as P, sdr as _sdr, status as S
-    st = S.collect(cfg)
+    st = st or S.collect(cfg)
     h = hw()
     ic = cfg.get("interfaces", {}) if isinstance(cfg.get("interfaces"), dict) else {}
     for _k in ("audio", "rnode", "gps", "sdr"):
@@ -155,9 +155,10 @@ def actions(cfg: dict) -> dict:
     put("fldigi_ctl", _running_x("fldigi"), "fldigi non attivo")
     put("rnode_info", h["rnode"], "nessun RNode")
     put("rnode_wifi_off", h["rnode"], "nessun RNode")
-    # PTT TEST pilota il PTT (CM108/rigctl), NON la scheda audio: ok anche con Direwolf attivo
+    # PTT TEST pilota il PTT (CM108/rigctl) e TONE suona sulla scheda: servono solo
+    # la scheda/PTT presenti (restano cliccabili anche con Direwolf attivo)
     put("ptt_test", h["audio"], "serve PTT/scheda audio (CM108)")
-    put("tone_test", h["audio"] and not dw, "serve scheda audio (e Direwolf fermo)")
+    put("tone_test", h["audio"], "serve scheda audio (CM108)")
     put("ptt_off", True)
     # sotto-tool APRS: sbloccati quando Direwolf e' attivo (APRS 1200)
     ap = cfg.get("aprs", {})
@@ -180,6 +181,7 @@ BUTTON_ACTIONS: dict = {
     "app-nomadnet": "rnsd_apps", "app-rnx": "rnsd_apps",
     "app-rnsh": "rnsd_apps", "app-rncp": "rnsd_apps",
     # APRS client / packet IP
+    "aprs-igate": "igate", "aprs-beacon": "beacon_rf", "aprs-digipeat": "digipeat",
     "start-yaac": "yaac", "stop-yaac": "yaac_stop",
     "ax25-up": "ax25", "ax25-down": "ax25_down",
     "tc-up": "tncattach", "tc-down": "tncattach_down",
@@ -290,6 +292,83 @@ def enumerate_ifaces(cfg: dict) -> dict:
             out["adsb"].append(dict(item, id=len(out["adsb"])))
         elif dt == "rnode-wifi":
             out["rnode"].append(dict(item, id=len(out["rnode"])))
+    return out
+
+
+_IF_CACHE: dict = {"t": 0.0, "v": None}
+
+
+def ifaces_cached(cfg: dict, ttl: float = 30.0) -> dict:
+    """`enumerate_ifaces` con cache (evita aplay/lsusb/cm108 a ogni refresh)."""
+    import time
+    now = time.time()
+    if _IF_CACHE["v"] is None or now - _IF_CACHE["t"] > ttl:
+        _IF_CACHE["v"] = enumerate_ifaces(cfg)
+        _IF_CACHE["t"] = now
+    return _IF_CACHE["v"]
+
+
+def interface_states(cfg: dict, st: dict | None = None) -> dict:
+    """Stato delle INTERFACCE (audio/rnode/gps/sdr): present/on/active + nome device.
+
+    ``active`` = **realmente in uso**: audio <- Direwolf o un modo digitale;
+    gps <- gpsd; sdr <- un'app SDR; rnode <- rnsd attivo con un RNode presente.
+    ``state``: ``active`` (verde) / ``ready`` (neutro) / ``absent`` (grigio).
+    """
+    from . import sdr as _sdr, status as S
+    st = st or S.collect(cfg)
+    ifs = ifaces_cached(cfg) or {}
+    ic = cfg.get("interfaces", {}) if isinstance(cfg.get("interfaces"), dict) else {}
+    dw = bool(st["direwolf"]["running"])
+    sc_app = None
+    for name in ("fldigi", "js8call", "wsjtx", "freedv", "qsstv", "flmsg"):
+        if _running_x(name):
+            sc_app = name
+            break
+    try:
+        sdr_app = _sdr.sdr_user()
+    except Exception:  # noqa: BLE001
+        sdr_app = None
+
+    def pick(kind):
+        lst = ifs.get(kind) or []
+        if not lst:
+            return None
+        i = selected(cfg, kind)
+        if not (0 <= i < len(lst)):
+            i = 0
+        return lst[i]
+
+    def label_of(kind):
+        item = pick(kind)
+        if not item:
+            return ""
+        dev = str(item.get("dev") or "")
+        nm = str(item.get("name") or "")
+        if kind == "audio":
+            if item.get("digirig"):
+                return f"Digirig [{dev}]"
+            return f"{nm} [{dev}]" if nm else dev
+        if kind == "sdr":
+            return f"dongle {int(item.get('id', 0)) + 1} ({dev})"
+        if kind == "rnode":
+            return f"{nm} [{dev}]" if nm and nm != dev else dev
+        return dev
+
+    active_map = {
+        "audio": dw or bool(sc_app),
+        "rnode": bool(st["rnsd"]["running"]) and bool(ifs.get("rnode")),
+        "gps": bool(st["gpsd"]["running"]),
+        "sdr": bool(sdr_app),
+    }
+    out = {}
+    for kind in ("audio", "rnode", "gps", "sdr"):
+        present = bool(ifs.get(kind))
+        on = bool(ic.get(kind, True))
+        active = bool(active_map.get(kind)) and on
+        out[kind] = {"present": present, "on": on, "active": active,
+                     "state": "active" if active else ("ready" if present else "absent"),
+                     "label": label_of(kind), "count": len(ifs.get(kind) or [])}
     return out
 
 

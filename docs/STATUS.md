@@ -36,6 +36,11 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   **Leaflet locale** (`packetradio/static`, niente CDN), endpoint `/tiles/<layer>/<z>/<x>/<y>.png` +
   selettore strati (offline / OSM online / **OpenTopoMap**), `map layers` e `map download`
   (`--bbox --zoom --source topo|osm`), auto-scan di `maps/` (gitignored: mappe utente copiate li').
+- **UI riordinata (v0.2.4)**: TUI INTERFACCE in ordine logico (RILEVA in alto -> IF -> RNode/WiFi
+  con **WF SCAN** -> TEST -> GPS -> RETE); TOOLS in **2 colonne scrollabili**; GUI TOOLS in 2 colonne
+  (etichetta sopra, pulsanti sotto). **Gating unico** (`availability.BUTTON_ACTIONS`): STOP/DOWN
+  cliccabili solo se il servizio e' attivo, controlli (fldigi_ctl, rnsd_apps, ptt_test/tone_test,
+  rnode_*) solo con il tool/hardware pronto.
 - **Mappe PBF (OpenStreetMap)**: `tilemaker` -> MBTiles **vettoriale** (`maps/<nome>.mbtiles`, `format=pbf`);
   `tiles.import_map()` riconosce `.osm.pbf` (converte), `.mbtiles` e cartelle XYZ (copia);
   CLI `map import|convert-pbf` + pulsanti **IMPORTA MAPPA / IMP. CARTELLA** (GUI) e **IMP MAPPA** (TUI);
@@ -51,7 +56,7 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
 ## Test / smoke
 ```
 python3 -m compileall -q packetradio
-python3 -m unittest discover -s tests          # 72 test
+python3 -m unittest discover -s tests          # 86 test
  timeout 6 python3 -m packetradio gui           # rc 124 = ok
 timeout 8 script -qc 'packetradio-tui' /dev/null  # nessun Traceback
 ```

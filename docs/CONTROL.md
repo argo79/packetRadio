@@ -144,6 +144,9 @@ Tema: nero + verde neon `#00ff9c` + arancio fluo `#ff7a00`, font monospace.
 Schede **INTERFACCE · TOOLS · MONITOR · CONFIGURAZIONE** (si apre su INTERFACCE); in fondo
 il log. In INTERFACCE i pulsanti sono raggruppati in card: **RADIO · RNode**, **GPS**,
 **RETE · dispositivi**, **TEST · audio/PTT**.
+**TOOLS** è su **due colonne**: card con etichetta sopra e riga di pulsanti sotto
+(sinistra: RADIO PACKET · WINLINK · RETICULUM · APRS CLIENT; destra: PACKET IP ·
+MODI DIGITALI · SDR · EMERGENZA). Stesso gating della TUI (sotto).
 
 **MONITOR** (live)
 - tail con **colori** (RX verde, TX arancio, errori rossi, info grigie);
@@ -230,17 +233,29 @@ TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**
 ## TUI (Textual) — layout futuristico
 
 Header + **status strip** compatto (direwolf/pat/rnsd/yaac/ax0 con ●/○) + 4 tab
-(**INTERFACCE** con righe etichettate RADIO/GPS/RETE/TEST, poi TOOLS, MONITOR, CONFIG):
+(**INTERFACCE**, **TOOLS**, **MONITOR**, **CONFIGURAZIONE**):
+- **INTERFACCE** (ordine logico: prima si rileva, poi si sceglie/attiva, poi si testa):
+  1. **RILEVA · INTERFACCE** — pulsante **RILEVA** (hardware: audio/CM108/RNode/GPS/SDR),
+     toggle **IF AUDIO/RNODE/GPS/SDR** e selezione istanza **AUDIO▶ / SDR▶**;
+  2. **RADIO · RNode · WiFi** — **RNODE INFO · TNC MODE · NORMAL** e
+     **WF SCAN** (reti WiFi vicine) · **RN WIFI ON · RN WIFI OFF**;
+  3. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE**;
+  4. **GPS** — **GPS STATUS · GPSD START · GPSD STOP · CGPS**;
+  5. **RETE · dispositivi** — **SCAN RETE · NET · MAPPA · IMP MAPPA**.
+- **TOOLS** in **due colonne** dentro un contenitore **scrollabile** (`#toolsscroll`):
+  sinistra = RADIO PACKET · WINLINK · RETICULUM · APRS; destra = PACKET IP · MODI DIGITALI ·
+  SDR · EMERGENZA. Etichette corte, righe da 2–3 pulsanti.
 - **MONITOR**: righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
   `c` = clear, `r` = aggiorna, `g` = genera config, `o` = applica
   (`gen --overwrite` + riavvio Pat), `m` = modalità **SELEZIONE**: disattiva il mouse
   e **congela lo schermo** (niente refresh) così selezioni col mouse e incolli col tasto
-  centrale; premi `m` di nuovo per riprendere.
-- **TOOLS** per categoria: RADIO (DW 1200/2400/STOP) · WINLINK (PAT/PAT STOP) ·
-  RETICULUM (RNSD/RNSD STOP/RNS STATUS + **NOMADNET · RNX · RNSH · RNCP · CONTATTI**) ·
-  APRS (YAAC/YAAC STOP) · PACKET IP (AX25 UP/DOWN).
-- **PERIFERICHE**: RILEVA · PTT TEST · PTT OFF · TONE.
+  centrale; premi `m` di nuovo per riprendere. **STAZ · STAZ AUTO** per la lista
+  stazioni APRS (distanza/azimut dal locator).
+- **Pulsanti abilitati solo quando ha senso** (vedi "Disponibilità pulsanti" sotto):
+  gli **STOP/DOWN** sono cliccabili **solo se il servizio è attivo**, i controlli che
+  richiedono un tool attivo (es. fldigi MODO/FREQ/STATO, app Reticulum, PTT/TONE con
+  Direwolf attivo) restano spenti altrimenti.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,
   packet IP, Winlink, Reticulum), con `*** MANCANTE ***` sui campi critici vuoti.
 
@@ -415,6 +430,31 @@ packetradio gen --overwrite                               # applica (con backup)
 - **Oltre il maxzoom nativo**: i layer espongono `minzoom`/`maxzoom` dal file e la mappa li usa
   come `minNativeZoom`/`maxNativeZoom` (Leaflet scala l'ultimo livello: con tilemaker
   `maxzoom 14`, zoomando oltre si ingrandisce il livello 14 invece di una pagina vuota).
+
+## Disponibilità pulsanti (v0.2.4) — unica fonte di verità
+
+`core/availability.py::actions(cfg)` dà a **ogni** pulsante uno stato
+`absent` (disabilitato) / `ready` (cliccabile) / `active` (cliccabile + evidenziato).
+`availability.BUTTON_ACTIONS` è la tabella condivisa **id pulsante → chiave azione**,
+usata dalla TUI; la GUI usa le stesse chiavi come `akey`. Così i due frontend si
+comportano allo stesso modo.
+
+Regole:
+- **Start** (`dw_aprs`, `dw_tnc1200`, `dw_2400`, `pat`, `rnsd`, `yaac`, app soundcard, SDR,
+  `rnode_*`, `gpsd`, `ax25`, `tncattach`): disponibili se l'hardware/le precondizioni ci sono
+  (scheda audio libera, dongle SDR, RNode presente, Direwolf attivo per Pat/AX25/tncattach);
+  `active` quando il servizio gira (pulsante verde).
+- **STOP / DOWN** (`dw_stop`, `pat_stop`, `rnsd_stop`, `yaac_stop`, `rtl433_stop`,
+  `dump1090_stop`, `gpsd_stop`, `ax25_down`, `tncattach_down`): disponibili **solo se il
+  servizio è attivo** (altrimenti disabilitati).
+- **Controlli che richiedono il tool attivo**: `fldigi_ctl` (MODO/FREQ/STATO) solo con
+  fldigi in esecuzione; `rnsd_apps` (NomadNet/RNX/RNSH/RNCP) solo con rnsd attivo;
+  `pat_connect` / `winlink_ics213` con Direwolf attivo; `rnode_info` / `rnode_wifi_off` con
+  RNode presente.
+- **Test audio/PTT**: `ptt_test` / `tone_test` solo con scheda audio presente **e Direwolf
+  fermo**; `ptt_off` sempre disponibile (sblocco d'emergenza).
+- **Sempre attivi**: RILEVA, WF SCAN, MAPPA, IMP MAPPA, SCAN RETE, NET, CONTATTI,
+  monitor (PAUSA/CLEAR/sorgenti), STAZ/STAZ AUTO, APRS POS/SOS (emergenza), GPS STATUS/CGPS.
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

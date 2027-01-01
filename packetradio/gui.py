@@ -145,16 +145,26 @@ def main() -> int:
 
     # ================= TOOLS =================
     tf = frames["TOOLS"]
+    cols = tk.Frame(tf, bg=T.BG)
+    cols.pack(fill="both", expand=True)
+    colL = tk.Frame(cols, bg=T.BG)
+    colL.pack(side="left", fill="both", expand=True, padx=(0, 8))
+    colR = tk.Frame(cols, bg=T.BG)
+    colR.pack(side="left", fill="both", expand=True)
+    cur_col = {"p": colL}
 
-    def cat(parent, title):
-        tk.Label(parent, text=title, bg=T.BG, fg=T.ORANGE, font=T.SMALL,
+    def cat(_parent, title):
+        tk.Label(cur_col["p"], text=title, bg=T.BG, fg=T.ORANGE, font=T.SMALL,
                  anchor="w").pack(fill="x", pady=(6, 0))
 
-    def card(parent, key, text):
-        fr = tk.Frame(parent, bg=T.PANEL, highlightbackground=T.BORDER, highlightthickness=1)
+    def card(_parent, key, text):
+        fr = tk.Frame(cur_col["p"], bg=T.PANEL, highlightbackground=T.BORDER,
+                      highlightthickness=1)
         fr.pack(fill="x", pady=4)
         lbl = tk.Label(fr, text=text, bg=T.PANEL, fg=T.FG, font=T.MONO, anchor="w")
-        lbl.pack(side="left", padx=12, pady=7)
+        lbl.pack(anchor="w", padx=10, pady=(5, 0))
+        fr.btnrow = tk.Frame(fr, bg=T.PANEL)          # riga pulsanti sotto l'etichetta
+        fr.btnrow.pack(fill="x", padx=6, pady=(0, 5))
         cards[key] = lbl
         return fr
 
@@ -162,9 +172,10 @@ def main() -> int:
     IF_BTNS: dict = {}
 
     def small_btn(parent, text, cmd, fg=T.FG, akey=None):
-        b = tk.Button(parent, text=text, command=cmd, bg=T.PANEL, fg=fg,
+        row = getattr(parent, "btnrow", parent)
+        b = tk.Button(row, text=text, command=cmd, bg=T.PANEL, fg=fg,
                       activebackground=fg, activeforeground=T.BG, **BTN)
-        b.pack(side="right", padx=4, pady=4)
+        b.pack(side="left", padx=4, pady=2)
         if akey:
             AVAIL_BTNS.append((b, akey, fg))
         return b
@@ -212,7 +223,7 @@ def main() -> int:
     # --- RADIO PACKET ---
     cat(tf, t("cat.radio"))
     fr = card(tf, "direwolf", "Direwolf")
-    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "direwolf"), T.ORANGE)
+    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "direwolf"), T.ORANGE, "dw_stop")
     small_btn(fr, t("btn.packet2400"), lambda: act(process.start_direwolf, cfg, "2400"), T.FG, "dw_2400")
     small_btn(fr, "TNC 1200", lambda: act(process.start_direwolf, cfg, "tnc1200"), T.FG, "dw_tnc1200")
     small_btn(fr, t("btn.aprs1200"), lambda: act(process.start_direwolf, cfg, "aprs"), T.FG, "dw_aprs")
@@ -220,7 +231,7 @@ def main() -> int:
     # --- WINLINK ---
     cat(tf, t("cat.winlink"))
     fr = card(tf, "pat", process.TOOL_LABELS.get("pat", "pat"))
-    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "pat"), T.ORANGE)
+    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "pat"), T.ORANGE, "pat_stop")
     small_btn(fr, t("btn.start"), lambda: act(process.start, "pat", cfg), T.FG, "pat")
 
     def _winlink_do(action: str, **kw) -> str:
@@ -302,8 +313,8 @@ def main() -> int:
         top.grab_set()
         top.wait_window()
 
-    small_btn(fr, "PAT CONNECT", _pat_connect, T.ORANGE)
-    small_btn(fr, "ICS-213", _ics213_dialog, T.FG)
+    small_btn(fr, "PAT CONNECT", _pat_connect, T.ORANGE, "pat_connect")
+    small_btn(fr, "ICS-213", _ics213_dialog, T.FG, "winlink_ics213")
 
     # --- RETICULUM ---
     cat(tf, t("cat.reticulum"))
@@ -315,9 +326,9 @@ def main() -> int:
         return f"{txt}\nrnode-wifi-ip={ip or '-'}\nsync: {sync.get('detail', '')}"
 
     fr = card(tf, "rnsd", process.TOOL_LABELS.get("rnsd", "rnsd"))
-    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "rnsd"), T.ORANGE)
+    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "rnsd"), T.ORANGE, "rnsd_stop")
     small_btn(fr, t("btn.start"), lambda: act(process.start, "rnsd", cfg), T.FG, "rnsd")
-    small_btn(fr, "RNS STATUS", do_rns_status)
+    small_btn(fr, "RNS STATUS", do_rns_status, T.FG, "rnsd")
 
     from .core import apps as _apps, reticulum as _rns
 
@@ -392,18 +403,19 @@ def main() -> int:
 
     fr = card(tf, "apps", "App Reticulum")
     small_btn(fr, "CONTATTI", _contacts_dialog)
-    small_btn(fr, "RNCP", _launch_rncp)
-    small_btn(fr, "RNSH", _launch_rnsh)
-    small_btn(fr, "RNX", _launch_rnx)
-    small_btn(fr, "NOMADNET", _launch_nomadnet, T.ORANGE)
+    small_btn(fr, "RNCP", _launch_rncp, T.FG, "rnsd_apps")
+    small_btn(fr, "RNSH", _launch_rnsh, T.FG, "rnsd_apps")
+    small_btn(fr, "RNX", _launch_rnx, T.FG, "rnsd_apps")
+    small_btn(fr, "NOMADNET", _launch_nomadnet, T.ORANGE, "rnsd_apps")
 
     # --- APRS CLIENT ---
     cat(tf, t("cat.aprs"))
     fr = card(tf, "yaac", process.TOOL_LABELS.get("yaac", "YAAC"))
-    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "yaac"), T.ORANGE)
+    small_btn(fr, t("btn.stop"), lambda: act(process.stop, "yaac"), T.ORANGE, "yaac_stop")
     small_btn(fr, t("btn.start"), lambda: act(process.start, "yaac", cfg), T.FG, "yaac")
 
-    # --- PACKET IP ---
+    # --- PACKET IP (seconda colonna: PACKET IP, MODI DIGITALI, SDR, EMERGENZA) ---
+    cur_col["p"] = colR
     cat(tf, t("cat.packetip"))
     def do_ax25(action: str) -> str:
         from .core import ax25
@@ -411,14 +423,14 @@ def main() -> int:
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
 
     fr = card(tf, "ax25", "ax0 (packet IP)")
-    small_btn(fr, t("btn.down"), lambda: act(do_ax25, "down"), T.ORANGE)
+    small_btn(fr, t("btn.down"), lambda: act(do_ax25, "down"), T.ORANGE, "ax25_down")
     small_btn(fr, t("btn.up"), lambda: act(do_ax25, "up"), T.FG, "ax25")
 
     def do_tc(a: str) -> str:
         return process.start_tncattach(cfg) if a == "up" else f"tncattach fermati: {process.stop_tncattach()}"
 
-    fr = card(tf, "tncattach", "IP via tncattach (tnc0, no callsign)")
-    small_btn(fr, t("btn.down"), lambda: act(do_tc, "down"), T.ORANGE)
+    fr = card(tf, "tncattach", "IP via tncattach (tnc0)")
+    small_btn(fr, t("btn.down"), lambda: act(do_tc, "down"), T.ORANGE, "tncattach_down")
     small_btn(fr, t("btn.up"), lambda: act(do_tc, "up"), T.FG, "tncattach")
 
     # --- MODI DIGITALI ---
@@ -477,9 +489,9 @@ def main() -> int:
         C.save_config(cfg)
         act(_fldigi_do, "freq", fc["freq"])
 
-    small_btn(fr, "FLDIGI STATO", lambda: act(_fldigi_do, "status"))
-    small_btn(fr, "FLDIGI FREQ", _fldigi_freq)
-    small_btn(fr, "FLDIGI MODO", _fldigi_mode)
+    small_btn(fr, "FLDIGI STATO", lambda: act(_fldigi_do, "status"), T.FG, "fldigi_ctl")
+    small_btn(fr, "FLDIGI FREQ", _fldigi_freq, T.FG, "fldigi_ctl")
+    small_btn(fr, "FLDIGI MODO", _fldigi_mode, T.FG, "fldigi_ctl")
 
     # --- SDR ---
     cat(tf, "SDR")
@@ -502,9 +514,9 @@ def main() -> int:
         return f"dump1090 fermati: {sdr.stop_dump1090()}"
 
     fr = card(tf, "sdr", "SDR (GQRX / rtl_433 / ADS-B)")
-    small_btn(fr, "DUMP1090 STOP", lambda: act(_dump1090_stop), T.ORANGE)
+    small_btn(fr, "DUMP1090 STOP", lambda: act(_dump1090_stop), T.ORANGE, "dump1090_stop")
     small_btn(fr, "DUMP1090", lambda: act(_dump1090_start), T.FG, "dump1090")
-    small_btn(fr, "RTL433 STOP", lambda: act(_rtl433_stop), T.ORANGE)
+    small_btn(fr, "RTL433 STOP", lambda: act(_rtl433_stop), T.ORANGE, "rtl433_stop")
     small_btn(fr, "RTL433", lambda: act(_rtl433_start), T.FG, "rtl433")
     small_btn(fr, "GQRX", lambda: act(_launch_app, "gqrx"), T.FG, "gqrx")
 
@@ -575,10 +587,12 @@ def main() -> int:
     pbar4 = pgroup(t("grp.net"))
     pbar = pgroup(t("grp.test"))
 
-    def pbtn(text, cmd, fg=T.FG):
+    def pbtn(text, cmd, fg=T.FG, akey=None):
         b = tk.Button(pbar, text=text, command=cmd, bg=T.PANEL, fg=fg,
                       activebackground=fg, activeforeground=T.BG, **BTN)
         b.pack(side="left", padx=(0, 6))
+        if akey:
+            AVAIL_BTNS.append((b, akey, fg))
         return b
 
     detbox = tk.Text(pf, bg=T.PANEL, fg=T.FG, font=T.SMALL, relief="flat", bd=0, height=14)
@@ -632,9 +646,9 @@ def main() -> int:
         log(("PTT OFF OK " if r["ok"] else "PTT OFF FAIL ") + f"{r['method']}: {r['detail']}")
 
     pbtn(t("btn.detect"), do_detect)
-    pbtn(t("btn.ptt_test"), do_ptt, T.ORANGE)
-    pbtn(t("btn.ptt_off"), do_ptt_off, T.ORANGE)
-    pbtn(t("btn.audio_test"), do_tone)
+    pbtn(t("btn.ptt_test"), do_ptt, T.ORANGE, "ptt_test")
+    pbtn(t("btn.ptt_off"), do_ptt_off, T.ORANGE, "ptt_off")
+    pbtn(t("btn.audio_test"), do_tone, T.FG, "tone_test")
 
     # ---- RNode / Heltec (rnodeconf) ----
 
@@ -707,10 +721,14 @@ def main() -> int:
         C.save_config(cfg)
         act(_rnode, "wifi-on")
 
-    def rbtn(text, action, fg=T.FG):
+    def rbtn(text, action, fg=T.FG, akey=None):
         cmd = action if callable(action) else (lambda: act(_rnode, action))
-        tk.Button(pbar2, text=text, command=cmd, bg=T.PANEL, fg=fg,
-                  activebackground=fg, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+        b = tk.Button(pbar2, text=text, command=cmd, bg=T.PANEL, fg=fg,
+                      activebackground=fg, activeforeground=T.BG, **BTN)
+        b.pack(side="left", padx=(0, 6))
+        if akey:
+            AVAIL_BTNS.append((b, akey, fg))
+        return b
 
     def _tnc_mode() -> None:
         from tkinter import simpledialog
@@ -732,12 +750,12 @@ def main() -> int:
             C.save_config(cfg)
         act(_rnode, "tnc")
 
-    rbtn("RNODE INFO", "info")
-    rbtn("RNODE CFG", "config")
-    rbtn("TNC MODE", _tnc_mode, T.ORANGE)
-    rbtn("NORMAL", "normal")
-    rbtn("RNODE WIFI ON", _wifi_on, T.ORANGE)
-    rbtn("RNODE WIFI OFF", "wifi-off")
+    rbtn("RNODE INFO", "info", T.FG, "rnode_info")
+    rbtn("RNODE CFG", "config", T.FG, "rnode_info")
+    rbtn("TNC MODE", _tnc_mode, T.ORANGE, "rnode_tnc")
+    rbtn("NORMAL", "normal", T.FG, "rnode_normal")
+    rbtn("RNODE WIFI ON", _wifi_on, T.ORANGE, "rnode_wifi")
+    rbtn("RNODE WIFI OFF", "wifi-off", T.FG, "rnode_wifi_off")
 
     # ---- GPS u-blox (gpsd / cgps / xgps) ----
 
@@ -756,13 +774,17 @@ def main() -> int:
             r = gps.open_xgps()
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
 
-    def gbtn(text, action, fg=T.FG):
-        tk.Button(pbar3, text=text, command=lambda: act(_gps, action), bg=T.PANEL, fg=fg,
-                  activebackground=fg, activeforeground=T.BG, **BTN).pack(side="left", padx=(0, 6))
+    def gbtn(text, action, fg=T.FG, akey=None):
+        b = tk.Button(pbar3, text=text, command=lambda: act(_gps, action), bg=T.PANEL, fg=fg,
+                      activebackground=fg, activeforeground=T.BG, **BTN)
+        b.pack(side="left", padx=(0, 6))
+        if akey:
+            AVAIL_BTNS.append((b, akey, fg))
+        return b
 
     gbtn("GPS STATUS", "status")
-    gbtn("GPSD START", "start", T.ORANGE)
-    gbtn("GPSD STOP", "stop")
+    gbtn("GPSD START", "start", T.ORANGE, "gpsd")
+    gbtn("GPSD STOP", "stop", T.FG, "gpsd_stop")
     gbtn("XGPS", "xgps", T.ORANGE)
 
     # ---- RETE (LoRa APRS / ADS-B) ----

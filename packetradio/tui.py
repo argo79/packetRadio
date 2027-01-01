@@ -1,6 +1,7 @@
 """TUI (Textual) di packetRadio Control — layout futuristico con monitor live."""
 from __future__ import annotations
 
+import os
 import threading
 
 from rich.text import Text
@@ -146,11 +147,17 @@ def main() -> int:
         TabbedContent { height: 1fr; }
         TabPane { padding: 0; }
         #monitor { height: 1fr; background: #050505; border: round #123014; }
-        Button { min-width: 9; margin: 0 1 0 0; background: #0b0f0b; color: #00ff9c; border: round #00ff9c; }
+        Button { min-width: 10; margin: 0 1 0 0; background: #0b0f0b; color: #00ff9c;
+                 border: round #00ff9c; }
+        Button.-disabled { color: #37503a; border: round #123014; }
         .row { height: 3; }
         #monhint { color: #37503a; padding: 0 1; }
-        #cfgview, #periphst, #toolsst { padding: 1 2; }
+        #cfgview, #periphst, #toolsst, #stazst { padding: 1 2; }
         .grp { color: #ff7a00; text-style: bold; padding: 0 1; height: 1; }
+        #toolsscroll { height: 1fr; }
+        #toolscols { height: auto; }
+        .col { width: 1fr; height: auto; padding: 0 1; }
+        #periphscroll { height: 1fr; }
         """
         BINDINGS = [
             ("q", "quit", "Quit"),
@@ -180,102 +187,114 @@ def main() -> int:
             yield Header(show_clock=True)
             yield Static("", id="ident", markup=False)
             yield Static("", id="strip", markup=False)
-            with TabbedContent(initial="periph"):
+            with TabbedContent(initial=os.environ.get("PACKETRADIO_TUI_TAB") or "periph"):
                 with TabPane(i18n.t("tabs.peripherals"), id="periph"):
-                    yield Static("INTERFACCE (attiva/disattiva)", classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("IF AUDIO", id="if-audio")
-                        yield Button("IF RNODE", id="if-rnode")
-                        yield Button("IF GPS", id="if-gps")
-                        yield Button("IF SDR", id="if-sdr")
-                        yield Button("AUDIO▶", id="sel-audio")
-                        yield Button("SDR▶", id="sel-sdr")
-                    yield Static(i18n.t("grp.radio"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("RNODE INFO", id="rnode-info")
-                        yield Button("TNC MODE", id="rnode-tnc")
-                        yield Button("NORMAL", id="rnode-normal")
-                        yield Button("RN WIFI ON", id="rnode-wifi-on")
-                        yield Button("RN WIFI OFF", id="rnode-wifi-off")
-                    yield Static(i18n.t("grp.gps"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("GPS STATUS", id="gps-status")
-                        yield Button("GPSD START", id="gps-start")
-                        yield Button("GPSD STOP", id="gps-stop")
-                        yield Button("CGPS", id="gps-cgps")
-                    yield Static(i18n.t("grp.net"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("SCAN RETE", id="net-scan")
-                        yield Button("NET", id="net-probe")
-                        yield Button("MAPPA", id="map-open")
-                        yield Button("IMP MAPPA", id="map-import")
-                    yield Static(i18n.t("grp.test"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("RILEVA", id="periph")
-                        yield Button("PTT TEST", id="ptt")
-                        yield Button("PTT OFF", id="ptt-off")
-                        yield Button("TONE", id="tone")
-                    yield Static("", id="periphst", markup=False)
+                    with VerticalScroll(id="periphscroll"):
+                        yield Static("RILEVA · INTERFACCE", classes="grp")
+                        with Horizontal(classes="row"):
+                            yield Button("RILEVA", id="periph")
+                            yield Button("IF AUDIO", id="if-audio")
+                            yield Button("IF RNODE", id="if-rnode")
+                            yield Button("IF GPS", id="if-gps")
+                            yield Button("IF SDR", id="if-sdr")
+                        with Horizontal(classes="row"):
+                            yield Button("AUDIO▶", id="sel-audio")
+                            yield Button("SDR▶", id="sel-sdr")
+                        yield Static("RADIO · RNode · WiFi", classes="grp")
+                        with Horizontal(classes="row"):
+                            yield Button("RNODE INFO", id="rnode-info")
+                            yield Button("TNC MODE", id="rnode-tnc")
+                            yield Button("NORMAL", id="rnode-normal")
+                        with Horizontal(classes="row"):
+                            yield Button("WF SCAN", id="wf-scan")
+                            yield Button("RN WIFI ON", id="rnode-wifi-on")
+                            yield Button("RN WIFI OFF", id="rnode-wifi-off")
+                        yield Static("TEST audio / PTT", classes="grp")
+                        with Horizontal(classes="row"):
+                            yield Button("PTT TEST", id="ptt")
+                            yield Button("PTT OFF", id="ptt-off")
+                            yield Button("TONE", id="tone")
+                        yield Static(i18n.t("grp.gps"), classes="grp")
+                        with Horizontal(classes="row"):
+                            yield Button("GPS STATUS", id="gps-status")
+                            yield Button("GPSD START", id="gps-start")
+                            yield Button("GPSD STOP", id="gps-stop")
+                            yield Button("CGPS", id="gps-cgps")
+                        yield Static(i18n.t("grp.net"), classes="grp")
+                        with Horizontal(classes="row"):
+                            yield Button("SCAN RETE", id="net-scan")
+                            yield Button("NET", id="net-probe")
+                            yield Button("MAPPA", id="map-open")
+                            yield Button("IMP MAPPA", id="map-import")
+                        yield Static("", id="periphst", markup=False)
                 with TabPane(i18n.t("tabs.tools"), id="tools"):
-                    yield Static(i18n.t("cat.radio"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("DW 1200", id="dw-aprs")
-                        yield Button("DW TNC 1200", id="dw-tnc1200")
-                        yield Button("DW 2400", id="dw-2400")
-                        yield Button("DW STOP", id="stop-direwolf")
-                    yield Static(i18n.t("cat.winlink"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("PAT", id="start-pat")
-                        yield Button("PAT STOP", id="stop-pat")
-                    with Horizontal(classes="row"):
-                        yield Button("ICS-213", id="winlink-ics213")
-                        yield Button("PAT CONNECT", id="winlink-connect")
-                    yield Static(i18n.t("cat.reticulum"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("RNSD", id="start-rnsd")
-                        yield Button("RNSD STOP", id="stop-rnsd")
-                        yield Button("RNS STATUS", id="rns-status")
-                    with Horizontal(classes="row"):
-                        yield Button("NOMADNET", id="app-nomadnet")
-                        yield Button("RNX", id="app-rnx")
-                        yield Button("RNSH", id="app-rnsh")
-                        yield Button("RNCP", id="app-rncp")
-                        yield Button("CONTATTI", id="app-contacts")
-                    yield Static(i18n.t("cat.aprs"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("YAAC", id="start-yaac")
-                        yield Button("YAAC STOP", id="stop-yaac")
-                    yield Static(i18n.t("cat.packetip"), classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("AX25 UP", id="ax25-up")
-                        yield Button("AX25 DOWN", id="ax25-down")
-                        yield Button("TNCATTACH UP", id="tc-up")
-                        yield Button("TNCATTACH DOWN", id="tc-down")
-                    yield Static("MODI DIGITALI", classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("FLDIGI", id="app-fldigi")
-                        yield Button("FLMSG", id="app-flmsg")
-                        yield Button("JS8CALL", id="app-js8call")
-                        yield Button("WSJT-X", id="app-wsjtx")
-                    with Horizontal(classes="row"):
-                        yield Button("FLDIGI MODO", id="fldigi-mode")
-                        yield Button("FLDIGI FREQ", id="fldigi-freq")
-                        yield Button("FLDIGI STATO", id="fldigi-status")
-                    with Horizontal(classes="row"):
-                        yield Button("FREEDV", id="app-freedv")
-                        yield Button("QSSTV", id="app-qsstv")
-                    yield Static("SDR", classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("GQRX", id="app-gqrx")
-                        yield Button("RTL433", id="rtl433-start")
-                        yield Button("RTL433 STOP", id="rtl433-stop")
-                        yield Button("DUMP1090", id="dump1090-start")
-                        yield Button("DUMP1090 STOP", id="dump1090-stop")
-                    yield Static("EMERGENZA", classes="grp")
-                    with Horizontal(classes="row"):
-                        yield Button("APRS POS", id="aprs-pos")
-                        yield Button("APRS SOS", id="aprs-sos")
-                    yield Static("", id="toolsst", markup=False)
+                    with VerticalScroll(id="toolsscroll"):
+                        with Horizontal(id="toolscols"):
+                            with Vertical(classes="col"):
+                                yield Static(i18n.t("cat.radio"), classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("DW APRS", id="dw-aprs")
+                                    yield Button("DW TNC", id="dw-tnc1200")
+                                with Horizontal(classes="row"):
+                                    yield Button("DW 2400", id="dw-2400")
+                                    yield Button("DW STOP", id="stop-direwolf")
+                                yield Static(i18n.t("cat.winlink"), classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("PAT", id="start-pat")
+                                    yield Button("PAT STOP", id="stop-pat")
+                                with Horizontal(classes="row"):
+                                    yield Button("ICS-213", id="winlink-ics213")
+                                    yield Button("PAT CONNECT", id="winlink-connect")
+                                yield Static(i18n.t("cat.reticulum"), classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("RNSD", id="start-rnsd")
+                                    yield Button("RNSD STOP", id="stop-rnsd")
+                                    yield Button("RNS STATUS", id="rns-status")
+                                with Horizontal(classes="row"):
+                                    yield Button("NOMADNET", id="app-nomadnet")
+                                    yield Button("RNX", id="app-rnx")
+                                    yield Button("RNSH", id="app-rnsh")
+                                with Horizontal(classes="row"):
+                                    yield Button("RNCP", id="app-rncp")
+                                    yield Button("CONTATTI", id="app-contacts")
+                                yield Static(i18n.t("cat.aprs"), classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("YAAC", id="start-yaac")
+                                    yield Button("YAAC STOP", id="stop-yaac")
+                            with Vertical(classes="col"):
+                                yield Static(i18n.t("cat.packetip"), classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("AX25 UP", id="ax25-up")
+                                    yield Button("AX25 DOWN", id="ax25-down")
+                                with Horizontal(classes="row"):
+                                    yield Button("TC UP", id="tc-up")
+                                    yield Button("TC DOWN", id="tc-down")
+                                yield Static("MODI DIGITALI", classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("FLDIGI", id="app-fldigi")
+                                    yield Button("FLMSG", id="app-flmsg")
+                                    yield Button("JS8CALL", id="app-js8call")
+                                with Horizontal(classes="row"):
+                                    yield Button("WSJT-X", id="app-wsjtx")
+                                    yield Button("FREEDV", id="app-freedv")
+                                    yield Button("QSSTV", id="app-qsstv")
+                                with Horizontal(classes="row"):
+                                    yield Button("FLD MODO", id="fldigi-mode")
+                                    yield Button("FLD FREQ", id="fldigi-freq")
+                                    yield Button("FLD STATO", id="fldigi-status")
+                                yield Static("SDR", classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("GQRX", id="app-gqrx")
+                                    yield Button("RTL433", id="rtl433-start")
+                                    yield Button("RTL433 STOP", id="rtl433-stop")
+                                with Horizontal(classes="row"):
+                                    yield Button("DUMP1090", id="dump1090-start")
+                                    yield Button("DUMP STOP", id="dump1090-stop")
+                                yield Static("EMERGENZA", classes="grp")
+                                with Horizontal(classes="row"):
+                                    yield Button("APRS POS", id="aprs-pos")
+                                    yield Button("APRS SOS", id="aprs-sos")
+                        yield Static("", id="toolsst", markup=False)
                 with TabPane(i18n.t("tabs.monitor"), id="mon"):
                     yield RichLog(id="monitor", markup=False)
                     with Horizontal(classes="row"):
@@ -555,20 +574,24 @@ def main() -> int:
                         f"(default: packetradio config set map_default_layer {nm})")
             self._bg(work, "#periphst")
 
+        def _wifi_scan(self) -> None:
+            """WF SCAN: reti WiFi vicine (per configurare l'RNode in modalita' WiFi)."""
+            def work() -> str:
+                from .core import wifi as W
+                nets = W.wifi_scan()
+                if not nets:
+                    return "nessuna rete WiFi (nmcli/iw non disponibile?)"
+                return "WiFi: " + ", ".join(str(n.get("ssid")) for n in nets[:12])
+            self._bg(work, "#periphst")
+
         def _apply_availability(self) -> None:
             try:
                 from .core import availability
                 acts = availability.actions(self.cfg)
             except Exception:  # noqa: BLE001
                 return
-            mp = {"dw-aprs": "dw_aprs", "dw-tnc1200": "dw_tnc1200", "dw-2400": "dw_2400",
-                  "start-pat": "pat", "ax25-up": "ax25", "tc-up": "tncattach",
-                  "start-rnsd": "rnsd", "app-fldigi": "fldigi", "app-flmsg": "flmsg",
-                  "app-js8call": "js8call", "app-wsjtx": "wsjtx", "app-freedv": "freedv",
-                  "app-qsstv": "qsstv", "rtl433-start": "rtl433", "dump1090-start": "dump1090",
-                  "app-gqrx": "gqrx", "rnode-normal": "rnode_normal", "rnode-tnc": "rnode_tnc",
-                  "rnode-wifi-on": "rnode_wifi", "gps-start": "gpsd"}
-            for bid, key in mp.items():
+            # unica tabella condivisa (start + stop + controlli): stato coerente ovunque
+            for bid, key in availability.BUTTON_ACTIONS.items():
                 a = acts.get(key)
                 if not a:
                     continue
@@ -577,14 +600,11 @@ def main() -> int:
                 except Exception:  # noqa: BLE001
                     continue
                 st = a.get("state", "absent")
-                if st == "absent":
-                    b.disabled = True
-                else:
-                    b.disabled = False
-                    try:
-                        b.variant = "success" if st == "active" else "default"
-                    except Exception:  # noqa: BLE001
-                        pass
+                b.disabled = (st == "absent")
+                try:
+                    b.variant = "success" if st == "active" else "default"
+                except Exception:  # noqa: BLE001
+                    pass
             h = availability.hw_cached()
             ic = self.cfg.get("interfaces", {}) if isinstance(self.cfg.get("interfaces"), dict) else {}
             for kind in ("audio", "rnode", "gps", "sdr"):
@@ -890,6 +910,8 @@ def main() -> int:
                 r = ax25.down(self.cfg)
                 self.query_one("#toolsst", Static).update(
                     ("AX25 DOWN OK " if r["ok"] else "AX25 DOWN FAIL ") + r["detail"])
+            elif bid == "wf-scan":
+                self._wifi_scan()
             elif bid == "periph":
                 from .core import peripherals
                 self.query_one("#periphst", Static).update(peripherals.format_report())

@@ -84,6 +84,12 @@ def actions(cfg: dict) -> dict:
     for _k in ("audio", "rnode", "gps", "sdr"):
         h[_k] = bool(h[_k] and ic.get(_k, True))
     dw = st["direwolf"]["running"]
+    pat_run = bool(st["pat"]["running"])
+    rnsd_run = bool(st["rnsd"]["running"])
+    yaac_run = bool(st["yaac"]["running"])
+    gpsd_run = bool(st["gpsd"]["running"])
+    ax25_on = bool(st["ax25"]["present"])
+    tnc_on = bool(st["tncattach"]["present"])
     sc_app = None
     for name in ("fldigi", "js8call", "wsjtx", "freedv", "qsstv", "flmsg"):
         if _running_x(name):
@@ -125,18 +131,70 @@ def actions(cfg: dict) -> dict:
     for key in ("rnode_normal", "rnode_tnc", "rnode_wifi"):
         put(key, h["rnode"], "nessun RNode")
     # --- servizi ---
-    put("pat", dw, "richiede Direwolf attivo (AGWPE)")
-    put("ax25", dw, "richiede Direwolf attivo (KISS)")
-    put("tncattach", dw, "richiede Direwolf attivo (KISS)")
-    put("rnsd", dw or h["rnode"], "serve KISS (Direwolf/RNode)")
-    put("gpsd", h["gps"], "nessun GPS")
-    put("yaac", True)
+    put("pat", dw, "richiede Direwolf attivo (AGWPE)", active=pat_run)
+    put("pat_connect", dw, "richiede Direwolf attivo (AGWPE)")
+    put("winlink_ics213", dw, "richiede Direwolf attivo (AGWPE)")
+    put("ax25", dw, "richiede Direwolf attivo (KISS)", active=ax25_on)
+    put("tncattach", dw, "richiede Direwolf attivo (KISS)", active=tnc_on)
+    put("rnsd", dw or h["rnode"], "serve KISS (Direwolf/RNode)", active=rnsd_run)
+    put("rnsd_apps", rnsd_run, "richiede rnsd attivo")
+    put("gpsd", h["gps"], "nessun GPS", active=gpsd_run)
+    put("yaac", True, active=yaac_run)
+    # --- STOP / DOWN: cliccabili solo se il servizio e' attivo ---
+    put("dw_stop", dw, "Direwolf non attivo", active=dw)
+    put("pat_stop", pat_run, "Pat non attivo", active=pat_run)
+    put("rnsd_stop", rnsd_run, "rnsd non attivo", active=rnsd_run)
+    put("yaac_stop", yaac_run, "YAAC non attivo", active=yaac_run)
+    put("ax25_down", ax25_on, "ax0 non attivo")
+    put("tncattach_down", tnc_on, "tnc0 non attivo")
+    put("rtl433_stop", sdr_app == "rtl_433", "rtl_433 non attivo", active=(sdr_app == "rtl_433"))
+    put("dump1090_stop", sdr_app == "dump1090", "dump1090 non attivo",
+        active=(sdr_app == "dump1090"))
+    put("gpsd_stop", gpsd_run, "gpsd non attivo", active=gpsd_run)
+    # --- controlli che richiedono il tool attivo ---
+    put("fldigi_ctl", _running_x("fldigi"), "fldigi non attivo")
+    put("rnode_info", h["rnode"], "nessun RNode")
+    put("rnode_wifi_off", h["rnode"], "nessun RNode")
+    put("ptt_test", h["audio"] and not dw, "serve scheda audio (e Direwolf fermo)")
+    put("tone_test", h["audio"] and not dw, "serve scheda audio (e Direwolf fermo)")
+    put("ptt_off", True)
     # sotto-tool APRS: sbloccati quando Direwolf e' attivo (APRS 1200)
     ap = cfg.get("aprs", {})
     for k, flag in (("igate", ap.get("enabled")), ("beacon_rf", ap.get("beacon_rf")),
                     ("digipeat", ap.get("digipeat"))):
         put(k, dw, "richiede Direwolf attivo", active=bool(dw and flag))
     return res
+
+
+# Pulsante (id TUI) -> chiave di `actions()`. Unica tabella condivisa TUI/GUI.
+BUTTON_ACTIONS: dict = {
+    # Direwolf
+    "dw-aprs": "dw_aprs", "dw-tnc1200": "dw_tnc1200", "dw-2400": "dw_2400",
+    "stop-direwolf": "dw_stop",
+    # Winlink / Pat
+    "start-pat": "pat", "stop-pat": "pat_stop",
+    "winlink-ics213": "winlink_ics213", "winlink-connect": "pat_connect",
+    # Reticulum
+    "start-rnsd": "rnsd", "stop-rnsd": "rnsd_stop", "rns-status": "rnsd",
+    "app-nomadnet": "rnsd_apps", "app-rnx": "rnsd_apps",
+    "app-rnsh": "rnsd_apps", "app-rncp": "rnsd_apps",
+    # APRS client / packet IP
+    "start-yaac": "yaac", "stop-yaac": "yaac_stop",
+    "ax25-up": "ax25", "ax25-down": "ax25_down",
+    "tc-up": "tncattach", "tc-down": "tncattach_down",
+    # modi digitali (scheda audio condivisa)
+    "app-fldigi": "fldigi", "app-flmsg": "flmsg", "app-js8call": "js8call",
+    "app-wsjtx": "wsjtx", "app-freedv": "freedv", "app-qsstv": "qsstv",
+    "fldigi-mode": "fldigi_ctl", "fldigi-freq": "fldigi_ctl", "fldigi-status": "fldigi_ctl",
+    # SDR
+    "app-gqrx": "gqrx", "rtl433-start": "rtl433", "rtl433-stop": "rtl433_stop",
+    "dump1090-start": "dump1090", "dump1090-stop": "dump1090_stop",
+    # RNode / GPS / test
+    "rnode-info": "rnode_info", "rnode-tnc": "rnode_tnc", "rnode-normal": "rnode_normal",
+    "rnode-wifi-on": "rnode_wifi", "rnode-wifi-off": "rnode_wifi_off",
+    "gps-start": "gpsd", "gps-stop": "gpsd_stop",
+    "ptt": "ptt_test", "tone": "tone_test", "ptt-off": "ptt_off",
+}
 
 
 def selected(cfg: dict, kind: str) -> int:

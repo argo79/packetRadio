@@ -178,6 +178,8 @@ def enumerate_ifaces(cfg: dict) -> dict:
         n_sdr = sum(1 for ln in usb.splitlines() if "0bda:283" in ln)
     except Exception:  # noqa: BLE001
         n_sdr = 1 if h["sdr"] else 0
+    if n_sdr == 0 and h["sdr"]:
+        n_sdr = 1
     for i in range(n_sdr):
         out["sdr"].append({"id": i, "dev": f"sdr{i}", "active": _active("sdr", i)})
     return out

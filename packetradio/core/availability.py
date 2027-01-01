@@ -10,6 +10,18 @@ import shutil
 _HW_CACHE = {"t": 0.0, "v": None}
 
 
+def set_iface(cfg: dict, kind: str, active: bool) -> bool:
+    """Attiva/disattiva un'interfaccia (audio|rnode|gps|sdr) nel profilo."""
+    if kind not in ("audio", "rnode", "gps", "sdr"):
+        return False
+    ic = cfg.setdefault("interfaces", {})
+    if not isinstance(ic, dict):
+        ic = {}
+        cfg["interfaces"] = ic
+    ic[kind] = bool(active)
+    return True
+
+
 def hw_cached(ttl: float = 30.0) -> dict:
     """Come hw() ma con cache (evita udevadm a ogni refresh)."""
     import time
@@ -68,6 +80,9 @@ def actions(cfg: dict) -> dict:
     from . import process as P, sdr as _sdr, status as S
     st = S.collect(cfg)
     h = hw()
+    ic = cfg.get("interfaces", {}) if isinstance(cfg.get("interfaces"), dict) else {}
+    for _k in ("audio", "rnode", "gps", "sdr"):
+        h[_k] = bool(h[_k] and ic.get(_k, True))
     dw = st["direwolf"]["running"]
     sc_app = None
     for name in ("fldigi", "js8call", "wsjtx", "freedv", "qsstv", "flmsg"):

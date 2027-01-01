@@ -108,6 +108,7 @@ DEFAULTS: dict = {
         {"name": "LoRa APRS", "type": "lora-aprs", "host": "192.168.1.186",
          "protocol": "kiss-tcp", "port": 8001, "web_port": 80},
     ],
+    "interfaces": {"audio": True, "rnode": True, "gps": True, "sdr": True},
     "map_port": 8088,
 }
 

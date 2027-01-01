@@ -139,6 +139,25 @@ def actions(cfg: dict) -> dict:
     return res
 
 
+def selected(cfg: dict, kind: str) -> int:
+    """Indice dell'istanza d'interfaccia selezionata nel profilo (default 0)."""
+    try:
+        return int(cfg.get("iface_sel", {}).get(kind, 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def selected_dev(cfg: dict, kind: str):
+    """Device dell'istanza selezionata (es. plughw per audio, 'sdrN' per sdr)."""
+    lst = enumerate_ifaces(cfg).get(kind) or []
+    if not lst:
+        return None
+    i = selected(cfg, kind)
+    if not (0 <= i < len(lst)):
+        i = 0
+    return lst[i].get("dev")
+
+
 def enumerate_ifaces(cfg: dict) -> dict:
     """Istanze di interfaccia rilevate (multi-interfaccia: più audio/SDR) con flag `active`."""
     from . import gps as _gps, hardware, rnode as _rnode

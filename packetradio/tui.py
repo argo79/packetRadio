@@ -188,6 +188,8 @@ def main() -> int:
                         yield Button("IF RNODE", id="if-rnode")
                         yield Button("IF GPS", id="if-gps")
                         yield Button("IF SDR", id="if-sdr")
+                        yield Button("AUDIO▶", id="sel-audio")
+                        yield Button("SDR▶", id="sel-sdr")
                     yield Static(i18n.t("grp.radio"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("RNODE INFO", id="rnode-info")
@@ -667,6 +669,19 @@ def main() -> int:
                 self.lines = self.tail.last_lines(200)
                 self._render_monitor()
                 self.notify(f"monitor: {self.mon_src}")
+            elif bid.startswith("sel-"):
+                from .core import availability as _av2
+                kind = bid[4:]
+                lst = _av2.enumerate_ifaces(self.cfg).get(kind) or []
+                n = len(lst) or 1
+                cur = _av2.selected(self.cfg, kind)
+                nxt = (cur + 1) % n
+                self.cfg.setdefault("iface_sel", {})[kind] = nxt
+                try:
+                    C.save_config(self.cfg)
+                except Exception:  # noqa: BLE001
+                    pass
+                self.notify(f"{kind}: istanza {nxt} ({lst[nxt].get('dev') if lst else '-'})")
             elif bid.startswith("if-"):
                 from .core import availability as _av2
                 kind = bid[3:]

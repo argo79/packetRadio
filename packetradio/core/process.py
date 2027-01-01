@@ -111,6 +111,14 @@ def start_direwolf(cfg: dict, mode: str | None = None, instance: int = 0,
         raise RuntimeError("direwolf non installato (esegui setup_packet.sh)")
     if mode is None:
         mode = "aprs" if cfg["aprs"].get("enabled") else "2400"
+    if audio is None:
+        try:
+            from . import availability as _av
+            sel = _av.selected_dev(cfg, "audio")
+            if sel and sel != cfg.get("audio", {}).get("device"):
+                audio = sel
+        except Exception:  # noqa: BLE001
+            pass
     from .gen import targets
     t = targets()
     conf = {"aprs": t["direwolf"], "2400": t["direwolf2400"],

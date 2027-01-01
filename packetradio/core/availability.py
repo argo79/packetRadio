@@ -4,6 +4,7 @@ Ordine logico: RILEVA (hardware) -> GESTISCI (avvia/ferma) -> USA (app/servizi).
 """
 from __future__ import annotations
 
+import re
 import shutil
 
 
@@ -80,9 +81,6 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     from . import process as P, sdr as _sdr, status as S
     st = st or S.collect(cfg)
     h = hw()
-    ic = cfg.get("interfaces", {}) if isinstance(cfg.get("interfaces"), dict) else {}
-    for _k in ("audio", "rnode", "gps", "sdr"):
-        h[_k] = bool(h[_k] and ic.get(_k, True))
     dw = st["direwolf"]["running"]
     pat_run = bool(st["pat"]["running"])
     rnsd_run = bool(st["rnsd"]["running"])
@@ -104,7 +102,7 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
                   "reason": "" if avail else reason}
 
     # --- Direwolf (scheda audio) ---
-    for mode in ("dw_aprs", "dw_tnc1200", "dw_2400"):
+    for mode in ("dw_aprs", "dw_tnc1200", "dw_2400", "dw_tnc2400"):
         if not h["audio"]:
             put(mode, False, "nessuna scheda audio")
         elif sc_app:
@@ -172,6 +170,7 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
 BUTTON_ACTIONS: dict = {
     # Direwolf
     "dw-aprs": "dw_aprs", "dw-tnc1200": "dw_tnc1200", "dw-2400": "dw_2400",
+    "dw-tnc2400": "dw_tnc2400",
     "stop-direwolf": "dw_stop",
     # Winlink / Pat
     "start-pat": "pat", "stop-pat": "pat_stop",
@@ -271,8 +270,6 @@ def enumerate_ifaces(cfg: dict) -> dict:
         n_sdr = sum(1 for ln in usb.splitlines() if "0bda:283" in ln)
     except Exception:  # noqa: BLE001
         n_sdr = 1 if h["sdr"] else 0
-    if n_sdr == 0 and h["sdr"]:
-        n_sdr = 1
     for i in range(n_sdr):
         out["sdr"].append({"id": i, "dev": f"sdr{i}", "active": _active("sdr", i)})
     # periferiche di rete (devices): stessa logica interfacce (aprs/reticulum/adsb/rnode)
@@ -308,22 +305,37 @@ def ifaces_cached(cfg: dict, ttl: float = 30.0) -> dict:
     return _IF_CACHE["v"]
 
 
-def interface_states(cfg: dict, st: dict | None = None) -> dict:
-    """Stato delle INTERFACCE (audio/rnode/gps/sdr).
+def _sdr_entries() -> list:
+    """Dongle SDR da `lsusb` (0bda:283x): ``[{'vidpid','desc'}]``."""
+    import subprocess
+    try:
+        out = subprocess.run(["lsusb"], capture_output=True, text=True, timeout=3).stdout or ""
+    except (OSError, subprocess.SubprocessError):
+        return []
+    res = []
+    for line in out.splitlines():
+        m = re.search(r"ID\s+([0-9a-f]{4}:[0-9a-f]{4})\s+(.*)$", line, re.I)
+        if m and m.group(1).lower().startswith("0bda:283"):
+            res.append({"vidpid": m.group(1).lower(), "desc": m.group(2).strip()})
+    return res
 
-    Due concetti distinti:
-      - ``on``      = **permesso d'uso** (interfaccia abilitata nel profilo: i tool possono usarla)
-      - ``running`` = **in uso adesso** (audio <- Direwolf o un modo digitale; gps <- gpsd;
-        sdr <- un'app SDR; rnode <- rnsd attivo con un RNode presente)
 
-    ``state`` per il pulsante IF: ``active`` (verde = abilitata) quando presente e ``on``;
-    ``ready`` (bordo = rilevata ma esclusa) quando presente ma non ``on``; ``absent`` (grigio).
-    ``label`` = nome device leggibile (es. ``Digirig [plughw:1,0]``).
+def iface_devices(cfg: dict, st: dict | None = None) -> dict:
+    """Hardware per interfaccia: **istanze con nome esatto** + selezione + in uso.
+
+    Ritorna ``{kind: {"instances": [{"label","dev","name"}], "selected": i,
+    "present": bool, "running": bool, "count": int}}`` per audio/rnode/gps/sdr.
+    Le label riportano l'hardware reale: audio -> ``Digirig [plughw:1,0]`` / ``<scheda> [plughw:…]``;
+    rnode/gps -> ``/dev/ttyACM0 (10c4:ea60)``; sdr -> ``0bda:2838 Realtek …``.
     """
-    from . import sdr as _sdr, status as S
+    from . import hardware, sdr as _sdr, status as S
     st = st or S.collect(cfg)
     ifs = ifaces_cached(cfg) or {}
-    ic = cfg.get("interfaces", {}) if isinstance(cfg.get("interfaces"), dict) else {}
+    try:
+        usb = hardware.usb_tty_map()
+    except Exception:  # noqa: BLE001
+        usb = {}
+    sdrs = _sdr_entries()
     dw = bool(st["direwolf"]["running"])
     sc_app = None
     for name in ("fldigi", "js8call", "wsjtx", "freedv", "qsstv", "flmsg"):
@@ -335,32 +347,22 @@ def interface_states(cfg: dict, st: dict | None = None) -> dict:
     except Exception:  # noqa: BLE001
         sdr_app = None
 
-    def pick(kind):
-        lst = ifs.get(kind) or []
-        if not lst:
-            return None
-        i = selected(cfg, kind)
-        if not (0 <= i < len(lst)):
-            i = 0
-        return lst[i]
-
-    def label_of(kind):
-        item = pick(kind)
-        if not item:
-            return ""
+    def label(kind, item, i):
         dev = str(item.get("dev") or "")
         nm = str(item.get("name") or "")
         if kind == "audio":
             if item.get("digirig"):
                 return f"Digirig [{dev}]"
             return f"{nm} [{dev}]" if nm else dev
+        if kind in ("rnode", "gps"):
+            vp = usb.get(dev) or ""
+            return f"{dev} ({vp})" if vp else dev
         if kind == "sdr":
-            return f"dongle {int(item.get('id', 0)) + 1} ({dev})"
-        if kind == "rnode":
-            return f"{nm} [{dev}]" if nm and nm != dev else dev
+            e = sdrs[i] if i < len(sdrs) else None
+            return f"{e['vidpid']} {e['desc']}" if e else dev
         return dev
 
-    busy_map = {
+    busy = {
         "audio": dw or bool(sc_app),
         "rnode": bool(st["rnsd"]["running"]) and bool(ifs.get("rnode")),
         "gps": bool(st["gpsd"]["running"]),
@@ -368,13 +370,15 @@ def interface_states(cfg: dict, st: dict | None = None) -> dict:
     }
     out = {}
     for kind in ("audio", "rnode", "gps", "sdr"):
-        present = bool(ifs.get(kind))
-        on = bool(ic.get(kind, True))
-        out[kind] = {"present": present, "on": on,
-                     "running": bool(busy_map.get(kind)) and on,
-                     "state": "active" if (present and on) else
-                              ("ready" if present else "absent"),
-                     "label": label_of(kind), "count": len(ifs.get(kind) or [])}
+        lst = ifs.get(kind) or []
+        inst = [{"label": label(kind, item, i), "dev": str(item.get("dev") or ""),
+                 "name": str(item.get("name") or "")} for i, item in enumerate(lst)]
+        sel = selected(cfg, kind)
+        if inst and not (0 <= sel < len(inst)):
+            sel = 0
+        out[kind] = {"instances": inst, "selected": sel if inst else 0,
+                     "present": bool(inst), "running": bool(busy.get(kind)),
+                     "count": len(inst)}
     return out
 
 

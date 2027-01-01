@@ -238,25 +238,27 @@ TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**
 ## TUI (Textual) — layout futuristico
 
 Header + **status strip** a due righe distinte:
-- `IFACE audio ● rnode ● gps ○ sdr ○` → **permessi**: ● abilitata · ○ esclusa · – assente
+- `IFACE audio ○ rnode ○ gps ● sdr –` → **hardware**: ● in uso · ○ presente · – assente
 - `SERV dw ● pat ○ gpsd ● …` → **servizi**: ● in esecuzione · ○ pronto · – assente
 (+ riga `APRS igate/beacon_rf/digipeat`)
 
 4 tab (**INTERFACCE**, **TOOLS**, **MONITOR**, **CONFIGURAZIONE**):
-- **INTERFACCE** (prima si **rileva**, poi si dà il **permesso**, poi si **usa**):
+- **INTERFACCE** (prima si **rileva**, poi si sceglie l'**istanza**, poi si usa):
   1. **RILEVA (hardware PC · dispositivi LAN/WiFi)** — **RILEVA** (audio/CM108/RNode/GPS/SDR)
-     e **SCAN RETE** (dispositivi in LAN/WiFi) — in alto, solo scoperta;
-  2. **INTERFACCE — verde = abilitata (permesso ai tool)** — **IF AUDIO · IF RNODE · IF GPS ·
-     IF SDR**: verde = abilitata, **bordo/neutro** = rilevata ma **esclusa** (i tool che la
-     richiedono diventano grigi), grigio = assente; etichetta `IF <X> OFF` quando esclusa.
-     Sotto: **nomi device** (`AUDIO: Digirig [plughw:1,0] · RNODE: /dev/ttyACM0 · GPS: … ·
-     SDR: dongle 1 (sdr0)`) e i pulsanti **AUDIO: <nome> ▸ / SDR: <nome> ▸** (ciclo istanza);
-  3. **RADIO · MODEM (Direwolf) · RNode** — **DW APRS 1200 · DW 2400 · DW TNC 1200 · DW STOP**
-     (il modem sta qui, non in TOOLS), **RNODE INFO · TNC MODE · NORMAL**, **WF SCAN** ·
-     **RN WIFI ON · RN WIFI OFF**;
-  4. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE** (cliccabili con scheda/PTT presenti);
-  5. **GPS** — **GPS STATUS · GPSD START · GPSD STOP · CGPS**;
-  6. **RETE · dispositivi** — **NET · MAPPA · IMP MAPPA** (SCAN RETE è in alto).
+     e **SCAN RETE** (dispositivi LAN/WiFi) — in alto, solo scoperta;
+  2. **AUDIO** — un pulsante per scheda con **hardware esatto**: `AUDIO 1: Digirig [plughw:1,0]`,
+     `AUDIO 2: <scheda> [plughw:2,0]`; click = **seleziona** la scheda da usare (quella in uso
+     è verde); se nessuna → header `AUDIO · assente`;
+  3. **DIREWOLF — modem** — **una riga**: **DW 1200 · DW 2400 · DW TNC 1200 · DW TNC 2400**
+     (+ **DW STOP**). `TNC 1200/2400` = KISS puro senza APRS, per `tncattach`;
+  4. **RNODE** — hardware esatto se collegato: `RNODE · /dev/ttyACM0 (303a:1001)` (tty + VID:PID)
+     + **RNODE INFO · TNC MODE · NORMAL · WF SCAN · RN WIFI ON/OFF**;
+  5. **GPS** — hardware esatto: `GPS · /dev/ttyACM1 (1546:01a7)` + **GPS STATUS · GPSD START ·
+     GPSD STOP · CGPS**;
+  6. **SDR** — un pulsante per dongle con **VID:PID + descrizione** (`0bda:2838 Realtek …`),
+     click = seleziona; se nessun dongle → header `SDR · assente`;
+  7. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE**;
+  8. **RETE · dispositivi** — **NET · MAPPA · IMP MAPPA** (SCAN RETE è in alto).
 - **TOOLS** in **due colonne** dentro un contenitore **scrollabile** (`#toolsscroll`):
   sinistra = WINLINK · RETICULUM · APRS (**IGATE · BEACON RF · DIGIPEAT**, ognuno con il suo
   pallino, + YAAC); destra = PACKET IP · MODI DIGITALI · SDR · EMERGENZA (APRS POS/SOS).
@@ -447,28 +449,26 @@ packetradio gen --overwrite                               # applica (con backup)
   come `minNativeZoom`/`maxNativeZoom` (Leaflet scala l'ultimo livello: con tilemaker
   `maxzoom 14`, zoomando oltre si ingrandisce il livello 14 invece di una pagina vuota).
 
-## Disponibilità pulsanti (v0.2.7) — unica fonte di verità
+## Disponibilità pulsanti (v0.2.8) — unica fonte di verità
 
 `core/availability.py`:
 - `actions(cfg, st=None)` → per **ogni** azione uno stato `absent` (disabilitato) /
   `ready` (cliccabile) / `active` (cliccabile + verde).
-- `interface_states(cfg, st=None)` → per le **interfacce** (audio/rnode/gps/sdr):
-  `present` (hardware), `on` (**permesso** nel profilo), `running` (**in uso adesso**) e
-  `label` (nome device: `Digirig [plughw:1,0]`, `/dev/ttyACM0`, `dongle 1 (sdr0)`).
+- `iface_devices(cfg, st=None)` → **hardware per interfaccia**: `instances` (una per
+  scheda/dongle/porta con **label esatta**: `Digirig [plughw:1,0]`, `/dev/ttyACM0 (303a:1001)`,
+  `/dev/ttyACM1 (1546:01a7)`, `0bda:2838 Realtek …`), `selected` (istanza scelta, `iface_sel`),
+  `present`, `running` (in uso).
 - `BUTTON_ACTIONS` = tabella condivisa **id pulsante → chiave azione** (TUI); la GUI usa le
   stesse chiavi come `akey`.
 
-**Due concetti distinti:**
-- **INTERFACCIA abilitata** (`on`, verde sul pulsante IF) = **permesso ai tool** di usarla.
-  Se la escludi (`IF <X> OFF`) i tool che la richiedono diventano **grigi** (es. GPS OFF →
-  GPSD START/STOP, CGPS, XGPS disabilitati: CGPS è un client di gpsd → niente satelliti).
-- **SERVIZIO attivo** (`active`, verde sul pulsante di avvio + pallino ●) = **in esecuzione**
-  (gpsd gira, Direwolf gira, …). È riportato dalla riga `SERV …` della status strip.
+Non ci sono più toggle "permesso" (`IF …`): l'hardware **presente è utilizzabile**; si sceglie
+soltanto **quale istanza** usare (AUDIO n / SDR n → `iface_sel`). Le vecchie chiavi
+`interfaces.*` restano nel profilo ma non vengono più usate.
 
 Regole:
-- **Start** (`dw_*`, `pat`, `rnsd`, `yaac`, app soundcard, SDR, `rnode_*`, `gpsd`, `ax25`,
-  `tncattach`, APRS `igate`/`beacon_rf`/`digipeat`): disponibili se hardware/precondizioni
-  ok; `active` (verde) quando il servizio gira.
+- **Start** (`dw_aprs`/`dw_2400`/`dw_tnc1200`/`dw_tnc2400`, `pat`, `rnsd`, `yaac`, app
+  soundcard, SDR, `rnode_*`, `gpsd`, `ax25`, `tncattach`, APRS `igate`/`beacon_rf`/`digipeat`):
+  disponibili se hardware/precondizioni ok; `active` (verde) quando il servizio gira.
 - **STOP / DOWN** (`dw_stop`, `pat_stop`, `rnsd_stop`, `yaac_stop`, `rtl433_stop`,
   `dump1090_stop`, `gpsd_stop`, `ax25_down`, `tncattach_down`): cliccabili **solo se il
   servizio è attivo** (restano neutri: il verde resta sull'avvio).
@@ -477,16 +477,14 @@ Regole:
   `winlink_ics213` con Direwolf attivo; `rnode_info` / `rnode_wifi_off` con RNode presente.
 - **Test audio/PTT**: `ptt_test` e `tone_test` cliccabili con scheda/PTT presenti (CM108)
   **anche con Direwolf attivo**; `ptt_off` sempre disponibile (sblocco d'emergenza).
-- **Interfacce** (`interface_states`): pulsante IF **verde = abilitata** (presente + `on`),
-  **bordo/neutro = esclusa** (presente ma `on=false`), **grigio = assente**. `running`
-  (in uso: audio ← Direwolf/modo digitale; gps ← gpsd; sdr ← app SDR; rnode ← rnsd con RNode)
-  è mostrato nella riga `IFACE` solo come informazione (non cambia il colore del IF).
+- **Interfacce** (`iface_devices`): pulsanti `AUDIO n` / `SDR n` con l'hardware esatto;
+  verde = istanza **selezionata**; `RNODE`/`GPS` mostrano **tty + VID:PID** (o `assente`).
 - **Sempre attivi**: RILEVA, SCAN RETE, WF SCAN, MAPPA, IMP MAPPA, NET, CONTATTI,
   monitor (PAUSA/CLEAR/sorgenti), STAZ/STAZ AUTO, APRS POS/SOS (emergenza), GPS STATUS.
 
 **Come si leggono i 3 stati nella TUI** (classi CSS `b-on` / `b-ready` / `:disabled`):
-- **verde pieno** (`b-on`) = per i **servizi** in esecuzione / per le **interfacce** abilitate;
-- **neutro/bordo** (`b-ready`) = disponibile/cliccabile (interfaccia esclusa, tool pronto);
+- **verde pieno** (`b-on`) = servizio in esecuzione / istanza selezionata;
+- **neutro** (`b-ready`) = disponibile/cliccabile;
 - **grigio scuro** (`:disabled`) = assente/non cliccabile.
 Il **focus** (click) **non cambia il colore**: Textual di default usa `text-style: reverse`
 sul focus → qui è forzato a `bold` con `background-tint: transparent`. Per i servizi in

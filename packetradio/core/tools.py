@@ -7,6 +7,8 @@ from . import process
 DIREWOLF_MODES = {
     "aprs": "APRS 1200 (iGate)",
     "2400": "Packet 2400 (QPSK, no APRS)",
+    "tnc1200": "TNC 1200 (KISS puro, no APRS)",
+    "tnc2400": "TNC 2400 (KISS puro, QPSK, per tncattach)",
 }
 
 TOOLS = [

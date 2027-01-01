@@ -164,6 +164,7 @@ def start_direwolf(cfg: dict, mode: str | None = None, instance: int | None = No
     from .gen import targets
     t = targets()
     conf = {"aprs": t["direwolf"], "2400": t["direwolf2400"],
+            "tnc2400": t["direwolf2400"],          # TNC 2400 = packet 2400 puro KISS
             "tnc1200": t["direwolf1200"]}.get(mode, t["direwolf"])
     if not Path(conf).is_file():
         raise RuntimeError(f"config Direwolf mancante: {conf} (avvia packetradio-tui/gui o 'packetradio sync')")

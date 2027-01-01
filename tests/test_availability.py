@@ -2,7 +2,7 @@
 import unittest
 from unittest import mock
 
-from packetradio.core import availability, config as C, sdr, status
+from packetradio.core import availability, config as C, hardware, sdr, status
 
 CFG = C.deep_merge(C.DEFAULTS, {})
 
@@ -137,8 +137,8 @@ class TestAvailabilityControlli(unittest.TestCase):
         self.assertEqual(a["pat_connect"]["state"], "ready")
 
 
-class TestInterfaceStates(unittest.TestCase):
-    """INTERFACCE: verde (=active) solo se realmente in uso; nomi device esposti."""
+class TestIfaceDevices(unittest.TestCase):
+    """Hardware per interfaccia: istanze con nome esatto (audio/rnode/gps/sdr) + in uso."""
 
     IFS = {
         "audio": [{"id": 0, "dev": "plughw:1,0", "name": "USB Audio", "digirig": True},
@@ -147,63 +147,66 @@ class TestInterfaceStates(unittest.TestCase):
         "gps": [{"id": 0, "dev": "/dev/ttyACM1", "name": None}],
         "sdr": [{"id": 0, "dev": "sdr0", "name": None}],
     }
+    USB = {"/dev/ttyACM0": "10c4:ea60", "/dev/ttyACM1": "1546:01a9"}
+    SDRS = [{"vidpid": "0bda:2838", "desc": "Realtek RTL2838 DVB-T"}]
 
-    def states(self, ifaces=None, cfg=None, sc=False, sdr_app=None, **kw):
+    def devs(self, ifaces=None, cfg=None, sc=False, sdr_app=None, **kw):
         st = _st(**kw)
         with mock.patch.object(availability, "ifaces_cached",
                                return_value=self.IFS if ifaces is None else ifaces), \
+                mock.patch.object(hardware, "usb_tty_map", return_value=self.USB), \
+                mock.patch.object(availability, "_sdr_entries", return_value=self.SDRS), \
                 mock.patch.object(status, "collect", return_value=st), \
                 mock.patch.object(availability, "_running_x",
                                   side_effect=lambda n: bool(sc and n == "fldigi")), \
                 mock.patch.object(sdr, "sdr_user", return_value=sdr_app):
-            return availability.interface_states(cfg or CFG, st=st)
+            return availability.iface_devices(cfg or CFG, st=st)
 
-    def test_abilitata_verde_ma_non_in_uso(self):
-        # presente + permesso ON -> pulsante verde (abilitata), ma non "in uso"
-        s = self.states()
-        for k in ("audio", "rnode", "gps", "sdr"):
-            self.assertTrue(s[k]["present"], k)
-            self.assertTrue(s[k]["on"], k)
-            self.assertFalse(s[k]["running"], k)
-            self.assertEqual(s[k]["state"], "active", k)
+    def test_label_hardware_esatto(self):
+        d = self.devs()
+        self.assertEqual(d["audio"]["instances"][0]["label"], "Digirig [plughw:1,0]")
+        self.assertEqual(d["audio"]["instances"][1]["label"], "Onboard [plughw:2,0]")
+        self.assertEqual(d["rnode"]["instances"][0]["label"], "/dev/ttyACM0 (10c4:ea60)")
+        self.assertEqual(d["gps"]["instances"][0]["label"], "/dev/ttyACM1 (1546:01a9)")
+        self.assertEqual(d["sdr"]["instances"][0]["label"],
+                         "0bda:2838 Realtek RTL2838 DVB-T")
+        self.assertEqual(d["audio"]["count"], 2)
 
-    def test_esclusa_bordo(self):
-        # presente ma permesso OFF -> bordo (neutro), tool bloccati
-        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False}})
-        s = self.states(cfg=cfg, dw=True)
-        self.assertFalse(s["audio"]["on"])
-        self.assertFalse(s["audio"]["running"])
-        self.assertEqual(s["audio"]["state"], "ready")
-
-    def test_in_uso_audio(self):
-        self.assertTrue(self.states(dw=True)["audio"]["running"])
-        self.assertTrue(self.states(sc=True)["audio"]["running"])
-
-    def test_in_uso_gps_sdr(self):
-        self.assertTrue(self.states(gpsd=True)["gps"]["running"])
-        self.assertTrue(self.states(sdr_app="rtl_433")["sdr"]["running"])
-
-    def test_in_uso_rnode_solo_con_rnsd_e_presente(self):
-        self.assertTrue(self.states(rnsd=True)["rnode"]["running"])
-        self.assertFalse(
-            self.states(ifaces=dict(self.IFS, rnode=[]), rnsd=True)["rnode"]["running"])
-
-    def test_assente_e_grigio(self):
-        s = self.states(ifaces={"audio": [], "rnode": [], "gps": [], "sdr": []})
-        for k in ("audio", "rnode", "gps", "sdr"):
-            self.assertEqual(s[k]["state"], "absent", k)
-            self.assertEqual(s[k]["label"], "", k)
-            self.assertFalse(s[k]["running"], k)
-
-    def test_nomi_device(self):
-        s = self.states()
-        self.assertEqual(s["audio"]["label"], "Digirig [plughw:1,0]")   # digirig riconosciuto
-        self.assertEqual(s["sdr"]["label"], "dongle 1 (sdr0)")
-        self.assertEqual(s["gps"]["label"], "/dev/ttyACM1")
-        self.assertEqual(s["audio"]["count"], 2)
-        # seconda scheda selezionata -> nome della seconda
+    def test_selezione_istanza(self):
+        d = self.devs()
+        self.assertEqual(d["audio"]["selected"], 0)
         cfg = C.deep_merge(C.DEFAULTS, {"iface_sel": {"audio": 1}})
-        self.assertEqual(self.states(cfg=cfg)["audio"]["label"], "Onboard [plughw:2,0]")
+        self.assertEqual(self.devs(cfg=cfg)["audio"]["selected"], 1)
+
+    def test_in_uso(self):
+        self.assertTrue(self.devs(dw=True)["audio"]["running"])
+        self.assertTrue(self.devs(sc=True)["audio"]["running"])
+        self.assertTrue(self.devs(gpsd=True)["gps"]["running"])
+        self.assertTrue(self.devs(sdr_app="rtl_433")["sdr"]["running"])
+        self.assertTrue(self.devs(rnsd=True)["rnode"]["running"])
+        self.assertFalse(self.devs()["audio"]["running"])
+
+    def test_rnode_in_uso_solo_con_rnsd_e_presente(self):
+        self.assertFalse(
+            self.devs(ifaces=dict(self.IFS, rnode=[]), rnsd=True)["rnode"]["running"])
+
+    def test_assente(self):
+        d = self.devs(ifaces={"audio": [], "rnode": [], "gps": [], "sdr": []})
+        for k in ("audio", "rnode", "gps", "sdr"):
+            self.assertFalse(d[k]["present"], k)
+            self.assertEqual(d[k]["instances"], [], k)
+            self.assertFalse(d[k]["running"], k)
+
+    def test_vidpid_assente_fallback_dev(self):
+        with mock.patch.object(availability, "ifaces_cached", return_value=self.IFS), \
+                mock.patch.object(hardware, "usb_tty_map", return_value={}), \
+                mock.patch.object(availability, "_sdr_entries", return_value=[]), \
+                mock.patch.object(status, "collect", return_value=_st()), \
+                mock.patch.object(availability, "_running_x", return_value=False), \
+                mock.patch.object(sdr, "sdr_user", return_value=None):
+            d = availability.iface_devices(CFG, st=_st())
+        self.assertEqual(d["rnode"]["instances"][0]["label"], "/dev/ttyACM0")
+        self.assertEqual(d["sdr"]["instances"][0]["label"], "sdr0")
 
 
 if __name__ == "__main__":

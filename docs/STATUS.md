@@ -45,13 +45,12 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   il focus NON cambia colore (Textual usava `text-style: reverse` sul focus -> ora `bold` + tint
   transparent). PTT TEST resta cliccabile anche con Direwolf attivo (usa il PTT, non la scheda);
   TONE resta bloccato se Direwolf occupa la scheda audio.
-- **UI v0.2.7 (modello a 2 livelli)**: `interface_states()` -> `present`, `on` (**permesso**),
-  `running` (**in uso**), `label` (nome device). **IF verde = abilitata** (permesso ai tool),
-  bordo = esclusa (tool grigi), grigio = assente; etichetta `IF X OFF`. Strip a 2 righe:
-  `IFACE` = permessi (●/○/–), `SERV` = servizi in esecuzione. Prima riga INTERFACCE =
-  **RILEVA + SCAN RETE**. Selettori con nome (`AUDIO: Digirig [plughw:1,0] ▸`).
-  Direwolf 1200/2400/TNC in INTERFACCE, APRS IGATE/BEACON RF/DIGIPEAT in TOOLS. TONE e PTT TEST
-  cliccabili con scheda/PTT presenti; `CGPS/XGPS` seguono il permesso GPS (`gpsd`).
+- **UI v0.2.8**: niente piu' toggle "IF/permesso" (l'hardware presente e' usabile); `iface_devices()`
+  elenca le **istanze con hardware esatto** (AUDIO n: `Digirig [plughw:1,0]`; SDR n: `0bda:2838 Realtek…`;
+  RNODE `tty (VID:PID)`; GPS `tty (VID:PID)`), click = seleziona (`iface_sel`). Riga unica DIREWOLF:
+  DW 1200 / 2400 / **TNC 1200** / **TNC 2400** (+ STOP; `tnc2400` = packet2400 puro KISS per tncattach).
+  Prima riga INTERFACCE = RILEVA + SCAN RETE. Strip: `IFACE` (● in uso/○ presente/– assente) e
+  `SERV` (● gira). Segnalazione `AUDIO · assente` / `SDR · assente` se nessun device.
 - **RETE / NET unificato (v0.2.5)**: `network.scan()` cerca anche **SDR in ascolto** (rtl_tcp :1234,
   spyserver :5555) e radio su **KISS :8001 / AGWPE :8000** (identify: direwolf 8000+8001, kiss-tnc,
   agwpe, lora-aprs, rtl-tcp, spyserver, adsb, rnode-wifi, reticulum-tcp) con cache 15s;
@@ -73,7 +72,7 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
 ## Test / smoke
 ```
 python3 -m compileall -q packetradio
-python3 -m unittest discover -s tests          # 105 test
+python3 -m unittest discover -s tests          # 104 test
  timeout 6 python3 -m packetradio gui           # rc 124 = ok
 timeout 8 script -qc 'packetradio-tui' /dev/null  # nessun Traceback
 ```

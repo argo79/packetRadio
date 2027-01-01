@@ -169,7 +169,7 @@ def main() -> int:
         return fr
 
     AVAIL_BTNS: list = []
-    IF_BTNS: dict = {}
+    IF_BTNS: dict = {"audio": [], "sdr": []}
 
     def small_btn(parent, text, cmd, fg=T.FG, akey=None):
         row = getattr(parent, "btnrow", parent)
@@ -190,7 +190,7 @@ def main() -> int:
             from .core import availability as _av, status as _st
             st = _st.collect(cfg)
             acts = _av.actions(cfg, st=st)
-            ifs = _av.interface_states(cfg, st=st)
+            devs = _av.iface_devices(cfg, st=st)
         except Exception:  # noqa: BLE001
             return
         for btn, key, base in AVAIL_BTNS:
@@ -208,17 +208,22 @@ def main() -> int:
             except Exception:  # noqa: BLE001
                 pass
         try:
-            names = {"audio": "AUDIO", "rnode": "RNODE", "gps": "GPS", "sdr": "SDR"}
-            for kind, b in IF_BTNS.items():
-                stt = ifs.get(kind) or {}
-                s = stt.get("state", "absent")
-                txt = f"IF {names[kind]}" + ("" if stt.get("on", True) else " OFF")
-                if s == "absent":
-                    b.configure(state="disabled", text=txt, fg=T.DIM, bg=T.PANEL)
-                elif s == "active":
-                    b.configure(state="normal", text=txt, fg=T.BG, bg=T.FG)
-                else:
-                    b.configure(state="normal", text=txt, fg=T.FG, bg=T.PANEL)
+            for kind, tag in (("audio", "AUDIO"), ("sdr", "SDR")):
+                d = devs.get(kind) or {}
+                inst = d.get("instances") or []
+                sel = int(d.get("selected") or 0)
+                for i, b in enumerate(IF_BTNS.get(kind) or []):
+                    if i < len(inst):
+                        txt = f"{tag} {i + 1}: {inst[i].get('label') or '–'}"
+                        if i == sel:
+                            b.configure(state="normal", text=txt, fg=T.BG, bg=T.FG)
+                        else:
+                            b.configure(state="normal", text=txt, fg=T.FG, bg=T.PANEL)
+                        if not b.winfo_ismapped():
+                            b.pack(side="left", padx=(0, 6))
+                    else:
+                        if b.winfo_ismapped():
+                            b.pack_forget()
         except Exception:  # noqa: BLE001
             pass
 
@@ -557,44 +562,26 @@ def main() -> int:
         row.pack(fill="x", padx=6, pady=4)
         return row
 
-    def _toggle_iface(kind: str) -> str:
-        from .core import availability as _av
-        ic = cfg.setdefault("interfaces", {})
-        on = bool(ic.get(kind, True))
-        _av.set_iface(cfg, kind, not on)
+    def _select_iface(kind: str, i: int) -> str:
+        cfg.setdefault("iface_sel", {})[kind] = int(i)
         C.save_config(cfg)
         try:
             root.after(0, lambda: _apply_avail(True))
         except Exception:  # noqa: BLE001
             pass
-        return f"interfaccia {kind}: {'ON' if not on else 'OFF'}"
+        return f"{kind}: istanza {int(i) + 1} selezionata"
 
-    def _cycle_iface(kind: str) -> str:
-        from .core import availability as _av
-        lst = _av.enumerate_ifaces(cfg).get(kind) or []
-        n = len(lst) or 1
-        cur = _av.selected(cfg, kind)
-        nxt = (cur + 1) % n
-        cfg.setdefault("iface_sel", {})[kind] = nxt
-        C.save_config(cfg)
-        try:
-            root.after(0, lambda: _apply_avail(True))
-        except Exception:
-            pass
-        return f"{kind}: istanza {nxt} ({lst[nxt].get('dev') if lst else '-'})"
+    for _kind, _tag in (("audio", "AUDIO"), ("sdr", "SDR")):
+        _row = pgroup(f"{_tag} — seleziona il device da usare")
+        for _i in range(4):
+            _b = tk.Button(_row, text=f"{_tag} {_i + 1}",
+                           command=lambda k=_kind, i=_i: act(_select_iface, k, i),
+                           bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG,
+                           **BTN)
+            _b.pack(side="left", padx=(0, 6))
+            IF_BTNS[_kind].append(_b)
 
-    if_bar = pgroup("INTERFACCE (attiva/disattiva)")
-    for _kind in ("audio", "rnode", "gps", "sdr"):
-        _b = tk.Button(if_bar, text=f"IF {_kind.upper()}", command=lambda k=_kind: act(_toggle_iface, k),
-                       bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG, **BTN)
-        _b.pack(side="left", padx=(0, 6))
-        IF_BTNS[_kind] = _b
-    for _kind in ("audio", "sdr"):
-        _cb = tk.Button(if_bar, text=f"{_kind.upper()}>", command=lambda k=_kind: act(_cycle_iface, k),
-                        bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG, **BTN)
-        _cb.pack(side="left", padx=(0, 6))
-
-    dw_bar = pgroup("RADIO · MODEM (Direwolf)")
+    dw_bar = pgroup("DIREWOLF — modem (usa l'audio selezionato)")
     cards["direwolf"] = tk.Label(dw_bar, text="Direwolf  ○", bg=T.PANEL, fg=T.DIM, font=T.SMALL)
     cards["direwolf"].pack(side="left", padx=(0, 10))
 
@@ -609,6 +596,7 @@ def main() -> int:
     dwbtn("DW STOP", lambda: act(process.stop, "direwolf"), T.ORANGE, "dw_stop")
     dwbtn("DW TNC 1200", lambda: act(process.start_direwolf, cfg, "tnc1200"), T.FG, "dw_tnc1200")
     dwbtn("DW 2400", lambda: act(process.start_direwolf, cfg, "2400"), T.FG, "dw_2400")
+    dwbtn("DW TNC 2400", lambda: act(process.start_direwolf, cfg, "tnc2400"), T.FG, "dw_tnc2400")
     dwbtn("DW APRS 1200", lambda: act(process.start_direwolf, cfg, "aprs"), T.FG, "dw_aprs")
 
     pbar2 = pgroup(t("grp.radio"))
@@ -1303,9 +1291,10 @@ def main() -> int:
         _apply_avail()
         try:
             from .core import availability as _av2
-            _ifs = _av2.interface_states(cfg)
-            _names = " · ".join(f"{k}={_ifs[k].get('label') or '-'}"
-                                for k in ("audio", "rnode", "gps", "sdr") if k in _ifs)
+            _devs = _av2.iface_devices(cfg, st=st)
+            _names = " · ".join(
+                f"{k}=" + (" ; ".join(i.get('label') or '?' for i in (_devs.get(k) or {}).get('instances') or []) or "assente")
+                for k in ("audio", "rnode", "gps", "sdr"))
         except Exception:  # noqa: BLE001
             _names = ""
         cur.configure(

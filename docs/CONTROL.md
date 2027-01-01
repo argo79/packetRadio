@@ -405,6 +405,11 @@ packetradio gen --overwrite                               # applica (con backup)
 - **Convenzione Y**: `MBTilesSource` supporta `tms` (spec) e `xyz` (tilemaker), con
   **auto-rilevamento** dai `bounds` del file e override per layer
   (`map_layers: [{"name": ..., "type": "mbtiles", "path": ..., "y_scheme": "xyz"}]`).
+- **bbox per tilemaker**: se il PBF non ha il bounding box nell'header (es. estratti con
+  `osmium extract`) il wrapper lo ricava da solo con `osmium fileinfo` (`header.boxes` →
+  `data.bbox`) e lo passa come `--bbox`; in alternativa `--bbox "minlon,minlat,maxlon,maxlat"`.
+  `osmium-tool` è opzionale (`sudo apt install osmium-tool`), utile anche per ritagliare
+  un estratto più piccolo: `osmium extract -b 12.35,41.80,12.65,42.00 -o roma.osm.pbf italy.osm.pbf`.
 - **Endpoint tile**: `/tiles/<layer>/<z>/<x>/<y>.(png|jpg|webp|pbf|mvt)`; `/meta.json`
   indica `vector: true` e l'URL `.pbf` per i layer vettoriali.
 

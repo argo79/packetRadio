@@ -496,13 +496,36 @@ def default_layer_name(path) -> str:
     return Path(path).stem
 
 
+def pbf_bbox(path):
+    """``minlon,minlat,maxlon,maxlat`` del PBF via ``osmium fileinfo`` (header o dati).
+
+    Serve a tilemaker quando il file non ha il bbox nell'header (es. estratti fatti
+    con ``osmium extract``). Ritorna None se osmium non c'e' o non trova nulla.
+    """
+    import subprocess
+    exe = shutil.which("osmium")
+    if not exe:
+        return None
+    for key in ("header.boxes", "data.bbox"):
+        try:
+            out = subprocess.run([exe, "fileinfo", "-e", "-g", key, str(path)],
+                                 capture_output=True, text=True, timeout=600).stdout or ""
+        except Exception:  # noqa: BLE001
+            continue
+        m = re.search(r"\(([-0-9.eE]+),([-0-9.eE]+),([-0-9.eE]+),([-0-9.eE]+)\)", out)
+        if m:
+            return ",".join(m.groups())
+    return None
+
+
 def convert_pbf(cfg: dict, pbf_path, name: str | None = None, config=None, process=None,
                 store: bool = True, threads: int | None = None, timeout: float | None = None,
-                progress=None, log_path=None) -> dict:
+                bbox: str | None = None, progress=None, log_path=None) -> dict:
     """Converte un ``.osm.pbf`` in ``maps/<name>.mbtiles`` **vettoriale** con tilemaker.
 
     ``store=True`` usa ``--store`` su disco (poca RAM, utile per estrazioni grandi);
-    ``log_path`` scrive l'output di tilemaker su file (per conversioni lunghe).
+    ``log_path`` scrive l'output di tilemaker su file (per conversioni lunghe);
+    ``bbox`` = ``minlon,minlat,maxlon,maxlat`` (auto da ``osmium`` se manca nell'header).
     """
     import subprocess
     src = Path(os.path.expanduser(str(pbf_path)))
@@ -523,6 +546,9 @@ def convert_pbf(cfg: dict, pbf_path, name: str | None = None, config=None, proce
     out = dest_dir / f"{name or default_layer_name(src)}.mbtiles"
     args = [exe, "--input", str(src), "--output", str(out),
             "--config", str(cpath), "--process", str(ppath)]
+    bb = bbox or pbf_bbox(src)
+    if bb:
+        args += ["--bbox", str(bb)]
     if threads:
         args += ["--threads", str(int(threads))]
     tmp_store = None
@@ -559,7 +585,7 @@ def convert_pbf(cfg: dict, pbf_path, name: str | None = None, config=None, proce
 
 
 def import_map(cfg: dict, src_path, name: str | None = None, progress=None,
-               log_path=None) -> dict:
+               log_path=None, bbox: str | None = None) -> dict:
     """Importa una mappa utente in ``maps/``.
 
     - ``*.osm.pbf`` / ``*.pbf`` → ``convert_pbf`` (tilemaker → MBTiles vettoriale);
@@ -583,7 +609,7 @@ def import_map(cfg: dict, src_path, name: str | None = None, progress=None,
                 "detail": f"mappa importata: {dest}"}
     if src.is_file() and low.endswith(".pbf"):
         return convert_pbf(cfg, src, name=name or default_layer_name(src),
-                           progress=progress, log_path=log_path)
+                           bbox=bbox, progress=progress, log_path=log_path)
     if src.is_dir():
         if not _is_xyz_dir(src):
             return {"ok": False, "detail": "cartella senza tile {z}/{x}/{y}.png"}

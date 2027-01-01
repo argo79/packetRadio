@@ -463,9 +463,11 @@ def cmd_map(args, cfg) -> int:
         print(("conversione PBF in corso (puo' richiedere minuti)..." if pbf
                else "importazione in corso..."))
         if action == "convert-pbf":
-            res = tiles.convert_pbf(cfg, src, name=args.name, log_path=log, progress=print)
+            res = tiles.convert_pbf(cfg, src, name=args.name, bbox=args.bbox,
+                                    log_path=log, progress=print)
         else:
-            res = tiles.import_map(cfg, src, name=args.name, log_path=log, progress=print)
+            res = tiles.import_map(cfg, src, name=args.name, bbox=args.bbox,
+                                   log_path=log, progress=print)
         print(("OK   " if res.get("ok") else "FAIL ") + str(res.get("detail")))
         if res.get("ok"):
             nm = res.get("name") or tiles.default_layer_name(res.get("path", ""))

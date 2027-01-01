@@ -320,6 +320,16 @@ print("fake tilemaker ok")
         self.assertEqual(r["name"], "italy-261231")
         self.assertEqual(list(Path(tempfile.gettempdir()).glob("tilemaker-store-*")), [])
 
+    def test_pbf_bbox_da_osmium(self):
+        class _P:
+            stdout = "(11.8,41.49,13.04,42.25)\n"
+
+        with mock.patch.object(tiles.shutil, "which", return_value="/usr/bin/osmium"), \
+                mock.patch("subprocess.run", return_value=_P()):
+            self.assertEqual(tiles.pbf_bbox("x.osm.pbf"), "11.8,41.49,13.04,42.25")
+        with mock.patch.object(tiles.shutil, "which", return_value=None):
+            self.assertIsNone(tiles.pbf_bbox("x.osm.pbf"))
+
     def test_convert_pbf_senza_tilemaker(self):
         with mock.patch.object(tiles, "tilemaker_exe", return_value=None):
             r = tiles.convert_pbf(self.cfg, self.pbf)

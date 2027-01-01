@@ -85,6 +85,8 @@ def main() -> int:
         lang_btns[_code] = _lb
     lang_btns[i18n.current()].configure(fg=T.ORANGE)
     tk.Label(root, text="─" * 138, bg=T.BG, fg=T.BORDER).pack(fill="x")
+    strip_lbl = tk.Label(root, text="", bg=T.BG, fg=T.DIM, font=T.SMALL, anchor="w")
+    strip_lbl.pack(fill="x", padx=14)
 
     # ---------- log ----------
     logbox = tk.Text(root, height=8, bg=T.BG, fg=T.FG, font=T.SMALL, relief="flat", bd=0)
@@ -167,6 +169,7 @@ def main() -> int:
     fr = card(tf, "direwolf", "Direwolf")
     small_btn(fr, t("btn.stop"), lambda: act(process.stop, "direwolf"), T.ORANGE)
     small_btn(fr, t("btn.packet2400"), lambda: act(process.start_direwolf, cfg, "2400"))
+    small_btn(fr, "TNC 1200", lambda: act(process.start_direwolf, cfg, "tnc1200"))
     small_btn(fr, t("btn.aprs1200"), lambda: act(process.start_direwolf, cfg, "aprs"))
 
     # --- WINLINK ---
@@ -283,6 +286,13 @@ def main() -> int:
     fr = card(tf, "ax25", "ax0 (packet IP)")
     small_btn(fr, t("btn.down"), lambda: act(do_ax25, "down"), T.ORANGE)
     small_btn(fr, t("btn.up"), lambda: act(do_ax25, "up"))
+
+    def do_tc(a: str) -> str:
+        return process.start_tncattach(cfg) if a == "up" else f"tncattach fermati: {process.stop_tncattach()}"
+
+    fr = card(tf, "tncattach", "IP via tncattach (tnc0, no callsign)")
+    small_btn(fr, t("btn.down"), lambda: act(do_tc, "down"), T.ORANGE)
+    small_btn(fr, t("btn.up"), lambda: act(do_tc, "up"))
 
     # --- MODI DIGITALI ---
     cat(tf, "MODI DIGITALI")
@@ -736,6 +746,7 @@ def main() -> int:
             ("f", "aprs.lon", "f.aprs.lon"),
             ("f", "aprs.comment", "f.aprs.comment"),
             ("b", "aprs.beacon_rf", "f.aprs.beacon_rf"),
+            ("b", "aprs.digipeat", "f.aprs.digipeat"),
         ]),
         ("sec.packet_ip", [
             ("b", "packet_ip.enabled", "f.packet_ip.enabled"),
@@ -948,6 +959,12 @@ def main() -> int:
                              fg=T.FG if st["yaac"]["running"] else T.DIM)
         cards["ax25"].config(text=f"ax0  {dot(ax['present'])}  {ax['addr']}",
                              fg=T.FG if ax["present"] else T.DIM)
+        try:
+            strip_lbl.configure(text=(
+                f"tnc0 {dot(st['tncattach']['present'])}  gpsd {dot(st['gpsd']['running'])}  "
+                f"rtl433 {dot(st['rtl433']['running'])}  dump1090 {dot(st['dump1090']['running'])}"))
+        except Exception:  # noqa: BLE001
+            pass
         cur.configure(
             text=f"scheda: {cfg['audio'].get('device')}   modem: {cfg['audio'].get('modem')}   "
                  f"PTT: {cfg['audio'].get('ptt')} {cfg['audio'].get('ptt_hid','')}   "

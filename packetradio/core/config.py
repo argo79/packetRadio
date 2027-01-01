@@ -49,6 +49,7 @@ DEFAULTS: dict = {
         "enabled": True,
         "igserver": "euro.aprs2.net",
         "beacon_rf": False,
+        "digipeat": False,
         "lat": "00^00.00N",
         "lon": "000^00.00E",
         "comment": "iGate",

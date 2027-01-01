@@ -210,6 +210,7 @@ def main() -> int:
                     yield Static(i18n.t("cat.radio"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("DW 1200", id="dw-aprs")
+                        yield Button("DW TNC 1200", id="dw-tnc1200")
                         yield Button("DW 2400", id="dw-2400")
                         yield Button("DW STOP", id="stop-direwolf")
                     yield Static(i18n.t("cat.winlink"), classes="grp")
@@ -235,6 +236,8 @@ def main() -> int:
                     with Horizontal(classes="row"):
                         yield Button("AX25 UP", id="ax25-up")
                         yield Button("AX25 DOWN", id="ax25-down")
+                        yield Button("TNCATTACH UP", id="tc-up")
+                        yield Button("TNCATTACH DOWN", id="tc-down")
                     yield Static("MODI DIGITALI", classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("FLDIGI", id="app-fldigi")
@@ -289,10 +292,12 @@ def main() -> int:
             try:
                 st = status.collect(self.cfg)
                 dw, pat, ax = st["direwolf"], st["pat"], st["ax25"]
-                strip = (f"direwolf {onoff(dw['running'])} AGWPE:{onoff(dw['agwpe'])} "
-                         f"KISS:{onoff(dw['kiss'])} | pat {onoff(pat['running'])} "
-                         f"http:{onoff(pat['http'])} | rnsd {onoff(st['rnsd']['running'])} "
-                         f"| yaac {onoff(st['yaac']['running'])} | ax0 {onoff(ax['present'])}")
+                strip = (f"dw {onoff(dw['running'])} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
+                         f"| pat {onoff(pat['running'])} http:{onoff(pat['http'])} "
+                         f"| rnsd {onoff(st['rnsd']['running'])} | yaac {onoff(st['yaac']['running'])} "
+                         f"| ax0 {onoff(ax['present'])} | tnc0 {onoff(st['tncattach']['present'])} "
+                         f"| gpsd {onoff(st['gpsd']['running'])} | rtl433 {onoff(st['rtl433']['running'])} "
+                         f"| dump1090 {onoff(st['dump1090']['running'])}")
                 self.query_one("#strip", Static).update(strip)
             except Exception:
                 pass
@@ -636,6 +641,12 @@ def main() -> int:
                 self._safe(lambda: process.start_direwolf(self.cfg, "aprs"))
             elif bid == "dw-2400":
                 self._safe(lambda: process.start_direwolf(self.cfg, "2400"))
+            elif bid == "dw-tnc1200":
+                self._safe(lambda: process.start_direwolf(self.cfg, "tnc1200"))
+            elif bid == "tc-up":
+                self._safe(lambda: process.start_tncattach(self.cfg))
+            elif bid == "tc-down":
+                self._safe(lambda: f"tncattach fermati: {process.stop_tncattach()}")
             elif bid.startswith("start-"):
                 tool = bid[len("start-"):]
                 self._safe(lambda t=tool: process.start(t, self.cfg))

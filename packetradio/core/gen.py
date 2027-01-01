@@ -119,8 +119,11 @@ def render_direwolf(cfg: dict) -> str:
                 'PBEACON delay=1 every=30 overlay=R symbol="igate" '
                 f'lat={ap["lat"]} long={ap["lon"]} comment="{mycall_aprs} {ap["comment"]}"',
             ]
-    out += ["", "# --- Digipeater (facoltativo) ---",
-            "#DIGIPEAT 0 0 ^WIDE[3-7]-[1-7]$ ^WIDE[12]-[12]$"]
+    out += ["", "# --- Digipeater ---"]
+    if ap.get("digipeat"):
+        out.append("DIGIPEAT 0 0 ^WIDE[3-7]-[1-7]$ ^WIDE[12]-[12]$")
+    else:
+        out.append("#DIGIPEAT 0 0 ^WIDE[3-7]-[1-7]$ ^WIDE[12]-[12]$")
     return "\n".join(out) + "\n"
 
 
@@ -273,12 +276,31 @@ def render_reticulum(cfg: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def render_direwolf_tnc1200(cfg: dict) -> str:
+    """Direwolf SOLO TNC 1200: KISS/AGWPE, nessun APRS/iGate/beacon/digipeat."""
+    i, a = cfg["identity"], cfg["audio"]
+    tnc_call = i.get("callsign_aprs") or call_with_ssid(i.get("callsign"), i.get("ssid"))
+    return "\n".join([
+        "# direwolf-tnc-1200.conf — generato da packetRadio Control",
+        "# SOLO TNC 1200 (KISS 8001 / AGWPE 8000), nessun APRS/iGate/beacon",
+        f"ADEVICE  {a['device']}",
+        f"ACHANNELS {a['channels']}",
+        "CHANNEL 0",
+        f"MYCALL  {tnc_call}",
+        "MODEM 1200",
+        f"PTT  {_ptt(a)}",
+        "KISSPORT  8001",
+        "AGWPORT   8000",
+    ]) + "\n"
+
+
 def targets(cfg: dict | None = None) -> dict:
     """Mappa logica -> percorso del file personale (in home, FUORI dal repo)."""
     h = home()
     return {
         "direwolf": h / "direwolf.conf",
         "direwolf2400": CONFIG_DIR / "direwolf-packet-2400.conf",
+        "direwolf1200": CONFIG_DIR / "direwolf-tnc-1200.conf",
         "packetnet": CONFIG_DIR / "packetnet.conf",
         "pat": h / ".config" / "pat" / "config.json",
         "reticulum": CONFIG_DIR / "reticulum-kiss-interface.txt",
@@ -297,6 +319,7 @@ def render_all(cfg: dict) -> dict:
     return {
         t["direwolf"]: render_direwolf(cfg),
         t["direwolf2400"]: render_direwolf_packet2400(cfg),
+        t["direwolf1200"]: render_direwolf_tnc1200(cfg),
         t["packetnet"]: render_packetnet(cfg),
         t["pat"]: json.dumps(render_pat(cfg, existing), indent=2) + "\n",
         t["reticulum"]: render_reticulum(cfg),

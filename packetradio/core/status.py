@@ -136,9 +136,18 @@ def yaac_status(cfg: dict) -> dict:
     return {"running": bool(pids), "pids": pids}
 
 
+def tncattach_status(cfg: dict) -> dict:
+    addr = _run(["ip", "-br", "addr", "show", "tnc0"]).strip()
+    return {"iface": "tnc0", "present": bool(addr), "addr": addr}
+
+
 def collect(cfg: dict) -> dict:
     from . import config as C
-
+    from . import gps as _gps
+    try:
+        from . import sdr as _sdr
+    except Exception:  # noqa: BLE001
+        _sdr = None
     return {
         "identity": C.call_with_ssid(cfg["identity"].get("callsign"), cfg["identity"].get("ssid")),
         "direwolf": direwolf_status(cfg),
@@ -146,4 +155,8 @@ def collect(cfg: dict) -> dict:
         "ax25": ax25_status(cfg),
         "rnsd": rnsd_status(cfg),
         "yaac": yaac_status(cfg),
+        "gpsd": {"running": bool(_gps.gpsd_running().get("pids"))},
+        "rtl433": {"running": bool(_sdr.rtl433_running()) if _sdr else False},
+        "dump1090": {"running": bool(_sdr.dump1090_running()) if _sdr else False},
+        "tncattach": tncattach_status(cfg),
     }

@@ -64,6 +64,7 @@
   "f.rnode.tnc_txp": "TNC TX power (dBm)",
   "f.rnode.tnc_sf": "TNC SF (7-12)",
   "f.rnode.tnc_cr": "TNC CR (5-8)",
+  "f.aprs.digipeat": "Digipeater APRS (ripete WIDE)",
   "f.audio.channels": "Canali audio",
   "f.aprs.comment": "Commento beacon APRS",
   "f.packet_ip.enabled": "Packet IP (ax0) abilitato",

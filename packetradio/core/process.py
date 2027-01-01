@@ -99,12 +99,59 @@ def start_direwolf(cfg: dict, mode: str | None = None) -> str:
         mode = "aprs" if cfg["aprs"].get("enabled") else "2400"
     from .gen import targets
     t = targets()
-    conf = t["direwolf"] if mode == "aprs" else t["direwolf2400"]
+    conf = {"aprs": t["direwolf"], "2400": t["direwolf2400"],
+            "tnc1200": t["direwolf1200"]}.get(mode, t["direwolf"])
     if not Path(conf).is_file():
         raise RuntimeError(f"config Direwolf mancante: {conf} (avvia packetradio-tui/gui o 'packetradio sync')")
     _spawn([exe, "-c", str(conf)], log=DW_LOG)
     start_socat()
     return f"avviato ({mode})"
+
+
+def tncattach_running() -> list[int]:
+    try:
+        out = subprocess.run(["pgrep", "-x", "tncattach"], capture_output=True, text=True,
+                             timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [int(x) for x in out.split() if x.isdigit()]
+
+
+def start_tncattach(cfg: dict) -> str:
+    """IP over packet via tncattach (KISS 8001) — senza callsign/SSID."""
+    if tncattach_running():
+        return "già attivo"
+    exe = _which("tncattach")
+    if not exe:
+        raise RuntimeError("tncattach non installato (esegui setup_packet.sh)")
+    p = cfg.get("packet_ip", {})
+    ip = p.get("ip") or "10.92.0.10"
+    subnet = str(p.get("subnet") or "")
+    prefix = 24
+    if "/" in subnet:
+        try:
+            prefix = int(subnet.split("/")[1])
+        except (ValueError, IndexError):
+            prefix = 24
+    cidr = f"{ip}/{prefix}"
+    kport = int(p.get("kiss_port") or 8001)
+    r = subprocess.run(["sudo", "-n", exe, "-T", "-H", "127.0.0.1", "-P", str(kport),
+                        "--ipv4", cidr, "--mtu", "500", "-v"],
+                       capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        raise RuntimeError("tncattach fallito (serve sudo?): "
+                           + (r.stderr or r.stdout).strip()[:120])
+    return f"tncattach avviato: tnc0 {cidr}"
+
+
+def stop_tncattach() -> int:
+    pids = tncattach_running()
+    for pid in pids:
+        try:
+            subprocess.run(["sudo", "-n", "kill", str(pid)], capture_output=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return len(pids)
 
 
 def start_pat(cfg: dict | None = None) -> str:

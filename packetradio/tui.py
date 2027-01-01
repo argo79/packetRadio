@@ -23,8 +23,7 @@ def _missing() -> int:
 def _iface_lines(cfg: dict) -> list[str]:
     """Sezione CONFIGURAZIONE: interfacce attive + parametri RNode (da ~/.reticulum/config)."""
     try:
-        from .core import availability, reticulum as _rns, rnode as _rnode
-        on = [k for k in ("audio", "rnode", "gps", "sdr") if availability.iface_on(cfg, k)]
+        from .core import reticulum as _rns, rnode as _rnode
         rp = _rns.rnode_params()
         d = _rnode.TNC_DEFAULTS
     except Exception:  # noqa: BLE001
@@ -32,7 +31,6 @@ def _iface_lines(cfg: dict) -> list[str]:
     rn = cfg.get("rnode") or {}
     return [
         "== INTERFACCE (CONFIGURAZIONE) ==",
-        f"  attive        : {', '.join(on) or 'nessuna'}",
         "  -- RNODE: parametri da ~/.reticulum/config (RNodeInterface) --",
         f"  frequency     : {rp.get('frequency') or '-'}  bandwidth {rp.get('bandwidth') or '-'}",
         f"  txpower       : {rp.get('txpower') or '-'}  spreadingfactor {rp.get('spreadingfactor') or '-'}"
@@ -205,6 +203,7 @@ def main() -> int:
         #periphcols { height: 1fr; }
         #periphright { width: 1fr; height: 1fr; padding: 0 1; }
         #periphlog { height: 1fr; }
+        #audsel, #sdrsel { height: auto; }
         """
         BINDINGS = [
             ("q", "quit", "Quit"),
@@ -243,38 +242,16 @@ def main() -> int:
                                 yield Button("RILEVA", id="detect")
                                 yield Button("SCAN RETE", id="net-scan")
                                 yield Button("NET", id="net-probe")
-                            yield Static("INTERFACCE — verde = attivata (i tool possono usarla)",
+                            yield Static("INTERFACCE — ● in uso da un tool · ○ disponibile · – assente",
                                          classes="grp")
                             yield Static("AUDIO", id="audiohdr", classes="grp")
-                            with Horizontal(classes="row"):
-                                yield Button("AUDIO ON", id="if-audio")
-                                yield Button("AUDIO 1", id="aud-0")
-                                yield Button("AUDIO 2", id="aud-1")
-                            with Horizontal(classes="row"):
-                                yield Button("AUDIO 3", id="aud-2")
-                                yield Button("AUDIO 4", id="aud-3")
-                            yield Static("RNODE", id="rnodeinfo", classes="grp")
-                            with Horizontal(classes="row"):
-                                yield Button("RNODE ON", id="if-rnode")
-                                yield Button("RNODE INFO", id="rnode-info")
-                            yield Static("RNODE — modalità (una sola alla volta)", id="rnodemodes",
-                                         classes="grp")
-                            with Horizontal(classes="row"):
-                                yield Button("TNC", id="rnode-tnc")
-                                yield Button("NORMAL", id="rnode-normal")
-                                yield Button("WIFI", id="rnode-wifi")
-                                yield Button("BT", id="rnode-bt")
-                            yield Static("GPS", id="gpsinfo", classes="grp")
-                            with Horizontal(classes="row"):
-                                yield Button("GPS ON", id="if-gps")
-                            yield Static("SDR", id="sdrhdr", classes="grp")
-                            with Horizontal(classes="row"):
-                                yield Button("SDR ON", id="if-sdr")
-                                yield Button("SDR 1", id="sdr-0")
-                                yield Button("SDR 2", id="sdr-1")
-                            with Horizontal(classes="row"):
-                                yield Button("SDR 3", id="sdr-2")
-                                yield Button("SDR 4", id="sdr-3")
+                            with Vertical(id="audsel"):
+                                with Horizontal(classes="row"):
+                                    yield Button("AUDIO 1", id="aud-0")
+                                    yield Button("AUDIO 2", id="aud-1")
+                                with Horizontal(classes="row"):
+                                    yield Button("AUDIO 3", id="aud-2")
+                                    yield Button("AUDIO 4", id="aud-3")
                             yield Static("DIREWOLF — modem (usa l'audio selezionato)", classes="grp")
                             with Horizontal(classes="row"):
                                 yield Button("DW 1200", id="dw-aprs")
@@ -283,6 +260,27 @@ def main() -> int:
                             with Horizontal(classes="row"):
                                 yield Button("DW TNC 2400", id="dw-tnc2400")
                                 yield Button("DW STOP", id="stop-direwolf")
+                            yield Static("RNODE", id="rnodeinfo", classes="grp")
+                            with Horizontal(classes="row"):
+                                yield Button("INFO", id="rnode-info")
+                                yield Button("TNC", id="rnode-tnc")
+                                yield Button("NORMAL", id="rnode-normal")
+                                yield Button("WIFI", id="rnode-wifi")
+                                yield Button("BT", id="rnode-bt")
+                            yield Static("GPS", id="gpsinfo", classes="grp")
+                            with Horizontal(classes="row"):
+                                yield Button("STATUS", id="gps-status")
+                                yield Button("GPSD START", id="gps-start")
+                                yield Button("GPSD STOP", id="gps-stop")
+                                yield Button("CGPS", id="gps-cgps")
+                            yield Static("SDR", id="sdrhdr", classes="grp")
+                            with Vertical(id="sdrsel"):
+                                with Horizontal(classes="row"):
+                                    yield Button("SDR 1", id="sdr-0")
+                                    yield Button("SDR 2", id="sdr-1")
+                                with Horizontal(classes="row"):
+                                    yield Button("SDR 3", id="sdr-2")
+                                    yield Button("SDR 4", id="sdr-3")
                             yield Static("TEST audio / PTT", classes="grp")
                             with Horizontal(classes="row"):
                                 yield Button("PTT TEST", id="ptt")
@@ -324,13 +322,6 @@ def main() -> int:
                                 with Horizontal(classes="row"):
                                     yield Button("YAAC", id="start-yaac")
                                     yield Button("YAAC STOP", id="stop-yaac")
-                                yield Static("GPS", classes="grp")
-                                with Horizontal(classes="row"):
-                                    yield Button("GPS STATUS", id="gps-status")
-                                    yield Button("GPSD START", id="gps-start")
-                                with Horizontal(classes="row"):
-                                    yield Button("GPSD STOP", id="gps-stop")
-                                    yield Button("CGPS", id="gps-cgps")
                                 yield Static("RNODE WiFi (trova SSID)", classes="grp")
                                 with Horizontal(classes="row"):
                                     yield Button("WF SCAN", id="wf-scan")
@@ -363,6 +354,7 @@ def main() -> int:
                                 with Horizontal(classes="row"):
                                     yield Button("DUMP1090", id="dump1090-start")
                                     yield Button("DUMP STOP", id="dump1090-stop")
+                                    yield Button("ADS-B", id="adsb-open")
                                 yield Static("EMERGENZA", classes="grp")
                                 with Horizontal(classes="row"):
                                     yield Button("APRS POS", id="aprs-pos")
@@ -413,9 +405,9 @@ def main() -> int:
                 ifs = _av.iface_devices(self.cfg, st=st)
 
                 def _mif(k):
-                    """● attivata · ○ presente ma esclusa · – assente"""
+                    """● in uso da un tool · ○ presente · – assente"""
                     i = ifs.get(k) or {}
-                    return mk(bool(i.get("present")), bool(i.get("present")) and bool(i.get("on")))
+                    return mk(bool(i.get("present")), bool(i.get("running")))
 
                 line1 = (f"IFACE audio {_mif('audio')} rnode {_mif('rnode')} "
                          f"gps {_mif('gps')} sdr {_mif('sdr')}")
@@ -735,50 +727,51 @@ def main() -> int:
                 except Exception:  # noqa: BLE001
                     continue
                 self._style_btn(b, a.get("state", "absent"))
-            # toggle attivazione interfacce (verde = attivata; grigio = assente)
-            for kind, bid in (("audio", "if-audio"), ("rnode", "if-rnode"),
-                              ("gps", "if-gps"), ("sdr", "if-sdr")):
+            # titoli interfacce: pallino = ● IN USO da un tool (running) · ○ disponibile · – assente
+            mk = availability.mark
+            rc = self.cfg.get("rnode") or {}
+            rmode = str(rc.get("mode") or "").lower()
+            pin = str(rc.get("bt_pin") or "123456")
+
+            def _hdr(wid, kind, name, extra=""):
                 d = devs.get(kind) or {}
-                try:
-                    b = self.query_one(f"#{bid}", Button)
-                except Exception:  # noqa: BLE001
-                    continue
-                if not d.get("present"):
-                    b.label = f"{kind.upper()} · assente"
-                    self._style_btn(b, "absent")
+                inst = d.get("instances") or []
+                dot = mk(bool(d.get("present")), bool(d.get("running")))
+                if inst:
+                    labels = " ; ".join(i.get("label") or "?" for i in inst[:2])
+                    if len(inst) > 2:
+                        labels += f" (+{len(inst) - 2})"
+                    txt = f"{dot} {name} · {labels}{extra}"
                 else:
-                    on = bool(d.get("on"))
-                    b.label = f"{kind.upper()} {'ON' if on else 'OFF'}"
-                    self._style_btn(b, "active" if on else "ready")
-            # istanze AUDIO / SDR: un pulsante per device con l'hardware esatto
-            for kind, tag in (("audio", "aud"), ("sdr", "sdr")):
+                    txt = f"{dot} {name} · assente"
+                self._set_static(wid, txt)
+
+            _hdr("#audiohdr", "audio", "AUDIO")
+            _hdr("#rnodeinfo", "rnode", "RNODE", f" · {rmode or 'off'} · PIN {pin}")
+            _hdr("#gpsinfo", "gps", "GPS")
+            _hdr("#sdrhdr", "sdr", "SDR")
+
+            # selettore istanza AUDIO / SDR: visibile SOLO se ci sono più device
+            for kind, tag, box in (("audio", "aud", "#audsel"), ("sdr", "sdr", "#sdrsel")):
                 d = devs.get(kind) or {}
                 inst = d.get("instances") or []
                 sel = int(d.get("selected") or 0)
+                multi = len(inst) > 1
+                try:
+                    self.query_one(box).display = multi
+                except Exception:  # noqa: BLE001
+                    pass
                 for i in range(4):
                     try:
                         b = self.query_one(f"#{tag}-{i}", Button)
                     except Exception:  # noqa: BLE001
                         continue
-                    if i < len(inst):
-                        b.label = f"{kind.upper()} {i + 1}: {inst[i].get('label') or '–'}"
+                    if multi and i < len(inst):
+                        b.label = f"{i + 1}: {inst[i].get('label') or '–'}"
                         b.display = True
                         self._style_btn(b, "active" if i == sel else "ready")
                     else:
                         b.display = False
-            # RNODE / GPS: hardware esatto (tty + VID:PID) + modalità RNode
-            rc = self.cfg.get("rnode") or {}
-            rmode = str(rc.get("mode") or "").lower()
-            pin = str(rc.get("bt_pin") or "123456")
-            self._set_static("#rnodemodes",
-                             f"RNODE — modalità (una sola · attuale {rmode or 'off'} · BT PIN {pin})")
-            for kind, wid, name in (("rnode", "#rnodeinfo", "RNODE"),
-                                    ("gps", "#gpsinfo", "GPS")):
-                d = devs.get(kind) or {}
-                inst = d.get("instances") or []
-                txt = (f"{name} · " + " ; ".join(i.get("label") or "?" for i in inst)
-                       if inst else f"{name} · assente")
-                self._set_static(wid, txt)
 
         def _staz(self) -> None:
             def work() -> str:
@@ -1036,19 +1029,14 @@ def main() -> int:
                 self._apply_availability()
                 self.refresh_header()
                 self.notify(f"APRS {key}: {'ON' if ap[key] else 'OFF'}")
-            elif bid.startswith("if-"):
-                kind = bid[len("if-"):]
-                from .core import availability as _av
-                cur = _av.iface_on(self.cfg, kind)
-                _av.set_iface(self.cfg, kind, not cur)
-                try:
-                    C.save_config(self.cfg)
-                except Exception:  # noqa: BLE001
-                    pass
-                self._apply_availability()
-                self.notify(f"interfaccia {kind}: {'ON' if not cur else 'OFF'}")
             elif bid in ("rnode-tnc", "rnode-normal", "rnode-wifi", "rnode-bt"):
                 self._rnode_mode(bid[len("rnode-"):])
+            elif bid == "adsb-open":
+                def _adsb_work() -> str:
+                    from .core import network
+                    r = network.open_device_web(self.cfg, dtype="adsb")
+                    return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
+                self._bg(_adsb_work, "#toolsst")
             elif bid.startswith("fldigi-"):
                 self._fldigi(bid[len("fldigi-"):])
             elif bid.startswith("winlink-"):

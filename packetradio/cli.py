@@ -389,7 +389,7 @@ def cmd_net(args, cfg) -> int:
     if not res:
         print("nessun dispositivo in rete (configurati o rilevati)")
         return 0
-    print(f"{len(res)} dispositivi (* = configurati):")
+    print(f"{len(res)} interfacce radio:")
     for r in res:
         print("  " + network.fmt_device(r))
     return 0

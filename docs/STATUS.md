@@ -10,8 +10,10 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
 - **Disponibilita a 3 livelli** (GUI+TUI): interfacce (audio/rnode/gps/sdr) -> tool -> sotto-tool APRS (igate/beacon_rf/digipeat).
   Stati `absent/ready/active`; pallini `-/o/*` e pulsanti grigio/profilo-verde/verde-pieno. Regole: audio condiviso
   (Direwolf vs fldigi/JS8Call/QSSTV...), SDR esclusivo, RNode; pat/ax25/tncattach richiedono Direwolf; rnsd<-KISS; gpsd<-GPS.
-- **Interfacce**: IF AUDIO/RNODE/GPS/SDR (toggle `interfaces.*`) + selezione istanza (`iface_sel`) AUDIO>/SDR> (GUI+TUI);
-  `enumerate_ifaces` (piu audio Digirig/CM108, piu SDR, + device di rete: lora-aprs->aprs, adsb, reticulum-tcp, rnode-wifi).
+- **Interfacce**: IF AUDIO/RNODE/GPS/SDR con **pallino** (● in uso da un tool · ○ disponibile · – assente) +
+  selezione istanza (`iface_sel`) AUDIO/SDR (GUI+TUI); `enumerate_ifaces` (piu audio Digirig/CM108, piu SDR
+  USB **o esterni/IP** `sdr|adsb|rtl-tcp|spyserver`, + device di rete: lora-aprs->aprs, adsb, reticulum-tcp,
+  rnode-wifi). Niente toggle "permesso": l'interfaccia è usabile se presente.
 - **Multi-Direwolf**: `start_direwolf(mode, instance, audio)` + `_instance_conf` (porte offset 8001+2N / 8000+2N, ADEVICE scelto).
 - **Direwolf modi**: TNC 1200 puro / APRS / 2400; toggle `aprs.digipeat`.
 - **RNode**: info/config/TNC (default 869.525/250/SF9/CR5 + modal)/normal/WiFi (scan+PSK cifrata)/leave/porta dinamica/controllo banda.
@@ -51,23 +53,29 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   DW 1200 / 2400 / **TNC 1200** / **TNC 2400** (+ STOP; `tnc2400` = packet2400 puro KISS per tncattach).
   Prima riga INTERFACCE = RILEVA + SCAN RETE. Strip: `IFACE` (● in uso/○ presente/– assente) e
   `SERV` (● gira). Segnalazione `AUDIO · assente` / `SDR · assente` se nessun device.
-- **UI v0.2.9 — INTERFACCE = attivazione + info, tool in TOOLS**:
-  un **toggle per interfaccia** (`AUDIO/RNODE/GPS/SDR` ON/OFF, 3 stati: verde=attivata,
-  neutro=esclusa, grigio=assente) con `availability.iface_on/set_iface` + **mascheramento**
-  (`interfaces.*=false` → tool dipendenti `absent`: audio→Direwolf/modi digitali/PTT-TONE,
-  sdr→rtl433/dump1090/gqrx, rnode→modalità/info, gps→gpsd); `iface_devices()` espone `on`.
-  **RNODE**: modalità **TNC/NORMAL/WIFI/BT** a **ON/OFF e mutuamente esclusive**
-  (`rnode.mode` in config; con una attiva le altre sono disabilitate, resta **RNS STATUS**);
-  **BT** = `rnodeconf -b/-B/-p` con **PIN 123456** (`rnode.bt_pin`, nuovi `rnode.bt_on/off/pair`).
-  **SDR = solo info** (GQRX/RTL433/DUMP1090 e i tool GPS stanno in TOOLS).
+- **UI v0.2.9/v0.2.10 — INTERFACCE = info + stato reale + pulsanti dedicati**:
+  ogni interfaccia radio è un **blocco uniforme**: `titolo/info hardware` + **pallino**
+  (● **in uso da un tool** · ○ disponibile · – assente, da `iface_devices().running`) + **pulsanti
+  dedicati**:
+  `AUDIO · Digirig [plughw:1,0]` (+ DIREWOLF) · `RNODE · tty (VID:PID)` + `INFO/TNC/NORMAL/WIFI/BT`
+  in **una riga** · `GPS · tty (VID:PID)` + `STATUS/GPSD START/GPSD STOP/CGPS` · `SDR · …`.
+  **Niente più toggle "attivazione" né mascheramento `interfaces.*`** (il verde = uso reale:
+  audio→Direwolf/modi digitali, rnode→rnsd, gps→gpsd, sdr→app SDR/ADS-B). Selettore istanza
+  AUDIO/SDR visibile **solo se >1 device**.
+  **RNODE**: modalità **TNC/NORMAL/WIFI/BT** mutuamente esclusive (`rnode.mode`), **BT** =
+  `rnodeconf -b/-B/-p` con **PIN 123456** (`rnode.bt_pin`, `rnode.bt_on/off/pair`).
+  **SDR robusto**: dongle USB (VID noti `_SDR_VIDS`) **oppure** SDR esterno/IP
+  (`sdr|adsb|rtl-tcp|spyserver` in `devices`, `sdr_net_devices()`); es. `SDR · ADSB 192.168.1.23:30005`.
+  **ADS-B in TOOLS**: `network.open_device_web(cfg, "adsb")` apre `http://<ip>:<web_port>`.
+  **NET**: solo interfacce radio (`scan_host` scarta gli `unknown`, cioè host con solo web 80/8080),
+  riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
+  **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
-  **Parametri RNode letti da `~/.reticulum/config`** (`reticulum.rnode_params()`:
-  frequency/bandwidth/txpower/spreadingfactor/codingrate/port/enabled) mostrati in TUI CONFIG e
-  GUI CONFIGURAZIONE (con `interfaces.*` e `rnode.bt_pin` modificabili in GUI).
 - **RETE / NET unificato (v0.2.5)**: `network.scan()` cerca anche **SDR in ascolto** (rtl_tcp :1234,
   spyserver :5555) e radio su **KISS :8001 / AGWPE :8000** (identify: direwolf 8000+8001, kiss-tnc,
   agwpe, lora-aprs, rtl-tcp, spyserver, adsb, rnode-wifi, reticulum-tcp) con cache 15s;
-  `network.net_all(cfg)` fonde **configurati + rilevati** (dedup per host, `*` = configurato);
+  `network.net_all(cfg)` fonde **configurati + rilevati** (dedup per host; gli host con solo web
+  80/8080 = `unknown` vengono scartati: in NET solo interfacce radio, senza `*`);
   NET in TUI/GUI/CLI usa `net_all` (prima mostrava solo i configurati). `device add` accetta
   anche `sdr|spyserver|agwpe|kiss-tnc|direwolf`.
 - **Mappe PBF (OpenStreetMap)**: `tilemaker` -> MBTiles **vettoriale** (`maps/<nome>.mbtiles`, `format=pbf`);

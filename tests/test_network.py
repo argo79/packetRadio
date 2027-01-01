@@ -55,6 +55,11 @@ class TestScanHost(unittest.TestCase):
     def test_nessuna_porta(self):
         self.assertIsNone(self._scan(set()))
 
+    def test_solo_web_ignorato(self):
+        """Host con solo la porta web (80/8080) non è un'interfaccia radio: ignorato."""
+        self.assertIsNone(self._scan({80}))
+        self.assertIsNone(self._scan({80, 8080}))
+
     def test_tutte_le_porte_scansionate(self):
         for p in (8000, 8001, 1234, 5555, 7633, 4242, 30003, 30005):
             self.assertIn(p, network.SCAN_PORTS)
@@ -93,11 +98,22 @@ class TestNetAll(unittest.TestCase):
                 {"name": "192.168.1.50", "type": "rtl-tcp", "host": "192.168.1.50",
                  "ping": True, "ports": {1234: True}, "configured": False}]
         txt = network.fmt_net(rows)
-        self.assertIn("* LoRa APRS", txt)
+        self.assertNotIn("*", txt)                   # niente asterischi
+        self.assertIn("192.168.1.186", txt)
         self.assertIn("8001:KISS", txt)
         self.assertNotIn("80:web", txt)              # porta chiusa: non elencata
         self.assertIn("1234:SDR-rtl_tcp", txt)
-        self.assertIn("ping=OK", txt)
+        self.assertIn("[lora-aprs]", txt)
+        self.assertNotIn("ping=", txt)
+
+    def test_open_device_web(self):
+        cfg = {"devices": [{"name": "ADSB", "type": "adsb", "host": "192.168.1.23",
+                            "port": 30005, "web_port": 8080}]}
+        with mock.patch("webbrowser.open") as wb:
+            r = network.open_device_web(cfg, dtype="adsb")
+        self.assertTrue(r["ok"])
+        wb.assert_called_once_with("http://192.168.1.23:8080")
+        self.assertFalse(network.open_device_web({"devices": []}, dtype="adsb")["ok"])
 
     def test_scan_rows(self):
         rows = network.scan_rows([{"host": "192.168.1.50", "ports": [1234],

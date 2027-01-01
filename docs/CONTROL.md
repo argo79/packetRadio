@@ -122,7 +122,7 @@ python3 -m packetradio gen
 | `packetradio check` | valida la configurazione prima di avviare |
 | `packetradio detect` | rileva audio, Digirig (0d8c), **RNode** (Espressif/FTDI/CP210x), **GPS u-blox (1546)**, tty→VID:PID, udev, hidraw, ADEVICE suggerito |
 | `packetradio gps status\|start\|stop\|restart\|fix\|cgps\|xgps` | GPS u-blox: gpsd + client **cgps** (terminale, ok via SSH) / **xgps** (GUI locale); `fix` sistema `/etc/default/gpsd` (DEVICES="" + USBAUTO) |
-| `packetradio net` | **NET unificato**: dispositivi **configurati** (`*`) + **rilevati** sulla LAN (scan), con ping e porte aperte/ruolo (KISS/AGWPE/SDR/ADS-B/…) |
+| `packetradio net` | **NET**: solo interfacce radio (**configurati + rilevati** sulla LAN), riga `IP porta:ruolo … [tipo]` (host con solo web 80/8080 scartati) |
 | `packetradio scan [subnet]` | **scansione LAN**: KISS :8001, AGWPE :8000, SDR rtl_tcp :1234 / spyserver :5555, ADS-B :30003/:30005, RNode :7633, Reticulum :4242, web :80/:8080 |
 | `packetradio device list\|add\|rm` | gestione dispositivi di rete (`add <nome> <lora-aprs\|adsb\|rnode-wifi\|reticulum-tcp\|sdr\|spyserver\|agwpe\|kiss-tnc\|direwolf> <ip> [--port] [--web-port]`) |
 | `packetradio map [--port N] [--no-auto]` | avvia la mappa web (Leaflet) con tile **offline** da `maps/`, filtri sorgente + **auto-collect** stazioni |
@@ -142,17 +142,16 @@ python3 -m packetradio gen
 
 Tema: nero + verde neon `#00ff9c` + arancio fluo `#ff7a00`, font monospace.
 Schede **INTERFACCE · TOOLS · MONITOR · CONFIGURAZIONE** (si apre su INTERFACCE); in fondo
-il log. In **INTERFACCE**: **INTERFACCE** con un toggle per interfaccia (AUDIO/RNODE/GPS/SDR;
-**verde = attivata**, i tool possono usarla), istanze con hardware esatto, **RADIO · MODEM
-(Direwolf)** (DW APRS 1200/2400/TNC 1200/TNC 2400/STOP), **RADIO · RNode** (**TNC · NORMAL ·
-WIFI · BT** mutuamente esclusive, ON/OFF), **GPS**, **RETE · dispositivi**, **TEST · audio/PTT**.
-**TOOLS** è su **due colonne**: card con etichetta sopra e riga di pulsanti sotto
-(sinistra: APRS (IGATE/BEACON RF/DIGIPEAT) · WINLINK · RETICULUM · APRS CLIENT · GPS ·
-RNODE WiFi; destra: PACKET IP · MODI DIGITALI · SDR · EMERGENZA). Stesso gating della TUI
-(sotto): le **IF** sono verdi solo se **attive**, le interfacce spente mostrano `IF <X> OFF`.
-In **CONFIGURAZIONE** si configurano **tutti i parametri delle interfacce**: `interfaces.*`
-(on/off), `rnode.*` (freq/bw/txp/sf/cr, wifi, **bt_pin**) e i parametri `RNodeInterface`
-letti da `~/.reticulum/config` (mostrati in cima come riferimento/default).
+il log. In **INTERFACCE**: ogni interfaccia è un **blocco uniforme** (info hardware + pallino
+**● in uso da un tool / ○ disponibile / – assente** + pulsanti dedicati): **AUDIO** con hardware
+esatto + **RADIO · MODEM (Direwolf)** (DW APRS 1200/2400/TNC 1200/TNC 2400/STOP), **RADIO · RNode**
+(**TNC · NORMAL · WIFI · BT** mutuamente esclusive), **GPS** (STATUS/START/STOP/CGPS), **SDR**
+(dongle USB **o** SDR esterno/IP, es. `ADSB 192.168.1.23`), **RETE · dispositivi**, **TEST · audio/PTT**.
+**TOOLS** è su **due colonne** (sinistra: APRS (IGATE/BEACON RF/DIGIPEAT) · WINLINK · RETICULUM ·
+APRS CLIENT · RNODE WiFi; destra: PACKET IP · MODI DIGITALI · SDR (GQRX · RTL433 · DUMP1090 ·
+**ADS-B**) · EMERGENZA). Stesso gating della TUI (sotto). In **CONFIGURAZIONE** si configurano
+**tutti i parametri delle interfacce**: `rnode.*` (freq/bw/txp/sf/cr, wifi, **bt_pin**) e i
+parametri `RNodeInterface` letti da `~/.reticulum/config` (mostrati come riferimento/default).
 
 **MONITOR** (live)
 - tail con **colori** (RX verde, TX arancio, errori rossi, info grigie);
@@ -226,8 +225,8 @@ letti da `~/.reticulum/config` (mostrati in cima come riferimento/default).
   tty→VID:PID, RNode e GPS; nota: gpsd va sul tty del GPS (1546), non sul RNode.
 - **RETE** (LoRa APRS / ADS-B / RNode / Reticulum / **SDR**): **SCAN RETE** (scoperta pura: KISS :8001,
   AGWPE :8000, SDR rtl_tcp :1234 / spyserver :5555, ADS-B :30003/:30005, RNode :7633, Reticulum :4242,
-  web :80/:8080) · **NET** (vista unificata: **configurati + rilevati**, `*` = configurato, con ping e
-  porte aperte con ruolo) · **AGGIUNGI DISP** · **APRI WEB**
+  web :80/:8080) · **NET** (solo interfacce radio: **configurati + rilevati**, gli host con solo web
+  80/8080 = `unknown` sono scartati; riga `IP  porta:ruolo …  [tipo]`, senza `*` né ping) · **AGGIUNGI DISP** · **APRI WEB**
   (GUI: apre la web UI del device, es. tar1090; manuale: `nome tipo ip [porta] [web_port]`,
   tipo `lora-aprs|adsb|rnode-wifi|reticulum-tcp`). In TUI: **SCAN RETE · NET**.
   Porte rilevate: **8001** LoRa APRS/Direwolf KISS · **30003/30005** ADS-B ·
@@ -254,25 +253,21 @@ Header + **status strip** a due righe distinte:
 4 tab (**INTERFACCE**, **TOOLS**, **MONITOR**, **CONFIGURAZIONE**):
 - **INTERFACCE** (due colonne: **sinistra = controlli**, **destra = MAPPA/IMP MAPPA + log**):
   1. **RILEVA (hardware PC · dispositivi LAN/WiFi)** — **RILEVA · SCAN RETE · NET** in alto;
-  2. **INTERFACCE** — un **toggle per interfaccia** (`AUDIO ON/OFF · RNODE ON/OFF ·
-     GPS ON/OFF · SDR ON/OFF`): **verde = attivata** (i tool possono usarla), neutro = esclusa
-     → i tool dipendenti diventano grigi, grigio = **assente** (hardware non trovato).
-     Il profilo salva `interfaces.audio|rnode|gps|sdr` (default: attive);
-  3. **istanze con hardware esatto** — `AUDIO n: Digirig [plughw:1,0]`, `SDR n: 0bda:2838
-     Realtek …`, `RNODE · /dev/ttyACM0 (303a:1001)`, `GPS · /dev/ttyACM1 (1546:01a7)`;
-     click su AUDIO/SDR = **seleziona** l'istanza (`iface_sel`);
-  4. **RNODE — modalità** — **TNC · NORMAL · WIFI · BT** (una **sola** alla volta: quando una
-     è attiva le altre sono **disabilitate** finché non fai OFF; resta disponibile **RNS STATUS**
-     in TOOLS). **BT** = Bluetooth ON (`rnodeconf -b`), OFF (`rnodeconf -B`), PIN **123456**.
-     **RNODE INFO** resta accanto al toggle; **WF SCAN** è in TOOLS;
-  5. **DIREWOLF — modem** — **una riga**: **DW 1200 · DW 2400 · DW TNC 1200 · DW TNC 2400**
-     (+ **DW STOP**). `TNC 1200/2400` = KISS puro senza APRS, per `tncattach`;
-  6. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE**;
-  7. **SDR = solo info** (nessun tool SDR in INTERFACCE: GQRX/RTL433/DUMP1090 stanno in TOOLS).
+  2. **ogni interfaccia = un blocco uniforme**: `titolo/info hardware` + **pallino**
+     (● **in uso da un tool** · ○ disponibile · – assente) + **pulsanti dedicati**:
+     - `AUDIO · Digirig [plughw:1,0]` (selettore istanza solo se >1 scheda) + **DIREWOLF**:
+       DW 1200 · DW 2400 · DW TNC 1200 · DW TNC 2400 · DW STOP;
+     - `RNODE · /dev/ttyACM0 (303a:1001) · <modo> · PIN 123456` + **una riga**: INFO · TNC ·
+       NORMAL · WIFI · BT (modalità mutuamente esclusive; **BT** = `rnodeconf -b/-B/-p`);
+     - `GPS · /dev/ttyACM1 (1546:01a7)` + STATUS · GPSD START · GPSD STOP · CGPS;
+     - `SDR · <dongle USB o device esterno/IP>` (es. `ADSB 192.168.1.23:30005`), solo info;
+  3. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE**.
+  Il **pallino** è verde solo se un tool (in TOOLS) sta usando l'interfaccia: audio→Direwolf/modi
+  digitali, RNODE→rnsd, GPS→gpsd, SDR→app SDR/ADS-B. Niente toggle di "permesso".
 - **TOOLS** in **due colonne** dentro un contenitore **scrollabile** (`#toolsscroll`):
   sinistra = WINLINK · RETICULUM · APRS (**IGATE · BEACON RF · DIGIPEAT**, ognuno con il suo
-  pallino, + YAAC) · **GPS** (GPS STATUS · GPSD START/STOP · CGPS) · **RNODE WiFi** (WF SCAN);
-  destra = PACKET IP · MODI DIGITALI · SDR (GQRX · RTL433 · DUMP1090) · EMERGENZA (APRS POS/SOS).
+  pallino, + YAAC) · **RNODE WiFi** (WF SCAN); destra = PACKET IP · MODI DIGITALI ·
+  SDR (GQRX · RTL433 · DUMP1090 · **ADS-B**) · EMERGENZA (APRS POS/SOS).
   Etichette corte, righe da 2–3 pulsanti.
 - **MONITOR**: righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
@@ -476,9 +471,12 @@ packetradio gen --overwrite                               # applica (con backup)
 - `BUTTON_ACTIONS` = tabella condivisa **id pulsante → chiave azione** (TUI); la GUI usa le
   stesse chiavi come `akey`.
 
-Non ci sono più toggle "permesso" (`IF …`): l'hardware **presente è utilizzabile**; si sceglie
+Non ci sono toggle "permesso" (`IF …`): l'hardware **presente è utilizzabile**; si sceglie
 soltanto **quale istanza** usare (AUDIO n / SDR n → `iface_sel`). Le vecchie chiavi
-`interfaces.*` restano nel profilo ma non vengono più usate.
+`interfaces.*` restano nel profilo ma non vengono più usate (nessun mascheramento).
+Il **pallino** di ogni interfaccia (colonna sinistra di INTERFACCE) è verde **solo se un tool
+sta usando l'interfaccia** (`iface_devices().running`): audio→Direwolf/modi digitali,
+RNODE→rnsd, GPS→gpsd, SDR→app SDR/ADS-B.
 
 Regole:
 - **Start** (`dw_aprs`/`dw_2400`/`dw_tnc1200`/`dw_tnc2400`, `pat`, `rnsd`, `yaac`, app

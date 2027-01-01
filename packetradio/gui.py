@@ -170,18 +170,6 @@ def main() -> int:
 
     AVAIL_BTNS: list = []
     IF_BTNS: dict = {"audio": [], "sdr": []}
-    IF_ON_BTNS: dict = {}
-
-    def _toggle_iface(kind: str) -> str:
-        from .core import availability as _av
-        cur = _av.iface_on(cfg, kind)
-        _av.set_iface(cfg, kind, not cur)
-        C.save_config(cfg)
-        try:
-            root.after(0, lambda: _apply_avail(True))
-        except Exception:  # noqa: BLE001
-            pass
-        return f"interfaccia {kind}: {'ON' if not cur else 'OFF'}"
 
     def small_btn(parent, text, cmd, fg=T.FG, akey=None):
         row = getattr(parent, "btnrow", parent)
@@ -224,9 +212,10 @@ def main() -> int:
                 d = devs.get(kind) or {}
                 inst = d.get("instances") or []
                 sel = int(d.get("selected") or 0)
+                multi = len(inst) > 1     # selettore solo se più device
                 for i, b in enumerate(IF_BTNS.get(kind) or []):
-                    if i < len(inst):
-                        txt = f"{tag} {i + 1}: {inst[i].get('label') or '–'}"
+                    if multi and i < len(inst):
+                        txt = f"{i + 1}: {inst[i].get('label') or '–'}"
                         if i == sel:
                             b.configure(state="normal", text=txt, fg=T.BG, bg=T.FG)
                         else:
@@ -236,20 +225,6 @@ def main() -> int:
                     else:
                         if b.winfo_ismapped():
                             b.pack_forget()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            for kind, b in IF_ON_BTNS.items():
-                d = devs.get(kind) or {}
-                if not d.get("present"):
-                    b.configure(state="disabled", text=f"{kind.upper()} · assente",
-                                fg=T.DIM, bg=T.PANEL)
-                else:
-                    on = bool(d.get("on"))
-                    b.configure(state="normal",
-                                text=f"{kind.upper()} {'ON' if on else 'OFF'}",
-                                fg=(T.BG if on else T.FG),
-                                bg=(T.FG if on else T.PANEL))
         except Exception:  # noqa: BLE001
             pass
 
@@ -556,7 +531,13 @@ def main() -> int:
         from .core import sdr
         return f"dump1090 fermati: {sdr.stop_dump1090()}"
 
+    def _adsb_open() -> str:
+        from .core import network
+        r = network.open_device_web(cfg, dtype="adsb")
+        return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
+
     fr = card(tf, "sdr", "SDR (GQRX / rtl_433 / ADS-B)")
+    small_btn(fr, "ADS-B", lambda: act(_adsb_open), T.FG, "adsb")
     small_btn(fr, "DUMP1090 STOP", lambda: act(_dump1090_stop), T.ORANGE, "dump1090_stop")
     small_btn(fr, "DUMP1090", lambda: act(_dump1090_start), T.FG, "dump1090")
     small_btn(fr, "RTL433 STOP", lambda: act(_rtl433_stop), T.ORANGE, "rtl433_stop")
@@ -596,15 +577,6 @@ def main() -> int:
         except Exception:  # noqa: BLE001
             pass
         return f"{kind}: istanza {int(i) + 1} selezionata"
-
-    _ifrow = pgroup("INTERFACCE — verde = attivata (i tool possono usarla)")
-    for _kind in ("audio", "rnode", "gps", "sdr"):
-        _b = tk.Button(_ifrow, text=f"{_kind.upper()} ON",
-                       command=lambda k=_kind: act(_toggle_iface, k),
-                       bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG,
-                       **BTN)
-        _b.pack(side="left", padx=(0, 6))
-        IF_ON_BTNS[_kind] = _b
 
     for _kind, _tag in (("audio", "AUDIO"), ("sdr", "SDR")):
         _row = pgroup(f"{_tag} — seleziona il device da usare")
@@ -894,7 +866,7 @@ def main() -> int:
         res = network.net_all(cfg)          # configurati + rilevati (scan)
         if not res:
             return "nessun dispositivo in rete"
-        return f"{len(res)} dispositivi (* = configurati):\n" + network.fmt_net(res)
+        return f"{len(res)} interfacce radio:\n" + network.fmt_net(res)
 
     def _add_device() -> None:
         from tkinter import simpledialog
@@ -1113,12 +1085,6 @@ def main() -> int:
             ("f", "transport.serial_baud", "f.transport.serial_baud"),
             ("f", "transport.rnode_host", "f.transport.rnode_host"),
             ("f", "transport.rnode_port", "f.transport.rnode_port"),
-        ]),
-        ("sec.interfacce", [
-            ("b", "interfaces.audio", "f.interfaces.audio"),
-            ("b", "interfaces.rnode", "f.interfaces.rnode"),
-            ("b", "interfaces.gps", "f.interfaces.gps"),
-            ("b", "interfaces.sdr", "f.interfaces.sdr"),
         ]),
         ("sec.rnode", [
             ("f", "rnode.wifi_mode", "f.rnode.wifi_mode"),

@@ -10,30 +10,20 @@ import shutil
 
 _HW_CACHE = {"t": 0.0, "v": None}
 
-
-def set_iface(cfg: dict, kind: str, active: bool) -> bool:
-    """Attiva/disattiva un'interfaccia (audio|rnode|gps|sdr) nel profilo."""
-    if kind not in ("audio", "rnode", "gps", "sdr"):
-        return False
-    ic = cfg.setdefault("interfaces", {})
-    if not isinstance(ic, dict):
-        ic = {}
-        cfg["interfaces"] = ic
-    ic[kind] = bool(active)
-    return True
+# VID/PID dei dongle SDR USB noti (RTL-SDR, Airspy, HackRF, SDRplay, Lime, Pluto, bladeRF)
+_SDR_VIDS = ("0bda:283", "1d50:60a1", "1d50:6089", "1d50:604b", "1d50:6066",
+             "1d50:6108", "1df7:30", "0456:b673")
+# tipi di device configurati che sono SDR **esterni / via IP**
+SDR_NET_TYPES = ("sdr", "adsb", "rtl-tcp", "spyserver")
 
 
-def iface_on(cfg: dict, kind: str) -> bool:
-    """True se l'interfaccia è attivata nel profilo (default: attiva)."""
-    ic = cfg.get("interfaces", {}) if isinstance(cfg, dict) else {}
-    v = ic.get(kind) if isinstance(ic, dict) else None
-    if isinstance(v, bool):
-        return v
-    if isinstance(v, list):
-        if not v:
-            return True
-        return any((bool(x.get("active", True)) if isinstance(x, dict) else bool(x)) for x in v)
-    return True
+def sdr_net_devices(cfg: dict) -> list:
+    """Device SDR esterni/IP configurati (tipo ``sdr|adsb|rtl-tcp|spyserver``)."""
+    out = []
+    for d in ((cfg or {}).get("devices") or []):
+        if str(d.get("type") or "").lower() in SDR_NET_TYPES and d.get("host"):
+            out.append(d)
+    return out
 
 
 def hw_cached(ttl: float = 30.0) -> dict:
@@ -78,7 +68,13 @@ def hw() -> dict:
         gps = bool(_gps.gps_tty()) or bool(_gps.gpsd_running().get("pids"))
     except Exception:  # noqa: BLE001
         gps = False
-    sdr = bool(_which("rtl_433") or _which("rtl_sdr"))
+    sdr = False
+    try:
+        sdr = bool(_sdr_entries())           # dongle USB collegati
+    except Exception:  # noqa: BLE001
+        sdr = False
+    if not sdr:
+        sdr = bool(_which("rtl_433") or _which("rtl_sdr") or _which("gqrx"))
     return {"audio": audio, "rnode": rnode, "gps": gps, "sdr": sdr}
 
 
@@ -131,13 +127,18 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
         else:
             put(key, True, active=_running_x({"flmsg": "flmsg"}.get(key, key)))
     # --- SDR ---
+    sdr_net = sdr_net_devices(cfg)
     for key, app in (("rtl433", "rtl_433"), ("dump1090", "dump1090"), ("gqrx", "gqrx")):
         if not h["sdr"]:
-            put(key, False, "nessun dongle SDR")
+            put(key, False, "nessun dongle SDR USB")
         elif sdr_app and sdr_app != app:
             put(key, False, f"SDR occupato da {sdr_app}")
         else:
             put(key, True, active=(sdr_app == app))
+    # --- ADS-B: SDR esterno/IP configurato (device tipo adsb) ---
+    adsb_devs = [d for d in sdr_net if str(d.get("type") or "").lower() == "adsb"]
+    put("adsb", bool(adsb_devs),
+        "nessun dispositivo ADS-B (packetradio device add <nome> adsb <ip>)")
     # --- RNode: modalità MUTUAMENTE ESCLUSIVE (TNC/NORMAL/WIFI/BT) ---
     rmode = str((cfg.get("rnode") or {}).get("mode") or "").lower()
     for key, name in (("rnode_tnc", "tnc"), ("rnode_normal", "normal"),
@@ -183,21 +184,6 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     for k, flag in (("igate", ap.get("enabled")), ("beacon_rf", ap.get("beacon_rf")),
                     ("digipeat", ap.get("digipeat"))):
         put(k, dw, "richiede Direwolf attivo", active=bool(dw and flag))
-    # --- mascheramento: interfaccia disattivata => tool dipendenti spenti ---
-    deps = {
-        "audio": ("dw_aprs", "dw_tnc1200", "dw_2400", "dw_tnc2400", "fldigi", "flmsg",
-                  "js8call", "wsjtx", "freedv", "qsstv", "ptt_test", "tone_test"),
-        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"),
-        "rnode": ("rnode_normal", "rnode_tnc", "rnode_wifi", "rnode_bt", "rnode_info",
-                  "rnode_wifi_off"),
-        "gps": ("gpsd", "gpsd_stop", "gps_cgps"),
-    }
-    for kind, keys in deps.items():
-        if iface_on(cfg, kind):
-            continue
-        for k in keys:
-            if k in res:
-                put(k, False, f"interfaccia {kind} disattivata")
     return res
 
 
@@ -226,6 +212,7 @@ BUTTON_ACTIONS: dict = {
     # SDR
     "app-gqrx": "gqrx", "rtl433-start": "rtl433", "rtl433-stop": "rtl433_stop",
     "dump1090-start": "dump1090", "dump1090-stop": "dump1090_stop",
+    "adsb-open": "adsb",
     # RNode / GPS / test
     "rnode-info": "rnode_info", "rnode-tnc": "rnode_tnc", "rnode-normal": "rnode_normal",
     "rnode-wifi": "rnode_wifi", "rnode-bt": "rnode_bt",
@@ -299,15 +286,20 @@ def enumerate_ifaces(cfg: dict) -> dict:
         out["rnode"].append({"id": 0, "dev": _rnode.find_port(), "active": _active("rnode", 0)})
     if h["gps"]:
         out["gps"].append({"id": 0, "dev": _gps.gps_tty(), "active": _active("gps", 0)})
-    n_sdr = 0
+    # SDR: dongle USB locali (lsusb) + device SDR esterni/IP (adsb/rtl-tcp/spyserver/sdr)
     try:
-        import subprocess
-        usb = subprocess.run(["lsusb"], capture_output=True, text=True, timeout=3).stdout.lower()
-        n_sdr = sum(1 for ln in usb.splitlines() if "0bda:283" in ln)
+        entries = _sdr_entries()
     except Exception:  # noqa: BLE001
-        n_sdr = 1 if h["sdr"] else 0
-    for i in range(n_sdr):
-        out["sdr"].append({"id": i, "dev": f"sdr{i}", "active": _active("sdr", i)})
+        entries = []
+    for i, e in enumerate(entries):
+        out["sdr"].append({"id": i, "dev": f"sdr{i}", "vidpid": e.get("vidpid"),
+                           "desc": e.get("desc"), "active": _active("sdr", i)})
+    n_usb = len(out["sdr"])
+    for j, d in enumerate(sdr_net_devices(cfg)):
+        out["sdr"].append({"id": n_usb + j, "dev": d.get("host"),
+                           "name": d.get("name"), "type": d.get("type"),
+                           "port": d.get("port"), "web_port": d.get("web_port"),
+                           "net": True, "active": _active("sdr", n_usb + j)})
     # periferiche di rete (devices): stessa logica interfacce (aprs/reticulum/adsb/rnode)
     out.setdefault("aprs", [])
     out.setdefault("reticulum", [])
@@ -342,7 +334,7 @@ def ifaces_cached(cfg: dict, ttl: float = 30.0) -> dict:
 
 
 def _sdr_entries() -> list:
-    """Dongle SDR da `lsusb` (0bda:283x): ``[{'vidpid','desc'}]``."""
+    """Dongle SDR USB da `lsusb` (VID/PID noti, vedi `_SDR_VIDS`): ``[{'vidpid','desc'}]``."""
     import subprocess
     try:
         out = subprocess.run(["lsusb"], capture_output=True, text=True, timeout=3).stdout or ""
@@ -351,7 +343,7 @@ def _sdr_entries() -> list:
     res = []
     for line in out.splitlines():
         m = re.search(r"ID\s+([0-9a-f]{4}:[0-9a-f]{4})\s+(.*)$", line, re.I)
-        if m and m.group(1).lower().startswith("0bda:283"):
+        if m and m.group(1).lower().startswith(_SDR_VIDS):
             res.append({"vidpid": m.group(1).lower(), "desc": m.group(2).strip()})
     return res
 
@@ -394,8 +386,16 @@ def iface_devices(cfg: dict, st: dict | None = None) -> dict:
             vp = usb.get(dev) or ""
             return f"{dev} ({vp})" if vp else dev
         if kind == "sdr":
+            if item.get("net"):
+                nm = item.get("name") or item.get("type") or "SDR"
+                prt = item.get("port")
+                return f"{nm} {dev}" + (f":{prt}" if prt else "")
             e = sdrs[i] if i < len(sdrs) else None
-            return f"{e['vidpid']} {e['desc']}" if e else dev
+            if e:
+                return f"{e['vidpid']} {e['desc']}"
+            if item.get("vidpid"):
+                return f"{item.get('vidpid')} {item.get('desc') or ''}".strip()
+            return dev
         return dev
 
     busy = {
@@ -414,7 +414,7 @@ def iface_devices(cfg: dict, st: dict | None = None) -> dict:
             sel = 0
         out[kind] = {"instances": inst, "selected": sel if inst else 0,
                      "present": bool(inst), "running": bool(busy.get(kind)),
-                     "count": len(inst), "on": iface_on(cfg, kind)}
+                     "count": len(inst)}
     return out
 
 

@@ -98,7 +98,10 @@ def scan_host(host: str, timeout: float = 0.4) -> dict | None:
     op = [p for p in SCAN_PORTS if tcp_open(host, p, timeout=timeout)]
     if not op:
         return None
-    return {"host": host, "ports": op, "type": identify(op),
+    kind = identify(op)
+    if kind == "unknown":          # niente rumore: solo interfacce radio riconosciute
+        return None
+    return {"host": host, "ports": op, "type": kind,
             "web_port": 80 if 80 in op else (8080 if 8080 in op else None)}
 
 
@@ -204,18 +207,37 @@ def net_all(cfg: dict, subnet: str | None = None) -> list:
 
 
 def fmt_device(r: dict) -> str:
-    """Riga leggibile: `*` = configurato, tipo, host, ping, porte aperte con ruolo."""
-    mark = "*" if r.get("configured") else " "
+    """Riga NET: `IP  porta:ruolo …  [tipo]` (solo interfacce radio, niente asterischi)."""
     opens = [f"{p}:{port_label(p)}" for p, o in sorted((r.get("ports") or {}).items()) if o]
-    ping = "OK" if r.get("ping") else "-"
-    return (f"{mark} {str(r.get('name', r.get('host', ''))):<18} "
-            f"[{str(r.get('type', '?')):<14}] {str(r.get('host', '')):<15} "
-            f"ping={ping:<2} " + (" ".join(opens) or "-"))
+    return (f"{str(r.get('host', '')):<15} "
+            f"{(' '.join(opens) or '-'):<34} "
+            f"[{str(r.get('type', '?'))}]")
 
 
 def fmt_net(res: list) -> str:
-    """Testo multi-riga per NET (una riga per dispositivo, `*` = configurato)."""
+    """Testo multi-riga per NET (una riga per interfaccia radio trovata)."""
     return "\n".join(fmt_device(r) for r in (res or []))
+
+
+def open_device_web(cfg: dict, dtype: str | None = None, name: str | None = None) -> dict:
+    """Apre la web UI (web_port) di un device configurato (es. dtype='adsb')."""
+    import webbrowser
+    for d in (cfg.get("devices") or []):
+        if name and d.get("name") != name:
+            continue
+        if dtype and str(d.get("type") or "").lower() != dtype.lower():
+            continue
+        host = d.get("host")
+        if not host:
+            continue
+        wp = d.get("web_port") or d.get("port")
+        url = f"http://{host}:{wp}" if wp else f"http://{host}"
+        try:
+            webbrowser.open(url)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "detail": str(e)}
+        return {"ok": True, "detail": f"{d.get('name') or host}: aperto {url}"}
+    return {"ok": False, "detail": f"nessun device {dtype or ''} configurato".strip()}
 
 
 def scan_rows(res: list) -> list:

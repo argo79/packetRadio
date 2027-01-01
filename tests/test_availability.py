@@ -137,39 +137,26 @@ class TestAvailabilityControlli(unittest.TestCase):
         self.assertEqual(a["pat_connect"]["state"], "ready")
 
 
-class TestAvailabilityInterfacce(unittest.TestCase):
-    """Interfaccia disattivata (interfaces.* off) -> i tool dipendenti diventano assenti."""
+class TestAvailabilitySdrRete(unittest.TestCase):
+    """SDR esterno/IP (device adsb) e niente mascheramento da interfaces.*."""
 
-    def test_audio_off_maschera(self):
-        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False}})
+    ADSB = {"devices": [{"name": "ADSB", "type": "adsb", "host": "192.168.1.23",
+                         "port": 30005, "web_port": 8080}]}
+
+    def test_adsb_configurato(self):
+        cfg = C.deep_merge(C.DEFAULTS, self.ADSB)
+        self.assertEqual(acts(cfg=cfg)["adsb"]["state"], "ready")
+
+    def test_adsb_senza_device(self):
+        self.assertEqual(acts()["adsb"]["state"], "absent")
+
+    def test_interfaces_off_non_maschera(self):
+        """interfaces.* non spegne più i tool: l'uso reale è dato dai processi."""
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False, "sdr": False,
+                                                       "rnode": False, "gps": False}})
         a = acts(cfg=cfg)
-        for k in ("dw_aprs", "dw_2400", "dw_tnc1200", "dw_tnc2400", "fldigi",
-                  "ptt_test", "tone_test"):
-            self.assertEqual(a[k]["state"], "absent", k)
-        self.assertEqual(a["rtl433"]["state"], "ready")   # SDR resta attiva
-
-    def test_sdr_off_maschera(self):
-        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"sdr": False}})
-        a = acts(cfg=cfg)
-        for k in ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"):
-            self.assertEqual(a[k]["state"], "absent", k)
-
-    def test_rnode_off_maschera(self):
-        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"rnode": False}})
-        a = acts(cfg=cfg)
-        for k in ("rnode_info", "rnode_tnc", "rnode_normal", "rnode_wifi", "rnode_bt"):
-            self.assertEqual(a[k]["state"], "absent", k)
-
-    def test_gps_off_maschera(self):
-        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"gps": False}})
-        a = acts(cfg=cfg)
-        self.assertEqual(a["gpsd"]["state"], "absent")
-        self.assertEqual(a["gpsd_stop"]["state"], "absent")
-
-    def test_default_tutte_attive(self):
-        a = acts()
         for k in ("dw_aprs", "rtl433", "rnode_tnc", "gpsd"):
-            self.assertNotEqual(a[k]["state"], "absent", k)
+            self.assertEqual(a[k]["state"], "ready", k)
 
 
 class TestRnodeModalita(unittest.TestCase):
@@ -253,15 +240,14 @@ class TestIfaceDevices(unittest.TestCase):
         self.assertFalse(
             self.devs(ifaces=dict(self.IFS, rnode=[]), rnsd=True)["rnode"]["running"])
 
-    def test_on_default_e_dopo_set_iface(self):
-        d = self.devs()
-        for k in ("audio", "rnode", "gps", "sdr"):
-            self.assertTrue(d[k]["on"], k)
-        cfg = C.deep_merge(C.DEFAULTS, {})
-        availability.set_iface(cfg, "audio", False)
-        d2 = self.devs(cfg=cfg)
-        self.assertFalse(d2["audio"]["on"])
-        self.assertTrue(d2["sdr"]["on"])
+    def test_sdr_esterno_in_istanze(self):
+        """SDR di rete (device adsb) = istanza SDR con label nome + IP:porta."""
+        ifs = dict(self.IFS)
+        ifs["sdr"] = [{"id": 0, "dev": "192.168.1.23", "name": "ADSB", "type": "adsb",
+                       "port": 30005, "net": True}]
+        d = self.devs(ifaces=ifs)
+        self.assertEqual(d["sdr"]["instances"][0]["label"], "ADSB 192.168.1.23:30005")
+        self.assertTrue(d["sdr"]["present"])
 
     def test_assente(self):
         d = self.devs(ifaces={"audio": [], "rnode": [], "gps": [], "sdr": []})

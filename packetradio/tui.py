@@ -142,7 +142,7 @@ def main() -> int:
         CSS = """
         Screen { background: #050505; color: #00ff9c; }
         #ident { color: #ff7a00; text-style: bold; padding: 0 1; height: 1; }
-        #strip { color: #00ff9c; padding: 0 1; height: 1; }
+        #strip { color: #00ff9c; padding: 0 1; height: 3; }
         TabbedContent { height: 1fr; }
         TabPane { padding: 0; }
         #monitor { height: 1fr; background: #050505; border: round #123014; }
@@ -296,14 +296,20 @@ def main() -> int:
                 from .core import availability as _av
                 h = _av.hw_cached()
                 mk = _av.mark
-                strip = (f"dw {mk(h['audio'], dw['running'])} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
-                         f"| pat {mk(dw['running'], pat['running'])} http:{onoff(pat['http'])} "
-                         f"| rnsd {mk(dw['running'] or h['rnode'], st['rnsd']['running'])} "
-                         f"| yaac {onoff(st['yaac']['running'])} "
-                         f"| ax0 {mk(dw['running'], ax['present'])} | tnc0 {mk(dw['running'], st['tncattach']['present'])} "
-                         f"| gpsd {mk(h['gps'], st['gpsd']['running'])} | rtl433 {mk(h['sdr'], st['rtl433']['running'])} "
-                         f"| dump1090 {mk(h['sdr'], st['dump1090']['running'])}")
-                self.query_one("#strip", Static).update(strip)
+                ap = self.cfg.get("aprs", {})
+                dw_on = bool(dw["running"])
+                sdr_on = bool(st["rtl433"]["running"] or st["dump1090"]["running"])
+                line1 = (f"IFACE audio {mk(h['audio'], dw_on)} rnode {mk(h['rnode'], False)} "
+                         f"gps {mk(h['gps'], st['gpsd']['running'])} sdr {mk(h['sdr'], sdr_on)}")
+                line2 = (f"TOOLS dw {mk(h['audio'], dw_on)} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
+                         f"| pat {mk(dw_on, pat['running'])} | rnsd {mk(dw_on or h['rnode'], st['rnsd']['running'])} "
+                         f"| yaac {onoff(st['yaac']['running'])} | ax0 {mk(dw_on, ax['present'])} "
+                         f"| tnc0 {mk(dw_on, st['tncattach']['present'])} | gpsd {mk(h['gps'], st['gpsd']['running'])} "
+                         f"| rtl433 {mk(h['sdr'], st['rtl433']['running'])} | dump1090 {mk(h['sdr'], st['dump1090']['running'])}")
+                line3 = (f"APRS igate {mk(dw_on, bool(dw_on and ap.get('enabled')))} "
+                         f"beacon_rf {mk(dw_on, bool(dw_on and ap.get('beacon_rf')))} "
+                         f"digipeat {mk(dw_on, bool(dw_on and ap.get('digipeat')))}")
+                self.query_one("#strip", Static).update(line1 + "\n" + line2 + "\n" + line3)
             except Exception:
                 pass
 
@@ -529,9 +535,18 @@ def main() -> int:
                 if not a:
                     continue
                 try:
-                    self.query_one(f"#{bid}", Button).disabled = not a["available"]
+                    b = self.query_one(f"#{bid}", Button)
                 except Exception:  # noqa: BLE001
-                    pass
+                    continue
+                st = a.get("state", "absent")
+                if st == "absent":
+                    b.disabled = True
+                else:
+                    b.disabled = False
+                    try:
+                        b.variant = "success" if st == "active" else "default"
+                    except Exception:  # noqa: BLE001
+                        pass
 
         def _rns_status(self) -> None:
             def work() -> str:

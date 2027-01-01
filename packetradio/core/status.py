@@ -85,11 +85,17 @@ def _modem_lines() -> list[str]:
 
 def direwolf_status(cfg: dict) -> dict:
     pids = P.running("direwolf")
+    try:
+        kport, aport = P.dw_ports(cfg)       # porte dell'istanza selezionata
+    except Exception:  # noqa: BLE001
+        kport, aport = P.KISS_PORT, P.AGWPE_PORT
     return {
         "running": bool(pids),
         "pids": pids,
-        "agwpe": port_listening(P.AGWPE_PORT),
-        "kiss": port_listening(P.KISS_PORT),
+        "agwpe": port_listening(aport),
+        "kiss": port_listening(kport),
+        "kiss_port": kport,
+        "agwpe_port": aport,
         "aprs_is": _grep(P.DW_LOG, ["IGate", "APRS-IS", "login"]),
         "audio": _grep(P.DW_LOG, ["audio level"]),
         "modem": _modem_lines(),

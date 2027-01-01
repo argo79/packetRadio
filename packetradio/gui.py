@@ -407,7 +407,7 @@ def main() -> int:
     cat(tf, t("cat.packetip"))
     def do_ax25(action: str) -> str:
         from .core import ax25
-        r = ax25.up() if action == "up" else ax25.down()
+        r = ax25.up(cfg) if action == "up" else ax25.down(cfg)
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
 
     fr = card(tf, "ax25", "ax0 (packet IP)")

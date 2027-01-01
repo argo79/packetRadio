@@ -108,6 +108,10 @@ python3 -m packetradio gen
 | `packetradio ptt-test [--seconds N]` | test PTT (HID diretto CM108 o `rigctl`); **rilascia sempre** il PTT a fine test |
 | `packetradio ptt-off` | forza PTT OFF (GPIO basso) — sblocca la radio se il PTT resta chiuso |
 | `packetradio tone [--seconds N]` | tono di test (1 kHz) sulla scheda audio configurata |
+| `packetradio fldigi status\|mode <MODO>\|freq <FREQ>\|modes` | **fldigi via XML-RPC** (default `127.0.0.1:7362`): legge/imposta **modo** e **frequenza** (Hz, `7074k`, `7.074`, `14.074 MHz`) |
+| `packetradio winlink ics213 --to <DEST> [-s <OGG>] --msg <TESTO> [--attach] [--send] [--connect-now]` | crea il form **ICS-213**, lo posta in outbox (`pat compose`) e opzionalmente connette |
+| `packetradio winlink connect [--gateway RMCALL\|--alias telnet\|--url ax25:///CALL]` | `pat connect` rapido (trasmette l'outbox e scarica la posta) |
+| `packetradio winlink rms [--band 2m] [--force]` / `packetradio winlink outbox` | elenco RMS (`pat rmslist`) / form ICS-213 generati |
 | `packetradio ax25 up\|down\|status` | AX.25 / packet IP (`ax0`): attiva / disattiva via `configs/ax25_up.sh` (sudo) |
 | `packetradio lang [it\|en\|ru]` | mostra/imposta la lingua dell'interfaccia (`ui.lang`) |
 | `packetradio import` | importa i valori dai file esistenti (direwolf/packetnet/pat/reticulum) nel profilo |
@@ -121,7 +125,7 @@ python3 -m packetradio gen
 | `packetradio net` | probe dei dispositivi di rete configurati (`devices`: LoRa APRS, ADS-B) |
 | `packetradio scan [subnet]` | **scansione LAN**: trova LoRa APRS Guzman (:8001 KISS + :80) e ADS-B (:30005/:30003 + :8080) |
 | `packetradio device list\|add\|rm` | gestione dispositivi di rete a mano (`add <nome> <lora-aprs\|adsb> <ip> [--port] [--web-port]`) |
-| `packetradio map [--port N]` | avvia la mappa web (Leaflet/OSM) con filtri per sorgente |
+| `packetradio map [--port N] [--no-auto]` | avvia la mappa web (Leaflet/OSM) con filtri per sorgente + **auto-collect** stazioni |
 | `packetradio up <profilo>` | avvia un profilo (`aprs`,`packet2400`,`winlink`,`rns`,`packet`) |
 | `packetradio logs --all` | log aggregato di tutte le sorgenti con prefisso |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
@@ -284,6 +288,58 @@ packetradio gen --overwrite                               # applica (con backup)
   **busy** (processo che la occupa: gpsd/rnsd/…), **firmware** RNode, stato gpsd. Mostrato da
   `packetradio detect` e dalla **RILEVA** in GUI/TUI (card per dispositivo).
 - **Test**: `python3 -m unittest discover -s tests -v`.
+
+## Locator, distanza/azimut (v0.2.1)
+
+- **`core/locator.py`**: `maidenhead_to_latlon()` (4/6/8 caratteri, centro del grid),
+  `latlon_to_maidenhead()`, `distance_km()` (haversine), `bearing_deg()`, `cardinal()`
+  (rosa dei 16 venti), `origin(cfg)` = centro di `identity.locator`, `rel(home, lat, lon)`,
+  `fmt_rel()`, `sort_by_distance()`.
+- **Lista stazioni** (TUI `STAZ`, GUI `STAZIONI`): colonna **distanza + azimut**
+  (`2.7km  88° E`) rispetto al locator dell'operatore, ordinata per distanza.
+  Se `identity.locator` e' vuoto la lista resta senza distanze (avviso in TUI).
+
+## fldigi via XML-RPC (v0.2.1)
+
+- **`core/fldigi.py`**: `status()`, `set_mode()`, `set_freq()`, `parse_freq()`,
+  `format_freq()`, `COMMON_MODES`. Client XML-RPC con **timeout** (3 s) su
+  `http://<fldigi.rpc_host>:<fldigi.rpc_port>/RPC2` (default `127.0.0.1:7362`).
+- In fldigi va **abilitato il server XML-RPC**: `Configura → Misc → XML-RPC server`
+  (oppure avvio con `fldigi --xmlrpc-port 7362`).
+- **GUI** (TOOLS → MODI DIGITALI): **FLDIGI MODO · FLDIGI FREQ · FLDIGI STATO**
+  (i valori sono precompilati da `fldigi.mode` / `fldigi.freq` e salvati nel profilo).
+  **TUI** (TOOLS): gli stessi tre pulsanti (modal `Ask`).
+- **Config**: sezione `fldigi` (`rpc_host`, `rpc_port`, `mode`, `freq`).
+
+## Winlink: ICS-213 + `pat connect` rapido (v0.2.1)
+
+- **`core/winlink.py`**:
+  - `ics213_text()` / `build_ics213()` → form **ICS-213 General Message** (campi 1..7)
+    salvato in `~/.local/state/packetradio/winlink/ICS213-<data>.txt` (mai overwrite);
+  - `compose()` → `pat compose -s <ogg> [-a <file>] <dest>` con **corpo da stdin**
+    (Pat: «con opzioni legge il messaggio da stdin», quindi funziona non interattivo);
+    il messaggio finisce nella **outbox** di Pat (`~/.local/share/pat/mailbox/<CALL>/out/`);
+  - `connect()` → `pat connect ax25:///RMCALL` (o alias, es. `telnet`);
+  - `rms()` → `pat rmslist -m ax25 -b 2m`;
+  - `send_ics213()` → form + outbox + (opzionale) connect, in un colpo solo.
+  Tutte le chiamate usano `GZIP_EXPERIMENT=0` (evita il "Bad checksum" del gzip
+  sperimentale di Pat).
+- **GUI** (TOOLS → WINLINK): **ICS-213** apre il form (TO / SUBJECT / MESSAGE,
+  checkbox "allega il file del form") con **OUTBOX** e **OUTBOX + CONNECT**;
+  **PAT CONNECT** chiede gateway/alias (default `winlink.gateway` / `winlink.alias`) e connette.
+- **TUI** (TOOLS → WINLINK): **ICS-213** (tre modal: destinatario, oggetto, testo) e **PAT CONNECT**.
+- **Config**: `winlink.gateway` (nominativo RMS o URL), `winlink.alias` (es. `telnet`),
+  `winlink.connect_timeout` (default 240 s).
+
+## Istanza Direwolf ↔ porta KISS (v0.2.1)
+
+- `process.dw_instance(cfg)` = indice dell'interfaccia **audio** selezionata
+  (`iface_sel.audio`); `process.dw_ports(cfg)` → `(8001+2N, 8000+2N)`;
+  `process.kiss_port(cfg)` = porta KISS dell'istanza selezionata (resta il valore del
+  profilo se il KISS e' **seriale** o **remoto**, host ≠ localhost).
+- Usata da: `start_direwolf()` (istanza automatica), `packetnet.conf` generato
+  (`KISS_PORT`), `start_tncattach()` (`-P`), `ax25 up/down` (sync del profilo prima
+  dell'up) e `status` (`kiss_port` / `agwpe_port` nel JSON).
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

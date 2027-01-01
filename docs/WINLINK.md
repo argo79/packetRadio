@@ -60,15 +60,53 @@ pat http                      # web UI: http://localhost:8080 (leggi/componi ema
 pat rmslist -m ax25 -b 2m     # elenco RMS in packet 2m (aggiungi -d per riscaricare)
 pat connect ax25:///RMCALL    # connetti a un RMS (RMCALL = nominativo del gateway RMS)
 pat position                  # invia un position report (richiede il locator)
-pat compose                   # componi un messaggio (CLI)
+pat compose                   # componi un messaggio (CLI, interattivo)
 pat read                      # leggi i messaggi in mailbox
 ```
+
+> `pat compose` è **non interattivo** se gli passi almeno un'opzione: il corpo si legge
+> da stdin (es. `echo "ciao" | pat compose -s "oggetto" IU3XYZ`), e il messaggio finisce
+> nella outbox (`~/.local/share/pat/mailbox/<CALL>/out/*.b2f`). È quello che usa
+> `packetradio winlink` (vedi sotto).
 
 - `start_packet --pat` avvia già `pat http` (web UI) insieme al resto.
 - `pat connect` accetta anche un **alias** definito in `connect_aliases` nel config,
   es. `pat connect telnet` per un test via internet (senza radio).
 - La sessione packet gira **sulla frequenza su cui è la radio**: l'RMS deve essere
   in portata. La radio va sintonizzata sul canale packet del RMS.
+
+## ICS-213 e invio rapido (packetRadio Control)
+
+Dalla dashboard (GUI/TUI) o da CLI si compone il form **ICS-213 General Message**, lo si
+posta nella **outbox** di Pat e — se vuoi — ci si connette al gateway RMS in un colpo solo:
+
+```bash
+# 1) crea il form e lo mostra a video (nessuna trasmissione)
+packetradio winlink ics213 --to IU3XYZ --subject "ICS-213" --msg "Testo del messaggio"
+
+# 2) form + outbox Pat (pat compose)
+packetradio winlink ics213 --to IU3XYZ -s "ICS-213" --msg "Testo del messaggio" --send
+
+# 3) form + outbox + trasmissione al gateway (pat connect)
+packetradio winlink ics213 --to IU3XYZ -s "ICS-213" --msg "..." --send --connect-now --gateway RMCALL
+
+# solo connessione: invia l'outbox e scarica la posta in arrivo
+packetradio winlink connect --gateway RMCALL          # oppure --alias telnet / --url ax25:///RMCALL
+packetradio winlink rms --band 2m                     # elenco RMS in packet 2m (pat rmslist)
+packetradio winlink outbox                            # elenco dei form generati
+```
+
+- I form sono salvati in `~/.local/state/packetradio/winlink/ICS213-<data>.txt` (mai sovrascritti).
+- `--attach` allega anche il file `.txt` del form; senza, il testo del form va nel **corpo**
+  del messaggio (meno aria su 1200 baud).
+- Comandi usati sotto il cofano: `pat compose -s <oggetto> [-a <file>] <destinatario>` con
+  corpo da **stdin**; poi `pat connect ax25:///RMCALL` (o l'alias configurato).
+- **GUI**: TOOLS → WINLINK → **ICS-213** (form con OUTBOX / OUTBOX + CONNECT) e **PAT CONNECT**.
+  **TUI**: TOOLS → WINLINK → **ICS-213** (destinatario, oggetto, testo) e **PAT CONNECT**.
+- **Config**: `winlink.gateway` (nominativo RMS o URL), `winlink.alias` (es. `telnet`),
+  `winlink.connect_timeout` (default 240 s).
+- Nota: `pat connect` resta in ascolto finché la sessione non finisce; in GUI/TUI gira in
+  background, da CLI interrompi con Ctrl-C.
 
 ## P2P (Pat ↔ Pat, senza internet)
 

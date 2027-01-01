@@ -77,16 +77,56 @@ def _spawn(cmd, log: Path | None = None, env: dict | None = None):
     return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
 
 
-def start_socat() -> bool:
+def start_socat(port: int = KISS_PORT) -> bool:
     """Bridge KISS TCP <-> PTY per Reticulum (come start_packet.sh)."""
     if is_running("socat"):
         return False
     exe = _which("socat")
     if not exe:
         return False
-    _spawn([exe, f"pty,raw,echo=0,link={RNS_PTY}", f"tcp:127.0.0.1:{KISS_PORT}"],
+    _spawn([exe, f"pty,raw,echo=0,link={RNS_PTY}", f"tcp:127.0.0.1:{int(port)}"],
            log=LOG_DIR / "kiss-direwolf-socat.log")
     return True
+
+
+def dw_instance(cfg: dict) -> int:
+    """Istanza Direwolf selezionata = indice dell'interfaccia audio scelta (`iface_sel.audio`).
+
+    Nessun costo quando l'istanza e' 0 (default): evita `enumerate_ifaces` (aplay/lsusb).
+    """
+    try:
+        from . import availability as _av
+        i = _av.selected(cfg, "audio")
+        if i <= 0:
+            return 0
+        lst = _av.enumerate_ifaces(cfg).get("audio") or []
+        if lst and not (0 <= i < len(lst)):
+            return 0
+        return int(i)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def dw_ports(cfg: dict) -> tuple[int, int]:
+    """(porta KISS, porta AGWPE) dell'istanza Direwolf selezionata (8001+2N / 8000+2N)."""
+    inst = dw_instance(cfg)
+    return KISS_PORT + inst * 2, AGWPE_PORT + inst * 2
+
+
+def kiss_port(cfg: dict) -> int:
+    """Porta KISS per tncattach/ax25/Reticulum: quella dell'istanza Direwolf selezionata.
+
+    Resta il valore del profilo (`packet_ip.kiss_port`) se il KISS e' **seriale** o
+    **remoto** (host diverso da localhost): in quel caso non e' un'istanza locale.
+    """
+    p = (cfg or {}).get("packet_ip") or {}
+    host = str(p.get("kiss_host") or "127.0.0.1").strip().lower()
+    if str(p.get("kiss_mode") or "tcp") == "serial" or host not in ("", "127.0.0.1", "localhost"):
+        try:
+            return int(p.get("kiss_port") or KISS_PORT)
+        except (TypeError, ValueError):
+            return KISS_PORT
+    return dw_ports(cfg)[0]
 
 
 def _instance_conf(conf_path, instance: int, audio: str | None = None):
@@ -104,11 +144,13 @@ def _instance_conf(conf_path, instance: int, audio: str | None = None):
     return str(out), kp, ap
 
 
-def start_direwolf(cfg: dict, mode: str | None = None, instance: int = 0,
+def start_direwolf(cfg: dict, mode: str | None = None, instance: int | None = None,
                    audio: str | None = None) -> str:
     exe = _which("direwolf")
     if not exe:
         raise RuntimeError("direwolf non installato (esegui setup_packet.sh)")
+    if instance is None:
+        instance = dw_instance(cfg)          # istanza = interfaccia audio selezionata
     if mode is None:
         mode = "aprs" if cfg["aprs"].get("enabled") else "2400"
     if audio is None:
@@ -164,7 +206,7 @@ def start_tncattach(cfg: dict) -> str:
         except (ValueError, IndexError):
             prefix = 24
     cidr = f"{ip}/{prefix}"
-    kport = int(p.get("kiss_port") or 8001)
+    kport = kiss_port(cfg)          # porta KISS dell'istanza Direwolf selezionata
     r = subprocess.run(["sudo", "-n", exe, "-T", "-H", "127.0.0.1", "-P", str(kport),
                         "--ipv4", cidr, "--mtu", "500", "-v"],
                        capture_output=True, text=True, timeout=20)

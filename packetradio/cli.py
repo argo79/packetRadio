@@ -489,7 +489,7 @@ def cmd_ax25(args, cfg) -> int:
         st = status.ax25_status(cfg)
         print(st["addr"] or "ax0 assente")
         return 0
-    res = ax25.up() if args.action == "up" else ax25.down()
+    res = ax25.up(cfg) if args.action == "up" else ax25.down(cfg)
     print(("OK   " if res["ok"] else "FAIL ") + res["detail"])
     return 0 if res["ok"] else 1
 

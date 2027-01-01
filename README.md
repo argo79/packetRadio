@@ -38,6 +38,9 @@ python3 -m packetradio gui      # dashboard desktop (Tkinter, verde/arancio neon
 python3 -m packetradio tui      # TUI terminale (serve: pipx install textual)
 python3 -m packetradio status   # stato componenti (direwolf, pat, ax0, rnsd, yaac)
 python3 -m packetradio config init && python3 -m packetradio gen   # profilo unico -> config personali
+python3 -m packetradio map      # mappa web APRS (auto-collect stazioni, km/azimut dal locator)
+python3 -m packetradio fldigi status            # fldigi via XML-RPC (modo/frequenza)
+python3 -m packetradio winlink ics213 --to RMCALL --msg "testo" --send   # form ICS-213 + invio
 ```
 Dettagli: [`docs/CONTROL.md`](docs/CONTROL.md).
 

@@ -1,6 +1,10 @@
 """Test unitari minimi del core (stdlib unittest)."""
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
+from packetradio.core import availability, ax25, process
 from packetradio.core import config as C
 from packetradio.core import gen, locator, positions
 
@@ -103,6 +107,83 @@ class TestPositions(unittest.TestCase):
         self.assertIsNotNone(pos)
         self.assertAlmostEqual(pos[0], 45.605, places=2)
         self.assertAlmostEqual(pos[1], 12.243, places=2)
+
+
+class TestInstancePorts(unittest.TestCase):
+    """Punto 5: tncattach/ax25 legati all'istanza Direwolf selezionata (porta KISS)."""
+
+    def _cfg(self, audio_sel=0, **pi):
+        cfg = C.deep_merge(C.DEFAULTS, {"iface_sel": {"audio": audio_sel}})
+        cfg["packet_ip"].update(pi)
+        return cfg
+
+    def test_dw_ports_default(self):
+        cfg = self._cfg()
+        self.assertEqual(process.dw_instance(cfg), 0)
+        self.assertEqual(process.dw_ports(cfg), (8001, 8000))
+        self.assertEqual(process.kiss_port(cfg), 8001)
+
+    def test_dw_ports_istanza_selezionata(self):
+        cfg = self._cfg(audio_sel=1)
+        with mock.patch.object(availability, "enumerate_ifaces", return_value={
+                "audio": [{"dev": "plughw:1,0"}, {"dev": "plughw:2,0"}]}):
+            self.assertEqual(process.dw_instance(cfg), 1)
+            self.assertEqual(process.dw_ports(cfg), (8003, 8002))
+            self.assertEqual(process.kiss_port(cfg), 8003)
+
+    def test_dw_instance_fuori_range(self):
+        cfg = self._cfg(audio_sel=5)
+        with mock.patch.object(availability, "enumerate_ifaces",
+                               return_value={"audio": [{"dev": "plughw:1,0"}]}):
+            self.assertEqual(process.dw_instance(cfg), 0)
+            self.assertEqual(process.dw_ports(cfg), (8001, 8000))
+
+    def test_kiss_port_remoto_o_seriale(self):
+        self.assertEqual(process.kiss_port(self._cfg(kiss_host="192.168.1.186",
+                                                     kiss_port=8100)), 8100)
+        self.assertEqual(process.kiss_port(self._cfg(kiss_mode="serial",
+                                                     kiss_port=8200)), 8200)
+        self.assertEqual(process.kiss_port(self._cfg(kiss_host="localhost")), 8001)
+        self.assertEqual(process.kiss_port({}), 8001)
+
+    def test_render_packetnet_usa_porta_istanza(self):
+        cfg = self._cfg(audio_sel=1)
+        cfg["identity"]["callsign"] = "IU3IOK"
+        with mock.patch.object(availability, "enumerate_ifaces",
+                               return_value={"audio": [{"dev": "a"}, {"dev": "b"}]}):
+            txt = gen.render_packetnet(cfg)
+        self.assertIn('KISS_PORT="8003"', txt)
+        self.assertNotIn('KISS_PORT="8001"', txt)
+
+    def test_tncattach_usa_porta_istanza(self):
+        cfg = self._cfg(audio_sel=1, ip="44.61.16.2", subnet="44.61.16.0/28")
+        seen = {}
+
+        def fake_run(cmd, **kw):
+            seen["cmd"] = cmd
+            return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+
+        with mock.patch.object(availability, "enumerate_ifaces",
+                               return_value={"audio": [{"dev": "a"}, {"dev": "b"}]}), \
+                mock.patch.object(process, "tncattach_running", return_value=[]), \
+                mock.patch.object(process, "_which", return_value="/usr/bin/tncattach"), \
+                mock.patch.object(process.subprocess, "run", side_effect=fake_run):
+            out = process.start_tncattach(cfg)
+        cmd = seen["cmd"]
+        self.assertEqual(cmd[cmd.index("-P") + 1], "8003")
+        self.assertIn("44.61.16.2/28", cmd)
+        self.assertIn("tnc0", out)
+
+    def test_ax25_sincronizza_prima_di_up(self):
+        cfg = self._cfg()
+        with mock.patch.object(ax25, "script_path", return_value=Path("/bin/true")), \
+                mock.patch.object(ax25.shutil, "which", return_value="/usr/bin/sudo"), \
+                mock.patch.object(ax25.subprocess, "run", return_value=SimpleNamespace(
+                    returncode=0, stdout="ax0 up", stderr="")), \
+                mock.patch.object(gen, "sync_on_start") as sync:
+            res = ax25.up(cfg)
+        self.assertTrue(res["ok"], res["detail"])
+        sync.assert_called_once_with(cfg)
 
 
 if __name__ == "__main__":

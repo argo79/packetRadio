@@ -861,11 +861,11 @@ def main() -> int:
                 tool = bid[len("stop-"):]
                 self._safe(lambda t=tool: process.stop(t))
             elif bid == "ax25-up":
-                r = ax25.up()
+                r = ax25.up(self.cfg)
                 self.query_one("#toolsst", Static).update(
                     ("AX25 UP OK " if r["ok"] else "AX25 UP FAIL ") + r["detail"])
             elif bid == "ax25-down":
-                r = ax25.down()
+                r = ax25.down(self.cfg)
                 self.query_one("#toolsst", Static).update(
                     ("AX25 DOWN OK " if r["ok"] else "AX25 DOWN FAIL ") + r["detail"])
             elif bid == "periph":

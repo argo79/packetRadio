@@ -148,6 +148,11 @@ def render_direwolf_packet2400(cfg: dict) -> str:
 def render_packetnet(cfg: dict) -> str:
     i, p, t = cfg["identity"], cfg["packet_ip"], cfg["transport"]
     kiss_mode = "serial" if t.get("mode") == "serial-tnc" else p.get("kiss_mode", "tcp")
+    try:                      # porta KISS dell'istanza Direwolf selezionata (8001+2N)
+        from . import process as _proc
+        kiss_port = _proc.kiss_port(cfg)
+    except Exception:  # noqa: BLE001
+        kiss_port = p["kiss_port"]
     lines = [
         "# packetnet.conf — generato da packetRadio Control",
         f'CALLSIGN="{i["callsign"]}"',
@@ -167,7 +172,7 @@ def render_packetnet(cfg: dict) -> str:
         'PACLEN="256"',
         'WINDOW="4"',
         f'KISS_HOST="{p["kiss_host"]}"',
-        f'KISS_PORT="{p["kiss_port"]}"',
+        f'KISS_PORT="{kiss_port}"',
         'SOCAT_PTY="/tmp/kiss-ax25"',
         f'KISS_MODE="{kiss_mode}"',
         f'KISS_SERIAL="{t["serial_port"]}"',

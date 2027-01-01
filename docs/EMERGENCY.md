@@ -21,8 +21,12 @@ La sequenza e': **RILEVA → attiva IF → avvia il tool → sotto-tool**.
 
 ## 3. Messaggi / Internet via radio
 - **Winlink (Pat)**: avvia Pat (web UI http://localhost:8080), invia/ricevi email su packet.
+  Per un messaggio di emergenza pronto all'uso: **ICS-213** (GUI/TUI → TOOLS → WINLINK, oppure
+  `packetradio winlink ics213 --to <DEST> --msg "..." --send --connect-now --gateway <RMS>`).
 - **Reticulum (rnsd + NomadNet)**: messaggistica/file/chat su radio; contatti in TOOLS → CONTATTI.
 - **JS8Call / fldigi / QSSTV**: messaggi HF, modi digitali, immagini SSTV (richiedono IF AUDIO).
+  Con fldigi aperto e XML-RPC attivo: `packetradio fldigi freq 7074k` / `packetradio fldigi mode PSK31`.
+- **Stazioni APRS in ascolto**: MONITOR → **STAZ** (distanza/azimut dal tuo locator) e **STAZ AUTO**.
 
 ## 4. Ricezione (SDR)
 - **GQRX** (ascolto), **RTL433** (sensori 433/868), **DUMP1090** (ADS-B). Un solo tool SDR alla volta.

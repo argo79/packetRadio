@@ -21,19 +21,30 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   **emergenza APRS POS/SOS** (`core/aprs_tx.py`).
 - **Mappa**: `core/aprs_ingest.py` (store STATIONS, KISS+log Direwolf), `mapserver` `/positions.json` con marker
   colorati per sorgente (RF/LoRa/iGate), pulsante **MAPPA** (GUI/TUI) via `mapserver.open_map()`.
+- **Punto 1 — locator/distanza**: `core/locator.py` (Maidenhead<->latlon, haversine, bearing, rosa dei venti).
+  Lista stazioni TUI/GUI con **distanza + azimut** dal locator `identity.locator`, ordinata per distanza.
+- **Punto 2 — fldigi XML-RPC**: `core/fldigi.py` (`status`, `set_mode`, `set_freq`, `parse_freq`) + CLI
+  `packetradio fldigi status|mode|freq|modes` + pulsanti **FLDIGI MODO/FREQ/STATO** (GUI+TUI) + sezione config `fldigi.*`.
+- **Punto 3 — Winlink**: `core/winlink.py` (form **ICS-213**, `pat compose` da stdin, `pat connect` rapido, `rmslist`)
+  + CLI `packetradio winlink ics213|connect|rms|outbox` + **ICS-213 / PAT CONNECT** in GUI (form Toplevel) e TUI.
+- **Punto 4 — mappa**: pannello con filtri persistenti + lista stazioni (km/azimut/eta), marker casa dal locator,
+  fit-bounds (niente piu salti di vista), `/meta.json`; **auto-collect** stazioni (`aprs_ingest.start_auto/stop_auto`,
+  `map_auto_seconds`, pulsanti **AUTO STAZ** GUI/TUI, avviato da `packetradio map` / `open_map`).
+- **Punto 5 — istanza -> KISS**: `process.dw_instance/dw_ports/kiss_port`; Direwolf, `packetnet.conf` (`KISS_PORT`),
+  `tncattach`, `ax25_up` e `status` usano la **porta KISS dell'istanza selezionata** (8001+2N); ax25 fa `sync` prima di up/down.
 
 ## Da fare (prossimo)
-1. Distanza/bearing nella lista stazioni TUI (dal locator).
-2. fldigi XML-RPC (cambio modo/freq da GUI).
-3. Winlink: form/ICS-213 + `pat connect` rapido.
-4. Rifiniture UI mappa (integrazione grafica), auto-collect stazioni.
-5. tncattach/ax25 legati all'istanza selezionata (porta KISS dell'istanza).
+1. Wizard guidato primo avvio (dati + scelta periferica).
+2. Pulsanti AX.25/IP tramite runner privilegiato dedicato (sudoers puntuale).
+3. Log viewer avanzato + config Reticulum completa (interfacce RNode WiFi/seriale).
+4. Mappa: upload/download tracce, messaggi APRS dalla mappa; packet/termux packaging TUI Android.
+5. ICS-213: campi estesi + firma, template Pat (`--template`).
 
 ## Test / smoke
 ```
 python3 -m compileall -q packetradio
-python3 -m unittest discover -s tests          # 7 test
- timeout 5 python3 -m packetradio gui           # rc 124 = ok
-timeout 6 script -qc 'packetradio-tui' /dev/null  # nessun Traceback
+python3 -m unittest discover -s tests          # 40 test
+ timeout 6 python3 -m packetradio gui           # rc 124 = ok
+timeout 8 script -qc 'packetradio-tui' /dev/null  # nessun Traceback
 ```
 Regole: non fare overwrite dei config personali; sempre **commit + push** dopo i test.

@@ -11,12 +11,19 @@ def script_path():
     return repo_root() / "configs" / "ax25_up.sh"
 
 
-def _run(action: str, timeout: int = 90) -> dict:
+def _run(action: str, timeout: int = 90, cfg: dict | None = None) -> dict:
     script = script_path()
     if not script.is_file():
         return {"ok": False, "detail": f"script mancante: {script}"}
     if not shutil.which("sudo"):
         return {"ok": False, "detail": "sudo non trovato"}
+    if cfg is not None:
+        # riallinea packetnet.conf (KISS_PORT dell'istanza Direwolf selezionata) prima di up/down
+        try:
+            from . import gen as _gen
+            _gen.sync_on_start(cfg)
+        except Exception:  # noqa: BLE001
+            pass
     try:
         p = subprocess.run(["sudo", "-n", str(script), action],
                            capture_output=True, text=True, timeout=timeout)
@@ -32,9 +39,9 @@ def _run(action: str, timeout: int = 90) -> dict:
     return {"ok": ok, "detail": out[-500:] or f"rc={p.returncode}"}
 
 
-def up() -> dict:
-    return _run("up")
+def up(cfg: dict | None = None) -> dict:
+    return _run("up", cfg=cfg)
 
 
-def down() -> dict:
-    return _run("down")
+def down(cfg: dict | None = None) -> dict:
+    return _run("down", cfg=cfg)

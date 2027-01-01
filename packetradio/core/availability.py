@@ -214,6 +214,23 @@ def enumerate_ifaces(cfg: dict) -> dict:
         n_sdr = 1
     for i in range(n_sdr):
         out["sdr"].append({"id": i, "dev": f"sdr{i}", "active": _active("sdr", i)})
+    # periferiche di rete (devices): stessa logica interfacce (aprs/reticulum/adsb/rnode)
+    out.setdefault("aprs", [])
+    out.setdefault("reticulum", [])
+    out.setdefault("adsb", [])
+    for d in (cfg.get("devices") or []):
+        dt, host = d.get("type"), d.get("host")
+        if not host:
+            continue
+        item = {"dev": host, "name": d.get("name"), "port": d.get("port"), "active": True}
+        if dt == "lora-aprs":
+            out["aprs"].append(dict(item, id=len(out["aprs"])))
+        elif dt == "reticulum-tcp":
+            out["reticulum"].append(dict(item, id=len(out["reticulum"])))
+        elif dt == "adsb":
+            out["adsb"].append(dict(item, id=len(out["adsb"])))
+        elif dt == "rnode-wifi":
+            out["rnode"].append(dict(item, id=len(out["rnode"])))
     return out
 
 

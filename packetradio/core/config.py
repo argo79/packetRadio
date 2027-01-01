@@ -79,6 +79,14 @@ DEFAULTS: dict = {
         "password": "",
         "listen_ax25": True,
         "ssid": 0,
+        "gateway": "",
+        "alias": "telnet",
+    },
+    "fldigi": {
+        "rpc_host": "127.0.0.1",
+        "rpc_port": 7362,
+        "mode": "PSK31",
+        "freq": "",
     },
     "reticulum": {
         "enabled": False,

@@ -502,6 +502,32 @@ def cmd_tone(args, cfg) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_fldigi(args, cfg) -> int:
+    from .core import fldigi
+    a = args.action
+    if a == "status":
+        res = fldigi.status(cfg)
+        print(("OK   " if res["ok"] else "FAIL ") + res["detail"])
+        return 0 if res["ok"] else 1
+    if a == "modes":
+        print("modi comuni: " + " ".join(fldigi.COMMON_MODES))
+        return 0
+    if not args.value:
+        print(f"uso: packetradio fldigi {a} <{'MODO' if a == 'mode' else 'FREQ (Hz|kHz|MHz)'}>")
+        return 2
+    if a == "mode":
+        res = fldigi.set_mode(cfg, args.value)
+    else:
+        hz = fldigi.parse_freq(args.value)
+        if not hz:
+            print(f"frequenza non valida: {args.value} "
+                  "(esempi: 14074000 | 7074k | 7.074 | 14.074 MHz)")
+            return 2
+        res = fldigi.set_freq(cfg, hz)
+    print(("OK   " if res["ok"] else "FAIL ") + res["detail"])
+    return 0 if res["ok"] else 1
+
+
 def cmd_tui(args, cfg) -> int:
     from . import tui
     return tui.main()
@@ -580,6 +606,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--seconds", type=float, default=2.0)
     sp = sub.add_parser("tone", help="tono di test sulla scheda audio")
     sp.add_argument("--seconds", type=float, default=1.0)
+    sp = sub.add_parser("fldigi", help="fldigi via XML-RPC: status|mode|freq|modes")
+    sp.add_argument("action", choices=["status", "mode", "freq", "modes"])
+    sp.add_argument("value", nargs="?")
     sub.add_parser("ptt-off", help="forza PTT OFF (sblocca la radio)")
     sp = sub.add_parser("ax25", help="AX.25 / packet IP (ax0): up|down|status")
     sp.add_argument("action", choices=["up", "down", "status"])
@@ -605,6 +634,7 @@ def main(argv=None) -> int:
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
+        "fldigi": cmd_fldigi,
         "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
         "logs": cmd_logs, "rnode": cmd_rnode,
         "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map, "gps": cmd_gps,

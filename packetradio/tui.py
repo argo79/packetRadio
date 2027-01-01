@@ -254,6 +254,10 @@ def main() -> int:
                         yield Button("JS8CALL", id="app-js8call")
                         yield Button("WSJT-X", id="app-wsjtx")
                     with Horizontal(classes="row"):
+                        yield Button("FLDIGI MODO", id="fldigi-mode")
+                        yield Button("FLDIGI FREQ", id="fldigi-freq")
+                        yield Button("FLDIGI STATO", id="fldigi-status")
+                    with Horizontal(classes="row"):
                         yield Button("FREEDV", id="app-freedv")
                         yield Button("QSSTV", id="app-qsstv")
                     yield Static("SDR", classes="grp")
@@ -656,6 +660,43 @@ def main() -> int:
                 return ("OK " if r["ok"] else "FAIL ") + r["detail"]
             self._bg(work, "#toolsst")
 
+        def _fldigi(self, action: str) -> None:
+            fc = self.cfg.get("fldigi", {}) or {}
+            if action == "mode":
+                self._ask("fldigi: modo (es. PSK31, RTTY, CW, OLIVIA)",
+                          lambda v: self._fldigi_do("mode", v),
+                          str(fc.get("mode") or "PSK31"))
+                return
+            if action == "freq":
+                self._ask("fldigi: frequenza (Hz | kHz | MHz: es. 14074000, 7074k, 7.074)",
+                          lambda v: self._fldigi_do("freq", v),
+                          str(fc.get("freq") or "7.074"))
+                return
+            self._fldigi_do("status", "")
+
+        def _fldigi_do(self, action: str, value: str) -> None:
+            if action in ("mode", "freq") and value:
+                fc = self.cfg.setdefault("fldigi", {})
+                fc["mode" if action == "mode" else "freq"] = value
+                try:
+                    C.save_config(self.cfg)
+                except Exception:  # noqa: BLE001
+                    pass
+
+            def work() -> str:
+                from .core import fldigi
+                if action == "mode":
+                    r = fldigi.set_mode(self.cfg, value)
+                elif action == "freq":
+                    hz = fldigi.parse_freq(value)
+                    if not hz:
+                        return f"frequenza non valida: {value}"
+                    r = fldigi.set_freq(self.cfg, hz)
+                else:
+                    r = fldigi.status(self.cfg)
+                return ("FLDIGI OK " if r["ok"] else "FLDIGI FAIL ") + r["detail"]
+            self._bg(work, "#toolsst")
+
         def _app_contact_flow(self, key: str) -> None:
             from .core import reticulum as rns
             names = [c.get("name", "") for c in rns.contacts(self.cfg)]
@@ -752,6 +793,8 @@ def main() -> int:
                 self._aprs("sos")
             elif bid == "rnode-tnc":
                 self._tnc_dialog()
+            elif bid.startswith("fldigi-"):
+                self._fldigi(bid[len("fldigi-"):])
             elif bid.startswith("rnode-"):
                 self._rnode(bid[len("rnode-"):])
             elif bid.startswith("gps-"):

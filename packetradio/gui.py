@@ -357,6 +357,48 @@ def main() -> int:
     small_btn(fr, "FLMSG", lambda: act(_launch_app, "flmsg"), T.FG, "flmsg")
     small_btn(fr, "FLDIGI", lambda: act(_launch_app, "fldigi"), T.ORANGE, "fldigi")
 
+    def _fldigi_do(action: str, value: str = "") -> str:
+        from .core import fldigi
+        if action == "mode":
+            r = fldigi.set_mode(cfg, value)
+        elif action == "freq":
+            hz = fldigi.parse_freq(value)
+            if not hz:
+                return f"frequenza non valida: {value}"
+            r = fldigi.set_freq(cfg, hz)
+        else:
+            r = fldigi.status(cfg)
+        return ("FLDIGI OK " if r["ok"] else "FLDIGI FAIL ") + r["detail"]
+
+    def _fldigi_mode():
+        from tkinter import simpledialog
+        fc = cfg.setdefault("fldigi", {})
+        v = simpledialog.askstring(t("app.title"),
+                                   "fldigi: modo (es. PSK31, RTTY, CW, OLIVIA)",
+                                   initialvalue=str(fc.get("mode") or "PSK31"))
+        if not v:
+            return
+        fc["mode"] = v.strip()
+        C.save_config(cfg)
+        act(_fldigi_do, "mode", fc["mode"])
+
+    def _fldigi_freq():
+        from tkinter import simpledialog
+        fc = cfg.setdefault("fldigi", {})
+        v = simpledialog.askstring(
+            t("app.title"),
+            "fldigi: frequenza (Hz | kHz | MHz: es. 14074000, 7074k, 7.074)",
+            initialvalue=str(fc.get("freq") or "7.074"))
+        if not v:
+            return
+        fc["freq"] = v.strip()
+        C.save_config(cfg)
+        act(_fldigi_do, "freq", fc["freq"])
+
+    small_btn(fr, "FLDIGI STATO", lambda: act(_fldigi_do, "status"))
+    small_btn(fr, "FLDIGI FREQ", _fldigi_freq)
+    small_btn(fr, "FLDIGI MODO", _fldigi_mode)
+
     # --- SDR ---
     cat(tf, "SDR")
     def _rtl433_start() -> str:
@@ -877,6 +919,14 @@ def main() -> int:
             ("f", "winlink.engine", "f.winlink.engine"),
             ("f", "winlink.agwpe_addr", "f.winlink.agwpe_addr"),
             ("f", "winlink.password", "f.winlink.password"),
+            ("f", "winlink.gateway", "f.winlink.gateway"),
+            ("f", "winlink.alias", "f.winlink.alias"),
+        ]),
+        ("sec.fldigi", [
+            ("f", "fldigi.rpc_host", "f.fldigi.rpc_host"),
+            ("f", "fldigi.rpc_port", "f.fldigi.rpc_port"),
+            ("f", "fldigi.mode", "f.fldigi.mode"),
+            ("f", "fldigi.freq", "f.fldigi.freq"),
         ]),
         ("sec.reticulum", [
             ("b", "reticulum.enabled", "config.reticulum_enabled"),

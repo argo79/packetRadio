@@ -178,10 +178,11 @@ def main() -> int:
     # --- RETICULUM ---
     cat(tf, t("cat.reticulum"))
     def do_rns_status() -> str:
-        from .core import network, status as st
+        from .core import network, reticulum as rnsx, status as st
+        sync = rnsx.sync_rnode_ip(cfg)
         txt = st.rns_status_text(cfg)
         ip = network.find_rnode_wifi_ip()
-        return f"{txt}\nrnode-wifi-ip={ip or '-'}"
+        return f"{txt}\nrnode-wifi-ip={ip or '-'}\nsync: {sync.get('detail', '')}"
 
     fr = card(tf, "rnsd", process.TOOL_LABELS.get("rnsd", "rnsd"))
     small_btn(fr, t("btn.stop"), lambda: act(process.stop, "rnsd"), T.ORANGE)

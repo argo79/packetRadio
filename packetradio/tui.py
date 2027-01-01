@@ -495,10 +495,11 @@ def main() -> int:
 
         def _rns_status(self) -> None:
             def work() -> str:
-                from .core import network, status as st
+                from .core import network, reticulum as rnsx, status as st
+                sync = rnsx.sync_rnode_ip(self.cfg)
                 txt = st.rns_status_text(self.cfg)
                 ip = network.find_rnode_wifi_ip()
-                return f"{txt}\nrnode-wifi-ip={ip or '-'}"
+                return f"{txt}\nrnode-wifi-ip={ip or '-'}\nsync: {sync.get('detail', '')}"
             self._bg(work, "#toolsst")
 
         def _tnc_dialog(self) -> None:

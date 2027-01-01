@@ -105,6 +105,7 @@ fi
 # ------------------------------- Funzioni di installazione -------------------
 CORE_PKGS="direwolf ax25-tools ax25-apps libax25 libax25-dev soundmodem linpac git build-essential curl wget ca-certificates pipx net-tools usbutils psmisc socat libqt5serialport5 libqt5core5a libqt5gui5 libqt5widgets5"
 EXTRA_PKGS="fldigi wsjtx xastir"
+SDR_PKGS="rtl-sdr rtl-433 gqrx soapysdr-tools dump1090-mutability aptdec"
 
 install_tncattach() {
   step "tncattach (IP over packet radio)"
@@ -330,6 +331,23 @@ EOF
 }
 
 # ------------------------------- Esecuzione ----------------------------------
+install_sdr() {
+  if [[ ${MINIMAL} -eq 1 ]]; then info "Modalità --minimal: salto SDR."; return 0; fi
+  step "SDR (rtl-sdr, GQRX, rtl_433, ADS-B, NOAA APT) + blacklist DVB"
+  set +e
+  sudo apt-get install -y ${SDR_PKGS}
+  local rc=$?
+  set -e
+  [[ $rc -eq 0 ]] || warn "Alcuni pacchetti SDR non disponibili (rtl-433/gqrx/dump1090-mutability/aptdec): verifica universe o compila da sorgente."
+  local bl=/etc/modprobe.d/blacklist-rtl.conf
+  if [[ ! -f "$bl" ]]; then
+    printf '%s\n' 'blacklist dvb_usb_rtl28xxu' | sudo tee "$bl" >/dev/null || true
+    ok "Blacklist dvb_usb_rtl28xxu installata: $bl"
+  else
+    ok "Blacklist già presente: $bl"
+  fi
+}
+
 main() {
   step "Aggiornamento indici apt"
   sudo apt-get update
@@ -367,6 +385,7 @@ main() {
   install_pat
   install_qttermtcp
   install_reticulum
+  install_sdr
 
   install_start_script
   install_yaac

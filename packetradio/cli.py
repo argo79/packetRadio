@@ -8,6 +8,7 @@ import webbrowser
 
 from .core import config as C
 from .core import gen, hardware, process, ptt, status
+from pathlib import Path
 
 
 def _ok(b: bool) -> str:
@@ -528,6 +529,53 @@ def cmd_fldigi(args, cfg) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_winlink(args, cfg) -> int:
+    from .core import winlink
+    a = args.action
+    if a == "outbox":
+        d = winlink.outbox_dir()
+        files = sorted(d.glob("*.txt")) if d.is_dir() else []
+        if not files:
+            print(f"nessun form in {d}")
+        for f in files:
+            print(f"  {f}")
+        return 0
+    if a == "rms":
+        r = winlink.rms(cfg, mode=args.mode, band=args.band, force=args.force)
+        print(r["detail"])
+        for ln in r["lines"][:40]:
+            print("  " + ln)
+        return 0 if r["ok"] else 1
+    if a == "connect":
+        r = winlink.connect(cfg, gateway=args.gateway, alias=args.alias, url=args.url,
+                            timeout=args.timeout)
+        print(("OK   " if r["ok"] else "FAIL ") + r["detail"])
+        if not r["ok"] and r.get("out"):
+            print(r["out"][-800:])
+        return 0 if r["ok"] else 1
+    # --- ics213 ---
+    msg = args.msg
+    if args.msg_file:
+        try:
+            msg = Path(args.msg_file).read_text(encoding="utf-8")
+        except OSError as e:
+            print(f"impossibile leggere {args.msg_file}: {e}")
+            return 2
+    if not (args.to and msg):
+        print("uso: packetradio winlink ics213 --to <DEST> --subject <OGG> "
+              "--msg <TESTO> [--attach] [--send] [--connect-now] [--gateway GW]")
+        return 2
+    r = winlink.send_ics213(cfg, args.to, subject=args.subject or "ICS-213", message=msg,
+                            from_name=args.from_name, attach_form=args.attach,
+                            post=args.send, connect_now=args.connect_now,
+                            gateway=args.gateway, timeout=args.timeout)
+    print(("OK   " if r["ok"] else "FAIL ") + r["detail"])
+    if r.get("text") and not args.send:
+        print("-" * 62)
+        print(r["text"])
+    return 0 if r["ok"] else 1
+
+
 def cmd_tui(args, cfg) -> int:
     from . import tui
     return tui.main()
@@ -609,6 +657,23 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("fldigi", help="fldigi via XML-RPC: status|mode|freq|modes")
     sp.add_argument("action", choices=["status", "mode", "freq", "modes"])
     sp.add_argument("value", nargs="?")
+    sp = sub.add_parser("winlink", help="Winlink/Pat: form ICS-213 + connect rapido")
+    sp.add_argument("action", choices=["ics213", "connect", "rms", "outbox"])
+    sp.add_argument("--to", default="", help="destinatario (RMCALL o CALL@winlink.org)")
+    sp.add_argument("--subject", "-s", default="ICS-213")
+    sp.add_argument("--msg", default="", help="testo del messaggio")
+    sp.add_argument("--msg-file", help="legge il testo del messaggio da file")
+    sp.add_argument("--from-name", default="", help="campo 2 FROM del form ICS-213")
+    sp.add_argument("--attach", action="store_true", help="allega il file del form ICS-213")
+    sp.add_argument("--send", action="store_true", help="posta in outbox Pat (pat compose)")
+    sp.add_argument("--connect-now", action="store_true", help="dopo l'invio esegue pat connect")
+    sp.add_argument("--gateway", help="nominativo RMS (RMCALL) o URL ax25:///CALL")
+    sp.add_argument("--alias", help="alias di connect di Pat (es. telnet)")
+    sp.add_argument("--url", help="URL completo per pat connect")
+    sp.add_argument("--mode", default="ax25", help="rmslist: modo (default ax25)")
+    sp.add_argument("--band", default="2m", help="rmslist: banda (default 2m)")
+    sp.add_argument("--force", action="store_true", help="rmslist: riscarica l'elenco")
+    sp.add_argument("--timeout", type=int, help="timeout in secondi")
     sub.add_parser("ptt-off", help="forza PTT OFF (sblocca la radio)")
     sp = sub.add_parser("ax25", help="AX.25 / packet IP (ax0): up|down|status")
     sp.add_argument("action", choices=["up", "down", "status"])
@@ -634,7 +699,7 @@ def main(argv=None) -> int:
         "start": cmd_start, "stop": cmd_stop, "tools": cmd_tools,
         "up": cmd_up, "down": cmd_down, "open": cmd_open,
         "peripherals": cmd_peripherals, "ptt-test": cmd_ptt, "ptt-off": cmd_ptt_off, "tone": cmd_tone,
-        "fldigi": cmd_fldigi,
+        "fldigi": cmd_fldigi, "winlink": cmd_winlink,
         "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
         "logs": cmd_logs, "rnode": cmd_rnode,
         "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map, "gps": cmd_gps,

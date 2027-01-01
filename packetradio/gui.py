@@ -103,10 +103,10 @@ def main() -> int:
             pass
         logbox.configure(state="disabled")
 
-    def act(fn, *args) -> None:
+    def act(fn, *args, **kwargs) -> None:
         def run():
             try:
-                res = fn(*args)
+                res = fn(*args, **kwargs)
             except Exception as e:  # noqa: BLE001
                 res = f"ERRORE: {e}"
             root.after(0, log, f"{getattr(fn, '__name__', fn)} -> {res}")
@@ -222,6 +222,88 @@ def main() -> int:
     fr = card(tf, "pat", process.TOOL_LABELS.get("pat", "pat"))
     small_btn(fr, t("btn.stop"), lambda: act(process.stop, "pat"), T.ORANGE)
     small_btn(fr, t("btn.start"), lambda: act(process.start, "pat", cfg), T.FG, "pat")
+
+    def _winlink_do(action: str, **kw) -> str:
+        from .core import winlink
+        if action == "ics213":
+            r = winlink.send_ics213(
+                cfg, kw.get("to", ""), subject=kw.get("subject") or "ICS-213",
+                message=kw.get("message", ""), from_name=kw.get("from_name", ""),
+                attach_form=bool(kw.get("attach")), post=True,
+                connect_now=bool(kw.get("connect_now")),
+                gateway=kw.get("gateway") or None)
+            return ("WINLINK OK " if r["ok"] else "WINLINK FAIL ") + r["detail"]
+        r = winlink.connect(cfg, gateway=kw.get("gateway") or None,
+                            alias=kw.get("alias") or None, url=kw.get("url") or None)
+        return ("WINLINK OK " if r["ok"] else "WINLINK FAIL ") + r["detail"]
+
+    def _pat_connect():
+        from tkinter import simpledialog
+        wc = cfg.setdefault("winlink", {})
+        cur = str(wc.get("gateway") or wc.get("alias") or "telnet")
+        v = simpledialog.askstring(
+            t("app.title"),
+            "PAT CONNECT: nominativo RMS (es. RMCALL) oppure alias (es. telnet):",
+            initialvalue=cur)
+        if not v:
+            return
+        v = v.strip()
+        if "://" in v:
+            act(_winlink_do, "connect", url=v)
+        elif any(ch.isdigit() for ch in v) and " " not in v:
+            wc["gateway"] = v
+            C.save_config(cfg)
+            act(_winlink_do, "connect", gateway=v)
+        else:
+            wc["alias"] = v
+            C.save_config(cfg)
+            act(_winlink_do, "connect", alias=v)
+
+    def _ics213_dialog():
+        wc = cfg.setdefault("winlink", {})
+        top = tk.Toplevel(root)
+        top.title("ICS-213 (Winlink)")
+        top.configure(bg=T.BG)
+
+        def lbl(txt):
+            tk.Label(top, text=txt, bg=T.BG, fg=T.DIM, font=T.SMALL,
+                     anchor="w").pack(fill="x", padx=8, pady=(6, 0))
+
+        lbl("1. TO — destinatario (es. RMCALL o CALL@winlink.org)")
+        e_to = tk.Entry(top, width=56, bg=T.PANEL, fg=T.FG, insertbackground=T.FG)
+        e_to.insert(0, str(wc.get("gateway") or ""))
+        e_to.pack(padx=8)
+        lbl("3. SUBJECT")
+        e_sub = tk.Entry(top, width=56, bg=T.PANEL, fg=T.FG, insertbackground=T.FG)
+        e_sub.insert(0, "ICS-213")
+        e_sub.pack(padx=8)
+        lbl("5. MESSAGE")
+        e_msg = tk.Text(top, width=56, height=8, bg=T.PANEL, fg=T.FG, insertbackground=T.FG)
+        e_msg.pack(padx=8)
+        attach = tk.BooleanVar(value=False)
+        tk.Checkbutton(top, text="allega il file del form (.txt) — più aria, ma form standard",
+                       variable=attach, bg=T.BG, fg=T.FG, selectcolor=T.PANEL,
+                       activebackground=T.BG, activeforeground=T.FG,
+                       highlightthickness=0).pack(anchor="w", padx=8, pady=(6, 0))
+        bf = tk.Frame(top, bg=T.BG)
+        bf.pack(pady=8)
+
+        def _go(connect_now: bool):
+            to, subj = e_to.get().strip(), e_sub.get().strip()
+            msg = e_msg.get("1.0", "end").strip()
+            top.destroy()
+            act(_winlink_do, "ics213", to=to, subject=subj or "ICS-213", message=msg,
+                attach=attach.get(), connect_now=connect_now)
+
+        tk.Button(bf, text="OUTBOX", command=lambda: _go(False)).pack(side="left", padx=4)
+        tk.Button(bf, text="OUTBOX + CONNECT",
+                  command=lambda: _go(True)).pack(side="left", padx=4)
+        tk.Button(bf, text="Annulla", command=top.destroy).pack(side="left", padx=4)
+        top.grab_set()
+        top.wait_window()
+
+    small_btn(fr, "PAT CONNECT", _pat_connect, T.ORANGE)
+    small_btn(fr, "ICS-213", _ics213_dialog, T.FG)
 
     # --- RETICULUM ---
     cat(tf, t("cat.reticulum"))

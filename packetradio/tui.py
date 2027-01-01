@@ -226,6 +226,9 @@ def main() -> int:
                     with Horizontal(classes="row"):
                         yield Button("PAT", id="start-pat")
                         yield Button("PAT STOP", id="stop-pat")
+                    with Horizontal(classes="row"):
+                        yield Button("ICS-213", id="winlink-ics213")
+                        yield Button("PAT CONNECT", id="winlink-connect")
                     yield Static(i18n.t("cat.reticulum"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("RNSD", id="start-rnsd")
@@ -697,6 +700,35 @@ def main() -> int:
                 return ("FLDIGI OK " if r["ok"] else "FLDIGI FAIL ") + r["detail"]
             self._bg(work, "#toolsst")
 
+        def _winlink(self, action: str) -> None:
+            w = self.cfg.get("winlink", {}) or {}
+            if action == "ics213":
+                self._ask("ICS-213 → destinatario (es. RMCALL o CALL@winlink.org)",
+                          lambda to: self._ask(
+                              "ICS-213 → oggetto",
+                              lambda s: self._ask(
+                                  "ICS-213 → testo del messaggio",
+                                  lambda m: self._winlink_do("ics213", to, s, m),
+                                  "ICS-213"),
+                              "ICS-213"),
+                          str(w.get("gateway") or ""))
+                return
+            self._winlink_do("connect")
+
+        def _winlink_do(self, action: str, to: str = "", subject: str = "",
+                        message: str = "") -> None:
+            def work() -> str:
+                from .core import winlink
+                if action == "ics213":
+                    if not (to and message):
+                        return "ICS-213: destinatario e messaggio obbligatori"
+                    r = winlink.send_ics213(self.cfg, to, subject=subject or "ICS-213",
+                                            message=message, post=True)
+                    return ("WINLINK OK " if r["ok"] else "WINLINK FAIL ") + r["detail"]
+                r = winlink.connect(self.cfg)
+                return ("WINLINK OK " if r["ok"] else "WINLINK FAIL ") + r["detail"]
+            self._bg(work, "#toolsst")
+
         def _app_contact_flow(self, key: str) -> None:
             from .core import reticulum as rns
             names = [c.get("name", "") for c in rns.contacts(self.cfg)]
@@ -795,6 +827,8 @@ def main() -> int:
                 self._tnc_dialog()
             elif bid.startswith("fldigi-"):
                 self._fldigi(bid[len("fldigi-"):])
+            elif bid.startswith("winlink-"):
+                self._winlink(bid[len("winlink-"):])
             elif bid.startswith("rnode-"):
                 self._rnode(bid[len("rnode-"):])
             elif bid.startswith("gps-"):

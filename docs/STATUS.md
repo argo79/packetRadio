@@ -71,6 +71,18 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.12 — fix mirati**:
+  **nomi device**: `hardware.usb_device_name()` → `RNODE · /dev/ttyACM0 (303a:1001 · Heltec)`,
+  `GPS · /dev/ttyACM1 (1546:01a7 · u-blox 7)`.
+  **SDR scorporate**: interfaccia SDR = **solo dongle USB** (rimosso il merge dei device di rete
+  e il selettore "SDR 1/2"); i SDR di rete (adsb/rtl-tcp/spyserver) restano righe separate in
+  DISPOSITIVI IN RETE; i tool SDR scelgono (USB default / `sdr.tcp_host` via `ATTIVA SDR IP`).
+  **GPS**: `GPS STATUS`/`CGPS` = controlli neutri (mai verdi); solo `GPSD START` verde se attivo
+  (`gps_status`/`gps_cgps` chiavi separate da `gpsd`).
+  **gating `interfaces.*` ripristinato** (senza toggle verde): `interfaces.audio|rnode|gps|sdr=false`
+  → tool dipendenti grigi; il titolo mostra `· OFF (CONFIG)`; abilitazione da GUI CONFIGURAZIONE
+  (booleani `interfaces.*`) o `packetradio config set interfaces.audio true`.
+  **PAT**: pulsante `APRI WEB` (http://127.0.0.1:8080) al posto di `PAT CONNECT`.
 - **UI v0.2.11 — dispositivi di rete come interfacce**:
   due pulsanti separati **RILEVA** (hardware locale) e **SCAN RETE** (rete); rimosso **NET**.
   `SCAN RETE` chiama `network.services(cfg)`: **un servizio = una riga** (host con più servizi →

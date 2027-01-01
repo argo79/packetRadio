@@ -23,14 +23,16 @@ def _missing() -> int:
 def _iface_lines(cfg: dict) -> list[str]:
     """Sezione CONFIGURAZIONE: interfacce attive + parametri RNode (da ~/.reticulum/config)."""
     try:
-        from .core import reticulum as _rns, rnode as _rnode
+        from .core import availability, reticulum as _rns, rnode as _rnode
         rp = _rns.rnode_params()
         d = _rnode.TNC_DEFAULTS
+        on = [k for k in ("audio", "rnode", "gps", "sdr") if availability.iface_on(cfg, k)]
     except Exception:  # noqa: BLE001
         return []
     rn = cfg.get("rnode") or {}
     return [
         "== INTERFACCE (CONFIGURAZIONE) ==",
+        f"  attive        : {', '.join(on) or 'nessuna'}  (interfaces.*: off = tool grigi)",
         "  -- RNODE: parametri da ~/.reticulum/config (RNodeInterface) --",
         f"  frequency     : {rp.get('frequency') or '-'}  bandwidth {rp.get('bandwidth') or '-'}",
         f"  txpower       : {rp.get('txpower') or '-'}  spreadingfactor {rp.get('spreadingfactor') or '-'}"
@@ -303,7 +305,7 @@ def main() -> int:
                                     yield Button("PAT STOP", id="stop-pat")
                                 with Horizontal(classes="row"):
                                     yield Button("ICS-213", id="winlink-ics213")
-                                    yield Button("PAT CONNECT", id="winlink-connect")
+                                    yield Button("APRI WEB", id="pat-web")
                                 yield Static(i18n.t("cat.reticulum"), classes="grp")
                                 with Horizontal(classes="row"):
                                     yield Button("RNSD", id="start-rnsd")
@@ -799,13 +801,14 @@ def main() -> int:
                 d = devs.get(kind) or {}
                 inst = d.get("instances") or []
                 dot = mk(bool(d.get("present")), bool(d.get("running")))
+                off = "" if availability.iface_on(self.cfg, kind) else " · OFF (CONFIG)"
                 if inst:
                     labels = " ; ".join(i.get("label") or "?" for i in inst[:2])
                     if len(inst) > 2:
                         labels += f" (+{len(inst) - 2})"
-                    txt = f"{dot} {name} · {labels}{extra}"
+                    txt = f"{dot} {name} · {labels}{off}{extra}"
                 else:
-                    txt = f"{dot} {name} · assente"
+                    txt = f"{dot} {name} · assente{off}"
                 self._set_static(wid, txt)
 
             _hdr("#audiohdr", "audio", "AUDIO")
@@ -1101,6 +1104,13 @@ def main() -> int:
                     r = network.open_device_web(self.cfg, dtype="adsb")
                     return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
                 self._bg(_adsb_work, "#toolsst")
+            elif bid == "pat-web":
+                def _pat_web_work() -> str:
+                    import webbrowser
+                    url = "http://127.0.0.1:8080"
+                    webbrowser.open(url)
+                    return f"APRI WEB Pat: {url}"
+                self._bg(_pat_web_work, "#toolsst")
             elif bid.startswith("fldigi-"):
                 self._fldigi(bid[len("fldigi-"):])
             elif bid.startswith("winlink-"):

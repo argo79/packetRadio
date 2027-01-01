@@ -15,6 +15,24 @@ def _run(cmd, timeout: float = 5.0) -> str:
         return ""
 
 
+# Nomi leggibili dei device USB radio (VID:PID -> nome breve)
+USB_NAMES = {
+    "303a:1001": "Heltec",      # Espressif USB-JTAG/serial (Heltec V3 / RNode)
+    "303a:0002": "Heltec",
+    "10c4:ea60": "CP210x",      # RNode via CP210x
+    "0403:6001": "FTDI",        # RNode via FTDI
+    "1a86:7523": "CH340",       # RNode via CH340
+    "1546:01a7": "u-blox 7",
+    "1546:01a8": "u-blox 8",
+    "1546:01a9": "u-blox 9",
+}
+
+
+def usb_device_name(vidpid: str | None) -> str:
+    """Nome leggibile del device radio da VID:PID (es. ``303a:1001`` -> ``Heltec``)."""
+    return USB_NAMES.get(str(vidpid or "").lower(), "")
+
+
 def audio_cards() -> list[dict]:
     """Schede audio da `aplay -l` (IT/EN). Es. plughw:2,0."""
     out = _run(["aplay", "-l"])

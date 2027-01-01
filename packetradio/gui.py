@@ -331,7 +331,13 @@ def main() -> int:
         top.grab_set()
         top.wait_window()
 
-    small_btn(fr, "PAT CONNECT", _pat_connect, T.ORANGE, "pat_connect")
+    def _pat_web() -> str:
+        import webbrowser
+        url = "http://127.0.0.1:8080"
+        webbrowser.open(url)
+        return f"APRI WEB Pat: {url}"
+
+    small_btn(fr, "APRI WEB", lambda: act(_pat_web), T.FG, "pat_web")
     small_btn(fr, "ICS-213", _ics213_dialog, T.FG, "winlink_ics213")
 
     # --- RETICULUM ---
@@ -1138,6 +1144,12 @@ def main() -> int:
             ("f", "transport.serial_baud", "f.transport.serial_baud"),
             ("f", "transport.rnode_host", "f.transport.rnode_host"),
             ("f", "transport.rnode_port", "f.transport.rnode_port"),
+        ]),
+        ("sec.interfacce", [
+            ("b", "interfaces.audio", "f.interfaces.audio"),
+            ("b", "interfaces.rnode", "f.interfaces.rnode"),
+            ("b", "interfaces.gps", "f.interfaces.gps"),
+            ("b", "interfaces.sdr", "f.interfaces.sdr"),
         ]),
         ("sec.rnode", [
             ("f", "rnode.wifi_mode", "f.rnode.wifi_mode"),

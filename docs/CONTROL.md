@@ -379,8 +379,10 @@ packetradio gen --overwrite                               # applica (con backup)
   sperimentale di Pat).
 - **GUI** (TOOLS → WINLINK): **ICS-213** apre il form (TO / SUBJECT / MESSAGE,
   checkbox "allega il file del form") con **OUTBOX** e **OUTBOX + CONNECT**;
-  **PAT CONNECT** chiede gateway/alias (default `winlink.gateway` / `winlink.alias`) e connette.
-- **TUI** (TOOLS → WINLINK): **ICS-213** (tre modal: destinatario, oggetto, testo) e **PAT CONNECT**.
+  **APRI WEB** apre la web UI di Pat (`http://127.0.0.1:8080`, dove si fa Connect/Sessioni).
+- **TUI** (TOOLS → WINLINK): **ICS-213** (tre modal: destinatario, oggetto, testo) e **APRI WEB**
+  (web UI Pat su `http://127.0.0.1:8080`). Il comando CLI `packetradio winlink connect <rms>`
+  resta per uso avanzato.
 - **Config**: `winlink.gateway` (nominativo RMS o URL), `winlink.alias` (es. `telnet`),
   `winlink.connect_timeout` (default 240 s).
 
@@ -477,9 +479,10 @@ packetradio gen --overwrite                               # applica (con backup)
 - `BUTTON_ACTIONS` = tabella condivisa **id pulsante → chiave azione** (TUI); la GUI usa le
   stesse chiavi come `akey`.
 
-Non ci sono toggle "permesso" (`IF …`): l'hardware **presente è utilizzabile**; si sceglie
-soltanto **quale istanza** usare (AUDIO n / SDR n → `iface_sel`). Le vecchie chiavi
-`interfaces.*` restano nel profilo ma non vengono più usate (nessun mascheramento).
+Non c'è un toggle "permesso" pulsante nella riga: l'attivazione è la chiave
+**`interfaces.audio|rnode|gps|sdr`** nel profilo (GUI CONFIGURAZIONE → caselle INTERFACCE, o
+`packetradio config set interfaces.audio true`). Se è `false`, i tool dipendenti diventano
+**grigi** (`absent`) e il titolo dell'interfaccia mostra `· OFF (CONFIG)`.
 Il **pallino** di ogni interfaccia (colonna sinistra di INTERFACCE) è verde **solo se un tool
 sta usando l'interfaccia** (`iface_devices().running`): audio→Direwolf/modi digitali,
 RNODE→rnsd, GPS→gpsd, SDR→app SDR/ADS-B.

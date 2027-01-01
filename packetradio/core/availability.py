@@ -26,6 +26,19 @@ def sdr_net_devices(cfg: dict) -> list:
     return out
 
 
+def iface_on(cfg: dict, kind: str) -> bool:
+    """True se l'interfaccia è attivata nel profilo (`interfaces.<kind>`, default True)."""
+    ic = cfg.get("interfaces", {}) if isinstance(cfg, dict) else {}
+    v = ic.get(kind) if isinstance(ic, dict) else None
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, list):
+        if not v:
+            return True
+        return any((bool(x.get("active", True)) if isinstance(x, dict) else bool(x)) for x in v)
+    return True
+
+
 def hw_cached(ttl: float = 30.0) -> dict:
     """Come hw() ma con cache (evita udevadm a ogni refresh)."""
     import time
@@ -159,6 +172,9 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     put("rnsd", dw or h["rnode"], "serve KISS (Direwolf/RNode)", active=rnsd_run)
     put("rnsd_apps", rnsd_run, "richiede rnsd attivo")
     put("gpsd", h["gps"], "nessun GPS", active=gpsd_run)
+    put("gps_status", h["gps"], "nessun GPS")            # controllo (mai verde)
+    put("gps_cgps", gpsd_run, "gpsd non attivo")         # controllo (mai verde)
+    put("pat_web", pat_run, "Pat non attivo")            # apri web UI di Pat (8080)
     put("yaac", True, active=yaac_run)
     # --- STOP / DOWN: cliccabili solo se il servizio e' attivo (ma NON verdi:
     #     il verde "attivo" resta sul pulsante di avvio, uno solo per servizio) ---
@@ -185,6 +201,21 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     for k, flag in (("igate", ap.get("enabled")), ("beacon_rf", ap.get("beacon_rf")),
                     ("digipeat", ap.get("digipeat"))):
         put(k, dw, "richiede Direwolf attivo", active=bool(dw and flag))
+    # --- gating `interfaces.*`: interfaccia disattivata -> tool dipendenti spenti ---
+    deps = {
+        "audio": ("dw_aprs", "dw_tnc1200", "dw_2400", "dw_tnc2400", "fldigi", "flmsg",
+                  "js8call", "wsjtx", "freedv", "qsstv", "ptt_test", "tone_test"),
+        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"),
+        "rnode": ("rnode_normal", "rnode_tnc", "rnode_wifi", "rnode_bt", "rnode_info",
+                  "rnode_wifi_off"),
+        "gps": ("gpsd", "gpsd_stop", "gps_status", "gps_cgps"),
+    }
+    for kind, keys in deps.items():
+        if iface_on(cfg, kind):
+            continue
+        for k in keys:
+            if k in res:
+                put(k, False, f"interfaccia {kind} disattivata (CONFIGURAZIONE)")
     return res
 
 
@@ -197,6 +228,7 @@ BUTTON_ACTIONS: dict = {
     # Winlink / Pat
     "start-pat": "pat", "stop-pat": "pat_stop",
     "winlink-ics213": "winlink_ics213", "winlink-connect": "pat_connect",
+    "pat-web": "pat_web",
     # Reticulum
     "start-rnsd": "rnsd", "stop-rnsd": "rnsd_stop", "rns-status": "rnsd",
     "app-nomadnet": "rnsd_apps", "app-rnx": "rnsd_apps",
@@ -218,7 +250,8 @@ BUTTON_ACTIONS: dict = {
     "rnode-info": "rnode_info", "rnode-tnc": "rnode_tnc", "rnode-normal": "rnode_normal",
     "rnode-wifi": "rnode_wifi", "rnode-bt": "rnode_bt",
     "rnode-wifi-on": "rnode_wifi", "rnode-wifi-off": "rnode_wifi_off",
-    "gps-start": "gpsd", "gps-stop": "gpsd_stop", "gps-cgps": "gpsd", "gps-status": "gpsd",
+    "gps-start": "gpsd", "gps-stop": "gpsd_stop",
+    "gps-cgps": "gps_cgps", "gps-status": "gps_status",
     "ptt": "ptt_test", "tone": "tone_test", "ptt-off": "ptt_off",
 }
 
@@ -287,7 +320,7 @@ def enumerate_ifaces(cfg: dict) -> dict:
         out["rnode"].append({"id": 0, "dev": _rnode.find_port(), "active": _active("rnode", 0)})
     if h["gps"]:
         out["gps"].append({"id": 0, "dev": _gps.gps_tty(), "active": _active("gps", 0)})
-    # SDR: dongle USB locali (lsusb) + device SDR esterni/IP (adsb/rtl-tcp/spyserver/sdr)
+    # SDR: solo dongle USB locali (i device SDR di rete stanno in `network.services`)
     try:
         entries = _sdr_entries()
     except Exception:  # noqa: BLE001
@@ -295,12 +328,6 @@ def enumerate_ifaces(cfg: dict) -> dict:
     for i, e in enumerate(entries):
         out["sdr"].append({"id": i, "dev": f"sdr{i}", "vidpid": e.get("vidpid"),
                            "desc": e.get("desc"), "active": _active("sdr", i)})
-    n_usb = len(out["sdr"])
-    for j, d in enumerate(sdr_net_devices(cfg)):
-        out["sdr"].append({"id": n_usb + j, "dev": d.get("host"),
-                           "name": d.get("name"), "type": d.get("type"),
-                           "port": d.get("port"), "web_port": d.get("web_port"),
-                           "net": True, "active": _active("sdr", n_usb + j)})
     # periferiche di rete (devices): stessa logica interfacce (aprs/reticulum/adsb/rnode)
     out.setdefault("aprs", [])
     out.setdefault("reticulum", [])
@@ -385,7 +412,13 @@ def iface_devices(cfg: dict, st: dict | None = None) -> dict:
             return f"{nm} [{dev}]" if nm else dev
         if kind in ("rnode", "gps"):
             vp = usb.get(dev) or ""
-            return f"{dev} ({vp})" if vp else dev
+            if not vp:
+                return dev
+            try:
+                nm = hardware.usb_device_name(vp)
+            except Exception:  # noqa: BLE001
+                nm = ""
+            return f"{dev} ({vp} · {nm})" if nm else f"{dev} ({vp})"
         if kind == "sdr":
             if item.get("net"):
                 nm = item.get("name") or item.get("type") or "SDR"

@@ -103,6 +103,20 @@ class TestAvailabilityStop(unittest.TestCase):
         self.assertEqual(b["gpsd"]["state"], "absent")
         self.assertEqual(b["gpsd_stop"]["state"], "absent")
 
+    def test_gps_controlli_neutri(self):
+        """GPS STATUS / CGPS sono controlli: mai verdi (mentre GPSD START e' verde se attivo)."""
+        a = acts(gpsd=True)
+        self.assertEqual(a["gps_status"]["state"], "ready")
+        self.assertEqual(a["gps_cgps"]["state"], "ready")
+        self.assertNotEqual(a["gpsd"]["state"], "ready")     # GPSD START = active
+        b = acts(gpsd=False)
+        self.assertEqual(b["gps_status"]["state"], "ready")
+        self.assertEqual(b["gps_cgps"]["state"], "absent")   # cgps richiede gpsd
+
+    def test_pat_web(self):
+        self.assertEqual(acts(dw=True, pat=True)["pat_web"]["state"], "ready")
+        self.assertEqual(acts(dw=True, pat=False)["pat_web"]["state"], "absent")
+
 
 class TestAvailabilityControlli(unittest.TestCase):
     def test_fldigi_controlli(self):
@@ -157,13 +171,18 @@ class TestAvailabilitySdrRete(unittest.TestCase):
     def test_adsb_senza_device(self):
         self.assertEqual(acts()["adsb"]["state"], "absent")
 
-    def test_interfaces_off_non_maschera(self):
-        """interfaces.* non spegne più i tool: l'uso reale è dato dai processi."""
+    def test_interfaces_off_maschera(self):
+        """interfaccia spenta (interfaces.*=false) -> tool dipendenti grigi (absent)."""
         cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False, "sdr": False,
                                                        "rnode": False, "gps": False}})
         a = acts(cfg=cfg)
-        for k in ("dw_aprs", "rtl433", "rnode_tnc", "gpsd"):
-            self.assertEqual(a[k]["state"], "ready", k)
+        for k in ("dw_aprs", "fldigi", "rtl433", "rnode_tnc", "gpsd", "ptt_test"):
+            self.assertEqual(a[k]["state"], "absent", k)
+
+    def test_interfaces_on_default(self):
+        a = acts()
+        for k in ("dw_aprs", "fldigi", "rtl433", "rnode_tnc", "gpsd"):
+            self.assertNotEqual(a[k]["state"], "absent", k)
 
 
 class TestRnodeModalita(unittest.TestCase):
@@ -223,8 +242,8 @@ class TestIfaceDevices(unittest.TestCase):
         d = self.devs()
         self.assertEqual(d["audio"]["instances"][0]["label"], "Digirig [plughw:1,0]")
         self.assertEqual(d["audio"]["instances"][1]["label"], "Onboard [plughw:2,0]")
-        self.assertEqual(d["rnode"]["instances"][0]["label"], "/dev/ttyACM0 (10c4:ea60)")
-        self.assertEqual(d["gps"]["instances"][0]["label"], "/dev/ttyACM1 (1546:01a9)")
+        self.assertEqual(d["rnode"]["instances"][0]["label"], "/dev/ttyACM0 (10c4:ea60 · CP210x)")
+        self.assertEqual(d["gps"]["instances"][0]["label"], "/dev/ttyACM1 (1546:01a9 · u-blox 9)")
         self.assertEqual(d["sdr"]["instances"][0]["label"],
                          "0bda:2838 Realtek RTL2838 DVB-T")
         self.assertEqual(d["audio"]["count"], 2)
@@ -247,14 +266,22 @@ class TestIfaceDevices(unittest.TestCase):
         self.assertFalse(
             self.devs(ifaces=dict(self.IFS, rnode=[]), rnsd=True)["rnode"]["running"])
 
-    def test_sdr_esterno_in_istanze(self):
-        """SDR di rete (device adsb) = istanza SDR con label nome + IP:porta."""
-        ifs = dict(self.IFS)
-        ifs["sdr"] = [{"id": 0, "dev": "192.168.1.23", "name": "ADSB", "type": "adsb",
-                       "port": 30005, "net": True}]
-        d = self.devs(ifaces=ifs)
-        self.assertEqual(d["sdr"]["instances"][0]["label"], "ADSB 192.168.1.23:30005")
-        self.assertTrue(d["sdr"]["present"])
+    def test_sdr_solo_usb(self):
+        """L'interfaccia SDR contiene solo dongle USB; i device di rete stanno in `services`."""
+        with mock.patch.object(availability, "_sdr_entries",
+                               return_value=[{"vidpid": "0bda:2838", "desc": "Realtek"}]), \
+                mock.patch.object(availability, "hw", return_value={
+                    "audio": True, "rnode": True, "gps": True, "sdr": True}), \
+                mock.patch("packetradio.core.hardware.audio_cards", return_value=[]), \
+                mock.patch("packetradio.core.rnode.find_port", return_value="/dev/ttyACM0"), \
+                mock.patch("packetradio.core.gps.gps_tty", return_value="/dev/ttyACM1"), \
+                mock.patch("packetradio.core.gps.gpsd_running", return_value={"pids": []}), \
+                mock.patch("packetradio.core.sdr.sdr_user", return_value=None):
+            ifs = availability.enumerate_ifaces({"devices": [
+                {"name": "ADSB", "type": "adsb", "host": "192.168.1.23"}]})
+        self.assertEqual(len(ifs["sdr"]), 1)
+        self.assertEqual(ifs["sdr"][0]["vidpid"], "0bda:2838")
+        self.assertNotIn("net", ifs["sdr"][0])
 
     def test_assente(self):
         d = self.devs(ifaces={"audio": [], "rnode": [], "gps": [], "sdr": []})

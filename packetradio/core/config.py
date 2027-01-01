@@ -94,6 +94,8 @@ DEFAULTS: dict = {
         "contacts": [],
     },
     "rnode": {
+        "mode": "",
+        "bt_pin": "123456",
         "wifi_mode": "OFF",
         "wifi_ssid": "",
         "wifi_psk": "",

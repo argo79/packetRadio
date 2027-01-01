@@ -170,6 +170,18 @@ def main() -> int:
 
     AVAIL_BTNS: list = []
     IF_BTNS: dict = {"audio": [], "sdr": []}
+    IF_ON_BTNS: dict = {}
+
+    def _toggle_iface(kind: str) -> str:
+        from .core import availability as _av
+        cur = _av.iface_on(cfg, kind)
+        _av.set_iface(cfg, kind, not cur)
+        C.save_config(cfg)
+        try:
+            root.after(0, lambda: _apply_avail(True))
+        except Exception:  # noqa: BLE001
+            pass
+        return f"interfaccia {kind}: {'ON' if not cur else 'OFF'}"
 
     def small_btn(parent, text, cmd, fg=T.FG, akey=None):
         row = getattr(parent, "btnrow", parent)
@@ -224,6 +236,20 @@ def main() -> int:
                     else:
                         if b.winfo_ismapped():
                             b.pack_forget()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            for kind, b in IF_ON_BTNS.items():
+                d = devs.get(kind) or {}
+                if not d.get("present"):
+                    b.configure(state="disabled", text=f"{kind.upper()} · assente",
+                                fg=T.DIM, bg=T.PANEL)
+                else:
+                    on = bool(d.get("on"))
+                    b.configure(state="normal",
+                                text=f"{kind.upper()} {'ON' if on else 'OFF'}",
+                                fg=(T.BG if on else T.FG),
+                                bg=(T.FG if on else T.PANEL))
         except Exception:  # noqa: BLE001
             pass
 
@@ -571,6 +597,15 @@ def main() -> int:
             pass
         return f"{kind}: istanza {int(i) + 1} selezionata"
 
+    _ifrow = pgroup("INTERFACCE — verde = attivata (i tool possono usarla)")
+    for _kind in ("audio", "rnode", "gps", "sdr"):
+        _b = tk.Button(_ifrow, text=f"{_kind.upper()} ON",
+                       command=lambda k=_kind: act(_toggle_iface, k),
+                       bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG,
+                       **BTN)
+        _b.pack(side="left", padx=(0, 6))
+        IF_ON_BTNS[_kind] = _b
+
     for _kind, _tag in (("audio", "AUDIO"), ("sdr", "SDR")):
         _row = pgroup(f"{_tag} — seleziona il device da usare")
         for _i in range(4):
@@ -767,12 +802,53 @@ def main() -> int:
             C.save_config(cfg)
         act(_rnode, "tnc")
 
+    def _rnode_mode(mode: str) -> str:
+        """ON/OFF (toggle) di una modalità RNode; le modalità sono esclusive."""
+        from .core import crypto, rnode as _rn
+        rc = cfg.setdefault("rnode", {})
+        cur = str(rc.get("mode") or "").lower()
+        port = cfg.get("transport", {}).get("serial_port") or "/dev/ttyACM0"
+        on = (cur != mode)
+        if not on:
+            if mode == "wifi":
+                r = _rn.wifi(port, "OFF")
+            elif mode == "bt":
+                r = _rn.bt_off(port)
+            elif mode == "tnc":
+                r = _rn.normal_mode(port)
+            else:
+                r = {"ok": True, "detail": "NORMAL già attivo"}
+            rc["mode"] = ""
+        else:
+            if mode == "tnc":
+                r = _rn.tnc_with_params(port, rc)
+            elif mode == "normal":
+                r = _rn.normal_mode(port)
+            elif mode == "wifi":
+                ssid = crypto.decrypt_secret(rc.get("wifi_ssid") or "")
+                psk = crypto.decrypt_secret(rc.get("wifi_psk") or "")
+                if not ssid:
+                    return "WiFi non impostato: configura SSID/PSK in CONFIGURAZIONE"
+                r = _rn.wifi(port, "STATION", ssid, psk or None)
+            else:
+                r = _rn.bt_on(port)
+            rc["mode"] = mode if r.get("ok") else ""
+        C.save_config(cfg)
+        try:
+            root.after(0, lambda: _apply_avail(True))
+        except Exception:  # noqa: BLE001
+            pass
+        pin = str(rc.get("bt_pin") or "123456")
+        extra = f" · BT PIN {pin}" if mode == "bt" else ""
+        return (f"RNODE {mode.upper()} {'ON' if on else 'OFF'}: "
+                + ("OK " if r["ok"] else "FAIL ") + r["detail"] + extra)
+
     rbtn("RNODE INFO", "info", T.FG, "rnode_info")
     rbtn("RNODE CFG", "config", T.FG, "rnode_info")
-    rbtn("TNC MODE", _tnc_mode, T.ORANGE, "rnode_tnc")
-    rbtn("NORMAL", "normal", T.FG, "rnode_normal")
-    rbtn("RNODE WIFI ON", _wifi_on, T.ORANGE, "rnode_wifi")
-    rbtn("RNODE WIFI OFF", "wifi-off", T.FG, "rnode_wifi_off")
+    rbtn("TNC", lambda: act(_rnode_mode, "tnc"), T.FG, "rnode_tnc")
+    rbtn("NORMAL", lambda: act(_rnode_mode, "normal"), T.FG, "rnode_normal")
+    rbtn("WIFI", lambda: act(_rnode_mode, "wifi"), T.FG, "rnode_wifi")
+    rbtn("BT", lambda: act(_rnode_mode, "bt"), T.FG, "rnode_bt")
 
     # ---- GPS u-blox (gpsd / cgps / xgps) ----
 
@@ -1038,6 +1114,12 @@ def main() -> int:
             ("f", "transport.rnode_host", "f.transport.rnode_host"),
             ("f", "transport.rnode_port", "f.transport.rnode_port"),
         ]),
+        ("sec.interfacce", [
+            ("b", "interfaces.audio", "f.interfaces.audio"),
+            ("b", "interfaces.rnode", "f.interfaces.rnode"),
+            ("b", "interfaces.gps", "f.interfaces.gps"),
+            ("b", "interfaces.sdr", "f.interfaces.sdr"),
+        ]),
         ("sec.rnode", [
             ("f", "rnode.wifi_mode", "f.rnode.wifi_mode"),
             ("f", "rnode.wifi_ssid", "f.rnode.wifi_ssid"),
@@ -1047,6 +1129,7 @@ def main() -> int:
             ("f", "rnode.tnc_txp", "f.rnode.tnc_txp"),
             ("f", "rnode.tnc_sf", "f.rnode.tnc_sf"),
             ("f", "rnode.tnc_cr", "f.rnode.tnc_cr"),
+            ("f", "rnode.bt_pin", "f.rnode.bt_pin"),
         ]),
         ("sec.aprs", [
             ("b", "aprs.enabled", "config.aprs_enabled"),
@@ -1179,6 +1262,22 @@ def main() -> int:
                              highlightthickness=1, highlightbackground=T.BORDER)
             w.grid(row=row, column=1, sticky="w", pady=2)
             row += 1
+
+    # Parametri RNode letti da ~/.reticulum/config (default prima di attivare)
+    try:
+        from .core import reticulum as _rns
+        _rp = _rns.rnode_params()
+        _txt = ("Reticulum RNodeInterface (~/.reticulum/config): "
+                f"frequency {_rp.get('frequency') or '-'} · bandwidth {_rp.get('bandwidth') or '-'} · "
+                f"txpower {_rp.get('txpower') or '-'} · sf {_rp.get('spreadingfactor') or '-'} · "
+                f"cr {_rp.get('codingrate') or '-'} · port {_rp.get('port') or '-'} · "
+                f"enabled {_rp.get('enabled') or '-'}")
+        _nl = tk.Label(grid, text=_txt, bg=T.BG, fg=T.ORANGE, font=T.SMALL,
+                       anchor="w", justify="left", wraplength=820)
+        _nl.grid(row=row, column=0, columnspan=2, sticky="w", pady=(8, 2))
+        row += 1
+    except Exception:  # noqa: BLE001
+        pass
 
     cbar = tk.Frame(cf, bg=T.BG)
     cbar.pack(fill="x", pady=8)

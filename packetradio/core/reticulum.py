@@ -1,6 +1,8 @@
 """Contatti Reticulum (destination hash) salvati nel config unico."""
 from __future__ import annotations
 
+import re
+
 
 def contacts(cfg: dict) -> list[dict]:
     r = cfg.setdefault("reticulum", {})
@@ -34,6 +36,45 @@ def resolve(cfg: dict, value: str) -> str:
     """Se ``value`` è il nome di un contatto ritorna il suo destination hash, altrimenti value."""
     c = find_contact(cfg, value)
     return (c or {}).get("destination") or value
+
+
+def rnode_params(path=None) -> dict:
+    """Parametri dell'interfaccia RNode letti da ``~/.reticulum/config`` (RNodeInterface).
+
+    Ritorna ``{frequency, bandwidth, txpower, spreadingfactor, codingrate, port, enabled}``
+    (stringhe) più ``found`` (bool). Se il file/sezione manca, ritorna i default noti.
+    """
+    from pathlib import Path
+    p = Path(path) if path else (Path.home() / ".reticulum" / "config")
+    defaults = {"frequency": "", "bandwidth": "", "txpower": "", "spreadingfactor": "",
+                "codingrate": "", "port": "", "enabled": ""}
+    out = {"found": False, **defaults}
+    if not p.is_file():
+        return out
+    try:
+        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return out
+    cur_type = None
+    keys = ("frequency", "bandwidth", "txpower", "spreadingfactor", "codingrate",
+            "port", "enabled")
+    for line in lines:
+        m = re.match(r"\s*\[\[(.+?)\]\]", line)
+        if m:
+            cur_type = None
+            continue
+        m = re.match(r"\s*type\s*=\s*(\S+)", line)
+        if m:
+            cur_type = m.group(1)
+            if cur_type == "RNodeInterface":
+                out["found"] = True
+            continue
+        if cur_type != "RNodeInterface":
+            continue
+        m = re.match(r"\s*(\w+)\s*=\s*(.*?)\s*$", line)
+        if m and m.group(1) in keys:
+            out[m.group(1)] = m.group(2)
+    return out
 
 
 def sync_rnode_ip(cfg: dict | None = None, dry_run: bool = False) -> dict:

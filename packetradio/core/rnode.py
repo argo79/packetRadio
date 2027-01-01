@@ -199,6 +199,34 @@ def normal_mode(port: str) -> dict:
     return r
 
 
+def bt_on(port: str) -> dict:
+    """Bluetooth ON (``rnodeconf -b``). Pin di pairing di default: 123456."""
+    p = resolve_port(port)
+    r = _run(["-b", p])
+    if r["ok"]:
+        r["detail"] = "Bluetooth ON (PIN 123456) · " + r["detail"]
+    leave(p)
+    return r
+
+
+def bt_off(port: str) -> dict:
+    """Bluetooth OFF (``rnodeconf -B``)."""
+    p = resolve_port(port)
+    r = _run(["-B", p])
+    leave(p)
+    return r
+
+
+def bt_pair(port: str) -> dict:
+    """Modalità pairing Bluetooth (``rnodeconf -p``); PIN di default 123456."""
+    p = resolve_port(port)
+    r = _run(["-p", p])
+    if r["ok"]:
+        r["detail"] = "pairing Bluetooth attivo (PIN 123456) · " + r["detail"]
+    leave(p)
+    return r
+
+
 def wifi(port: str, mode: str, ssid: str | None = None, psk: str | None = None) -> dict:
     """WiFi: mode = OFF | AP | STATION; opz. ssid/psk."""
     args = ["-w", mode]

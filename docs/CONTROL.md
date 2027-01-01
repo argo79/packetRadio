@@ -118,7 +118,7 @@ python3 -m packetradio gen
 | `packetradio backup` | copia tutti i file personali in `~/.local/state/packetradio/backup/<data>/` |
 | `packetradio sync` | riallinea i file dei tool al file unico `config.json` (lo fanno già all'avvio app/script) |
 | `packetradio logs <direwolf\|pat\|rnsd\|yaac>` | mostra le ultime righe del log del tool |
-| `packetradio rnode info\|config\|tnc\|normal\|wifi-on\|wifi-off` | controllo RNode/Heltec via `rnodeconf` (porta: `--port` o `transport.serial_port`) |
+| `packetradio rnode info\|config\|tnc\|normal\|wifi-on\|wifi-off\|bt-on\|bt-off\|bt-pair` | controllo RNode/Heltec via `rnodeconf` (porta: `--port` o `transport.serial_port`); BT PIN 123456 |
 | `packetradio check` | valida la configurazione prima di avviare |
 | `packetradio detect` | rileva audio, Digirig (0d8c), **RNode** (Espressif/FTDI/CP210x), **GPS u-blox (1546)**, tty→VID:PID, udev, hidraw, ADEVICE suggerito |
 | `packetradio gps status\|start\|stop\|restart\|fix\|cgps\|xgps` | GPS u-blox: gpsd + client **cgps** (terminale, ok via SSH) / **xgps** (GUI locale); `fix` sistema `/etc/default/gpsd` (DEVICES="" + USBAUTO) |
@@ -142,13 +142,17 @@ python3 -m packetradio gen
 
 Tema: nero + verde neon `#00ff9c` + arancio fluo `#ff7a00`, font monospace.
 Schede **INTERFACCE · TOOLS · MONITOR · CONFIGURAZIONE** (si apre su INTERFACCE); in fondo
-il log. In INTERFACCE i gruppi sono: **INTERFACCE (attiva/disattiva)** con i nomi dei device
-selezionati, **RADIO · MODEM (Direwolf)** (DW APRS 1200/2400/TNC 1200/STOP), **RADIO · RNode**,
-**GPS**, **RETE · dispositivi**, **TEST · audio/PTT**.
+il log. In **INTERFACCE**: **INTERFACCE** con un toggle per interfaccia (AUDIO/RNODE/GPS/SDR;
+**verde = attivata**, i tool possono usarla), istanze con hardware esatto, **RADIO · MODEM
+(Direwolf)** (DW APRS 1200/2400/TNC 1200/TNC 2400/STOP), **RADIO · RNode** (**TNC · NORMAL ·
+WIFI · BT** mutuamente esclusive, ON/OFF), **GPS**, **RETE · dispositivi**, **TEST · audio/PTT**.
 **TOOLS** è su **due colonne**: card con etichetta sopra e riga di pulsanti sotto
-(sinistra: APRS (IGATE/BEACON RF/DIGIPEAT) · WINLINK · RETICULUM · APRS CLIENT; destra:
-PACKET IP · MODI DIGITALI · SDR · EMERGENZA). Stesso gating della TUI (sotto):
-le **IF** sono verdi solo se **in uso**, le interfacce spente mostrano `IF <X> OFF`.
+(sinistra: APRS (IGATE/BEACON RF/DIGIPEAT) · WINLINK · RETICULUM · APRS CLIENT · GPS ·
+RNODE WiFi; destra: PACKET IP · MODI DIGITALI · SDR · EMERGENZA). Stesso gating della TUI
+(sotto): le **IF** sono verdi solo se **attive**, le interfacce spente mostrano `IF <X> OFF`.
+In **CONFIGURAZIONE** si configurano **tutti i parametri delle interfacce**: `interfaces.*`
+(on/off), `rnode.*` (freq/bw/txp/sf/cr, wifi, **bt_pin**) e i parametri `RNodeInterface`
+letti da `~/.reticulum/config` (mostrati in cima come riferimento/default).
 
 **MONITOR** (live)
 - tail con **colori** (RX verde, TX arancio, errori rossi, info grigie);
@@ -183,8 +187,13 @@ le **IF** sono verdi solo se **in uso**, le interfacce spente mostrano `IF <X> O
   `[0,0,data,mask,0]`, GPIO3) e **rilascia sempre** il PTT (ON → sleep → OFF in `finally`).
 - **PTT OFF**: forza GPIO basso (sblocco d'emergenza se il PTT resta chiuso).
 - **TEST AUDIO (1s)**: tono 1 kHz sulla scheda configurata.
-- **RNode/Heltec** (`rnodeconf`): **RNODE INFO · RNODE CFG · TNC MODE · NORMAL ·
-  RNODE WIFI ON · RNODE WIFI OFF** (porta `transport.serial_port`).
+- **RNode/Heltec** (`rnodeconf`): **RNODE INFO · RNODE CFG · TNC · NORMAL · WIFI · BT**
+  (porta `transport.serial_port`). **TNC/NORMAL/WIFI/BT sono modalità mutuamente esclusive**:
+  si attivano/disattivano con un click (ON/OFF), quando una è attiva le altre restano
+  disabilitate finché non fai OFF. **BT** = `rnodeconf -b` (ON) / `-B` (OFF) / `-p` (pairing),
+  **PIN di pairing 123456** (`rnode.bt_pin` in config). I parametri RNode (freq/bw/txp/sf/cr)
+  sono letti da **`~/.reticulum/config`** (`RNodeInterface`) e mostrati in CONFIGURAZIONE
+  (TUI) / modificarli in GUI CONFIGURAZIONE o nel file.
   **RNODE WIFI ON**: se SSID/PSK non sono salvati, la GUI **scansiona le reti WiFi**
   (`nmcli`, fallback `iw`/`iwlist`) e chiede **rete + password** (PSK mascherata), poi
   esegue `rnodeconf -w STATION --ssid --psk`. Da CLI: `packetradio rnode wifi-scan`,
@@ -243,25 +252,27 @@ Header + **status strip** a due righe distinte:
 (+ riga `APRS igate/beacon_rf/digipeat`)
 
 4 tab (**INTERFACCE**, **TOOLS**, **MONITOR**, **CONFIGURAZIONE**):
-- **INTERFACCE** (prima si **rileva**, poi si sceglie l'**istanza**, poi si usa):
-  1. **RILEVA (hardware PC · dispositivi LAN/WiFi)** — **RILEVA** (audio/CM108/RNode/GPS/SDR)
-     e **SCAN RETE** (dispositivi LAN/WiFi) — in alto, solo scoperta;
-  2. **AUDIO** — un pulsante per scheda con **hardware esatto**: `AUDIO 1: Digirig [plughw:1,0]`,
-     `AUDIO 2: <scheda> [plughw:2,0]`; click = **seleziona** la scheda da usare (quella in uso
-     è verde); se nessuna → header `AUDIO · assente`;
-  3. **DIREWOLF — modem** — **una riga**: **DW 1200 · DW 2400 · DW TNC 1200 · DW TNC 2400**
+- **INTERFACCE** (due colonne: **sinistra = controlli**, **destra = MAPPA/IMP MAPPA + log**):
+  1. **RILEVA (hardware PC · dispositivi LAN/WiFi)** — **RILEVA · SCAN RETE · NET** in alto;
+  2. **INTERFACCE** — un **toggle per interfaccia** (`AUDIO ON/OFF · RNODE ON/OFF ·
+     GPS ON/OFF · SDR ON/OFF`): **verde = attivata** (i tool possono usarla), neutro = esclusa
+     → i tool dipendenti diventano grigi, grigio = **assente** (hardware non trovato).
+     Il profilo salva `interfaces.audio|rnode|gps|sdr` (default: attive);
+  3. **istanze con hardware esatto** — `AUDIO n: Digirig [plughw:1,0]`, `SDR n: 0bda:2838
+     Realtek …`, `RNODE · /dev/ttyACM0 (303a:1001)`, `GPS · /dev/ttyACM1 (1546:01a7)`;
+     click su AUDIO/SDR = **seleziona** l'istanza (`iface_sel`);
+  4. **RNODE — modalità** — **TNC · NORMAL · WIFI · BT** (una **sola** alla volta: quando una
+     è attiva le altre sono **disabilitate** finché non fai OFF; resta disponibile **RNS STATUS**
+     in TOOLS). **BT** = Bluetooth ON (`rnodeconf -b`), OFF (`rnodeconf -B`), PIN **123456**.
+     **RNODE INFO** resta accanto al toggle; **WF SCAN** è in TOOLS;
+  5. **DIREWOLF — modem** — **una riga**: **DW 1200 · DW 2400 · DW TNC 1200 · DW TNC 2400**
      (+ **DW STOP**). `TNC 1200/2400` = KISS puro senza APRS, per `tncattach`;
-  4. **RNODE** — hardware esatto se collegato: `RNODE · /dev/ttyACM0 (303a:1001)` (tty + VID:PID)
-     + **RNODE INFO · TNC MODE · NORMAL · WF SCAN · RN WIFI ON/OFF**;
-  5. **GPS** — hardware esatto: `GPS · /dev/ttyACM1 (1546:01a7)` + **GPS STATUS · GPSD START ·
-     GPSD STOP · CGPS**;
-  6. **SDR** — un pulsante per dongle con **VID:PID + descrizione** (`0bda:2838 Realtek …`),
-     click = seleziona; se nessun dongle → header `SDR · assente`;
-  7. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE**;
-  8. **RETE · dispositivi** — **NET · MAPPA · IMP MAPPA** (SCAN RETE è in alto).
+  6. **TEST audio / PTT** — **PTT TEST · PTT OFF · TONE**;
+  7. **SDR = solo info** (nessun tool SDR in INTERFACCE: GQRX/RTL433/DUMP1090 stanno in TOOLS).
 - **TOOLS** in **due colonne** dentro un contenitore **scrollabile** (`#toolsscroll`):
   sinistra = WINLINK · RETICULUM · APRS (**IGATE · BEACON RF · DIGIPEAT**, ognuno con il suo
-  pallino, + YAAC); destra = PACKET IP · MODI DIGITALI · SDR · EMERGENZA (APRS POS/SOS).
+  pallino, + YAAC) · **GPS** (GPS STATUS · GPSD START/STOP · CGPS) · **RNODE WiFi** (WF SCAN);
+  destra = PACKET IP · MODI DIGITALI · SDR (GQRX · RTL433 · DUMP1090) · EMERGENZA (APRS POS/SOS).
   Etichette corte, righe da 2–3 pulsanti.
 - **MONITOR**: righe live colorate (RX verde / TX arancio / errori rossi
   / info grigie), **selezione riga con ↑/↓** (riga in reverse), `spazio` = pausa,
@@ -275,7 +286,11 @@ Header + **status strip** a due righe distinte:
   richiedono un tool attivo (es. fldigi MODO/FREQ/STATO, app Reticulum, PTT/TONE con
   Direwolf attivo) restano spenti altrimenti.
 - **CONFIG**: tutti i valori attuali (identità, audio/PTT, trasporto, APRS,
-  packet IP, Winlink, Reticulum), con `*** MANCANTE ***` sui campi critici vuoti.
+  packet IP, Winlink, Reticulum) **+ sezione INTERFACCE**: quali interfacce sono attive e i
+  **parametri RNode letti da `~/.reticulum/config`** (`RNodeInterface`: frequency/bandwidth/
+  txpower/spreadingfactor/codingrate/port/enabled), i **default TNC** (869525000/250000/14/9/5),
+  il **BT PIN** (123456) e la modalità RNode attuale; nota per modificare il file Reticulum.
+  `*** MANCANTE ***` sui campi critici vuoti.
 
 ## Callsign / SSID — dove si configurano (tutti nel profilo)
 

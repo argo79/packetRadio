@@ -253,6 +253,12 @@ def cmd_rnode(args, cfg) -> int:
         r = rnode.wifi(port, "STATION", ssid or None, psk or None)
     elif a == "wifi-off":
         r = rnode.wifi(port, "OFF")
+    elif a == "bt-on":
+        r = rnode.bt_on(port)
+    elif a == "bt-off":
+        r = rnode.bt_off(port)
+    elif a == "bt-pair":
+        r = rnode.bt_pair(port)
     elif a == "eeprom-backup":
         r = rnode.eeprom_backup(port)
     elif a == "update":
@@ -667,7 +673,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--all", action="store_true", help="unisci tutte le sorgenti con prefisso")
     sp = sub.add_parser("rnode", help="controllo RNode/Heltec tramite rnodeconf")
     sp.add_argument("action", choices=["info", "config", "tnc", "normal", "wifi-on",
-                                       "wifi-off", "wifi-scan", "eeprom-backup", "update"])
+                                       "wifi-off", "wifi-scan", "bt-on", "bt-off", "bt-pair",
+                                       "eeprom-backup", "update"])
     sp.add_argument("--port")
     sp.add_argument("--ssid")
     sp.add_argument("--psk")

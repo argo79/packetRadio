@@ -51,6 +51,19 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   DW 1200 / 2400 / **TNC 1200** / **TNC 2400** (+ STOP; `tnc2400` = packet2400 puro KISS per tncattach).
   Prima riga INTERFACCE = RILEVA + SCAN RETE. Strip: `IFACE` (● in uso/○ presente/– assente) e
   `SERV` (● gira). Segnalazione `AUDIO · assente` / `SDR · assente` se nessun device.
+- **UI v0.2.9 — INTERFACCE = attivazione + info, tool in TOOLS**:
+  un **toggle per interfaccia** (`AUDIO/RNODE/GPS/SDR` ON/OFF, 3 stati: verde=attivata,
+  neutro=esclusa, grigio=assente) con `availability.iface_on/set_iface` + **mascheramento**
+  (`interfaces.*=false` → tool dipendenti `absent`: audio→Direwolf/modi digitali/PTT-TONE,
+  sdr→rtl433/dump1090/gqrx, rnode→modalità/info, gps→gpsd); `iface_devices()` espone `on`.
+  **RNODE**: modalità **TNC/NORMAL/WIFI/BT** a **ON/OFF e mutuamente esclusive**
+  (`rnode.mode` in config; con una attiva le altre sono disabilitate, resta **RNS STATUS**);
+  **BT** = `rnodeconf -b/-B/-p` con **PIN 123456** (`rnode.bt_pin`, nuovi `rnode.bt_on/off/pair`).
+  **SDR = solo info** (GQRX/RTL433/DUMP1090 e i tool GPS stanno in TOOLS).
+  INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+  **Parametri RNode letti da `~/.reticulum/config`** (`reticulum.rnode_params()`:
+  frequency/bandwidth/txpower/spreadingfactor/codingrate/port/enabled) mostrati in TUI CONFIG e
+  GUI CONFIGURAZIONE (con `interfaces.*` e `rnode.bt_pin` modificabili in GUI).
 - **RETE / NET unificato (v0.2.5)**: `network.scan()` cerca anche **SDR in ascolto** (rtl_tcp :1234,
   spyserver :5555) e radio su **KISS :8001 / AGWPE :8000** (identify: direwolf 8000+8001, kiss-tnc,
   agwpe, lora-aprs, rtl-tcp, spyserver, adsb, rnode-wifi, reticulum-tcp) con cache 15s;

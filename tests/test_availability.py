@@ -137,6 +137,69 @@ class TestAvailabilityControlli(unittest.TestCase):
         self.assertEqual(a["pat_connect"]["state"], "ready")
 
 
+class TestAvailabilityInterfacce(unittest.TestCase):
+    """Interfaccia disattivata (interfaces.* off) -> i tool dipendenti diventano assenti."""
+
+    def test_audio_off_maschera(self):
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False}})
+        a = acts(cfg=cfg)
+        for k in ("dw_aprs", "dw_2400", "dw_tnc1200", "dw_tnc2400", "fldigi",
+                  "ptt_test", "tone_test"):
+            self.assertEqual(a[k]["state"], "absent", k)
+        self.assertEqual(a["rtl433"]["state"], "ready")   # SDR resta attiva
+
+    def test_sdr_off_maschera(self):
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"sdr": False}})
+        a = acts(cfg=cfg)
+        for k in ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"):
+            self.assertEqual(a[k]["state"], "absent", k)
+
+    def test_rnode_off_maschera(self):
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"rnode": False}})
+        a = acts(cfg=cfg)
+        for k in ("rnode_info", "rnode_tnc", "rnode_normal", "rnode_wifi", "rnode_bt"):
+            self.assertEqual(a[k]["state"], "absent", k)
+
+    def test_gps_off_maschera(self):
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"gps": False}})
+        a = acts(cfg=cfg)
+        self.assertEqual(a["gpsd"]["state"], "absent")
+        self.assertEqual(a["gpsd_stop"]["state"], "absent")
+
+    def test_default_tutte_attive(self):
+        a = acts()
+        for k in ("dw_aprs", "rtl433", "rnode_tnc", "gpsd"):
+            self.assertNotEqual(a[k]["state"], "absent", k)
+
+
+class TestRnodeModalita(unittest.TestCase):
+    """Modalità RNode mutuamente esclusive (TNC/NORMAL/WIFI/BT)."""
+
+    def test_nessuna_modalita(self):
+        a = acts()
+        for k in ("rnode_tnc", "rnode_normal", "rnode_wifi", "rnode_bt"):
+            self.assertEqual(a[k]["state"], "ready", k)
+
+    def test_tnc_attivo_esclude_le_altre(self):
+        cfg = C.deep_merge(C.DEFAULTS, {"rnode": {"mode": "tnc"}})
+        a = acts(cfg=cfg)
+        self.assertEqual(a["rnode_tnc"]["state"], "active")
+        for k in ("rnode_normal", "rnode_wifi", "rnode_bt"):
+            self.assertEqual(a[k]["state"], "absent", k)
+
+    def test_bt_attivo_esclude_le_altre(self):
+        cfg = C.deep_merge(C.DEFAULTS, {"rnode": {"mode": "bt"}})
+        a = acts(cfg=cfg)
+        self.assertEqual(a["rnode_bt"]["state"], "active")
+        for k in ("rnode_tnc", "rnode_normal", "rnode_wifi"):
+            self.assertEqual(a[k]["state"], "absent", k)
+
+    def test_senza_rnode_tutte_assenti(self):
+        a = acts(hw={"rnode": False})
+        for k in ("rnode_tnc", "rnode_normal", "rnode_wifi", "rnode_bt"):
+            self.assertEqual(a[k]["state"], "absent", k)
+
+
 class TestIfaceDevices(unittest.TestCase):
     """Hardware per interfaccia: istanze con nome esatto (audio/rnode/gps/sdr) + in uso."""
 
@@ -189,6 +252,16 @@ class TestIfaceDevices(unittest.TestCase):
     def test_rnode_in_uso_solo_con_rnsd_e_presente(self):
         self.assertFalse(
             self.devs(ifaces=dict(self.IFS, rnode=[]), rnsd=True)["rnode"]["running"])
+
+    def test_on_default_e_dopo_set_iface(self):
+        d = self.devs()
+        for k in ("audio", "rnode", "gps", "sdr"):
+            self.assertTrue(d[k]["on"], k)
+        cfg = C.deep_merge(C.DEFAULTS, {})
+        availability.set_iface(cfg, "audio", False)
+        d2 = self.devs(cfg=cfg)
+        self.assertFalse(d2["audio"]["on"])
+        self.assertTrue(d2["sdr"]["on"])
 
     def test_assente(self):
         d = self.devs(ifaces={"audio": [], "rnode": [], "gps": [], "sdr": []})

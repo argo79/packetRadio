@@ -23,6 +23,19 @@ def set_iface(cfg: dict, kind: str, active: bool) -> bool:
     return True
 
 
+def iface_on(cfg: dict, kind: str) -> bool:
+    """True se l'interfaccia è attivata nel profilo (default: attiva)."""
+    ic = cfg.get("interfaces", {}) if isinstance(cfg, dict) else {}
+    v = ic.get(kind) if isinstance(ic, dict) else None
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, list):
+        if not v:
+            return True
+        return any((bool(x.get("active", True)) if isinstance(x, dict) else bool(x)) for x in v)
+    return True
+
+
 def hw_cached(ttl: float = 30.0) -> dict:
     """Come hw() ma con cache (evita udevadm a ogni refresh)."""
     import time
@@ -125,9 +138,16 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
             put(key, False, f"SDR occupato da {sdr_app}")
         else:
             put(key, True, active=(sdr_app == app))
-    # --- RNode ---
-    for key in ("rnode_normal", "rnode_tnc", "rnode_wifi"):
-        put(key, h["rnode"], "nessun RNode")
+    # --- RNode: modalità MUTUAMENTE ESCLUSIVE (TNC/NORMAL/WIFI/BT) ---
+    rmode = str((cfg.get("rnode") or {}).get("mode") or "").lower()
+    for key, name in (("rnode_tnc", "tnc"), ("rnode_normal", "normal"),
+                      ("rnode_wifi", "wifi"), ("rnode_bt", "bt")):
+        if not h["rnode"]:
+            put(key, False, "nessun RNode")
+        elif rmode and rmode != name:
+            put(key, False, f"RNode in modalità {rmode}: fai OFF")
+        else:
+            put(key, True, active=(rmode == name))
     # --- servizi ---
     put("pat", dw, "richiede Direwolf attivo (AGWPE)", active=pat_run)
     put("pat_connect", dw, "richiede Direwolf attivo (AGWPE)")
@@ -163,6 +183,21 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     for k, flag in (("igate", ap.get("enabled")), ("beacon_rf", ap.get("beacon_rf")),
                     ("digipeat", ap.get("digipeat"))):
         put(k, dw, "richiede Direwolf attivo", active=bool(dw and flag))
+    # --- mascheramento: interfaccia disattivata => tool dipendenti spenti ---
+    deps = {
+        "audio": ("dw_aprs", "dw_tnc1200", "dw_2400", "dw_tnc2400", "fldigi", "flmsg",
+                  "js8call", "wsjtx", "freedv", "qsstv", "ptt_test", "tone_test"),
+        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"),
+        "rnode": ("rnode_normal", "rnode_tnc", "rnode_wifi", "rnode_bt", "rnode_info",
+                  "rnode_wifi_off"),
+        "gps": ("gpsd", "gpsd_stop", "gps_cgps"),
+    }
+    for kind, keys in deps.items():
+        if iface_on(cfg, kind):
+            continue
+        for k in keys:
+            if k in res:
+                put(k, False, f"interfaccia {kind} disattivata")
     return res
 
 
@@ -193,8 +228,9 @@ BUTTON_ACTIONS: dict = {
     "dump1090-start": "dump1090", "dump1090-stop": "dump1090_stop",
     # RNode / GPS / test
     "rnode-info": "rnode_info", "rnode-tnc": "rnode_tnc", "rnode-normal": "rnode_normal",
+    "rnode-wifi": "rnode_wifi", "rnode-bt": "rnode_bt",
     "rnode-wifi-on": "rnode_wifi", "rnode-wifi-off": "rnode_wifi_off",
-    "gps-start": "gpsd", "gps-stop": "gpsd_stop", "gps-cgps": "gpsd",
+    "gps-start": "gpsd", "gps-stop": "gpsd_stop", "gps-cgps": "gpsd", "gps-status": "gpsd",
     "ptt": "ptt_test", "tone": "tone_test", "ptt-off": "ptt_off",
 }
 
@@ -378,7 +414,7 @@ def iface_devices(cfg: dict, st: dict | None = None) -> dict:
             sel = 0
         out[kind] = {"instances": inst, "selected": sel if inst else 0,
                      "present": bool(inst), "running": bool(busy.get(kind)),
-                     "count": len(inst)}
+                     "count": len(inst), "on": iface_on(cfg, kind)}
     return out
 
 

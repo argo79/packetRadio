@@ -103,9 +103,9 @@ if [[ ${EUID} -eq 0 ]]; then
 fi
 
 # ------------------------------- Funzioni di installazione -------------------
-CORE_PKGS="direwolf ax25-tools ax25-apps libax25 libax25-dev soundmodem linpac git build-essential curl wget ca-certificates pipx net-tools usbutils psmisc socat libqt5serialport5 libqt5core5a libqt5gui5 libqt5widgets5"
+CORE_PKGS="direwolf ax25-tools ax25-apps libax25 libax25-dev soundmodem linpac git build-essential cmake curl wget ca-certificates pipx net-tools usbutils psmisc socat libqt5serialport5 libqt5core5a libqt5gui5 libqt5widgets5"
 EXTRA_PKGS="fldigi wsjtx xastir"
-SDR_PKGS="rtl-sdr rtl-433 gqrx soapysdr-tools dump1090-mutability aptdec"
+SDR_PKGS="rtl-sdr rtl-433 soapysdr-tools gqrx-sdr dump1090-mutability"
 
 install_tncattach() {
   step "tncattach (IP over packet radio)"
@@ -345,6 +345,23 @@ install_sdr() {
     ok "Blacklist dvb_usb_rtl28xxu installata: $bl"
   else
     ok "Blacklist già presente: $bl"
+  fi
+  build_aptdec
+}
+
+build_aptdec() {
+  step "aptdec (decoder NOAA APT) da sorgente"
+  if have aptdec; then ok "aptdec già presente ($(command -v aptdec))"; return 0; fi
+  if ! have cmake; then warn "cmake assente: salto aptdec"; return 0; fi
+  mkdir -p "${BUILD_DIR}"
+  if [[ ! -d "${BUILD_DIR}/aptdec" ]]; then
+    git clone --depth 1 https://github.com/Xerbo/aptdec.git "${BUILD_DIR}/aptdec" \
+      || { warn "clone aptdec fallito"; return 0; }
+  fi
+  if ( cd "${BUILD_DIR}/aptdec" && cmake . && make -j"$(nproc)" && sudo make install ); then
+    ok "aptdec installato: $(command -v aptdec || echo /usr/local/bin/aptdec)"
+  else
+    warn "build aptdec fallita (vedi output)."
   fi
 }
 

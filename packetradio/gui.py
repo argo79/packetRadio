@@ -158,25 +158,55 @@ def main() -> int:
         cards[key] = lbl
         return fr
 
-    def small_btn(parent, text, cmd, fg=T.FG):
+    AVAIL_BTNS: list = []
+
+    def small_btn(parent, text, cmd, fg=T.FG, akey=None):
         b = tk.Button(parent, text=text, command=cmd, bg=T.PANEL, fg=fg,
                       activebackground=fg, activeforeground=T.BG, **BTN)
         b.pack(side="right", padx=4, pady=4)
+        if akey:
+            AVAIL_BTNS.append((b, akey, fg))
         return b
+
+    _avail_n = {"n": 0}
+
+    def _apply_avail(force: bool = False) -> None:
+        _avail_n["n"] += 1
+        if not force and _avail_n["n"] % 5:
+            return
+        try:
+            from .core import availability as _av
+            acts = _av.actions(cfg)
+        except Exception:  # noqa: BLE001
+            return
+        for btn, key, base in AVAIL_BTNS:
+            a = acts.get(key)
+            if not a:
+                continue
+            st = a.get("state", "absent")
+            try:
+                if st == "absent":
+                    btn.configure(state="disabled", fg=T.DIM, bg=T.PANEL)
+                elif st == "active":
+                    btn.configure(state="normal", fg=T.BG, bg=base or T.FG)
+                else:
+                    btn.configure(state="normal", fg=base, bg=T.PANEL)
+            except Exception:  # noqa: BLE001
+                pass
 
     # --- RADIO PACKET ---
     cat(tf, t("cat.radio"))
     fr = card(tf, "direwolf", "Direwolf")
     small_btn(fr, t("btn.stop"), lambda: act(process.stop, "direwolf"), T.ORANGE)
-    small_btn(fr, t("btn.packet2400"), lambda: act(process.start_direwolf, cfg, "2400"))
-    small_btn(fr, "TNC 1200", lambda: act(process.start_direwolf, cfg, "tnc1200"))
-    small_btn(fr, t("btn.aprs1200"), lambda: act(process.start_direwolf, cfg, "aprs"))
+    small_btn(fr, t("btn.packet2400"), lambda: act(process.start_direwolf, cfg, "2400"), T.FG, "dw_2400")
+    small_btn(fr, "TNC 1200", lambda: act(process.start_direwolf, cfg, "tnc1200"), T.FG, "dw_tnc1200")
+    small_btn(fr, t("btn.aprs1200"), lambda: act(process.start_direwolf, cfg, "aprs"), T.FG, "dw_aprs")
 
     # --- WINLINK ---
     cat(tf, t("cat.winlink"))
     fr = card(tf, "pat", process.TOOL_LABELS.get("pat", "pat"))
     small_btn(fr, t("btn.stop"), lambda: act(process.stop, "pat"), T.ORANGE)
-    small_btn(fr, t("btn.start"), lambda: act(process.start, "pat", cfg))
+    small_btn(fr, t("btn.start"), lambda: act(process.start, "pat", cfg), T.FG, "pat")
 
     # --- RETICULUM ---
     cat(tf, t("cat.reticulum"))
@@ -189,7 +219,7 @@ def main() -> int:
 
     fr = card(tf, "rnsd", process.TOOL_LABELS.get("rnsd", "rnsd"))
     small_btn(fr, t("btn.stop"), lambda: act(process.stop, "rnsd"), T.ORANGE)
-    small_btn(fr, t("btn.start"), lambda: act(process.start, "rnsd", cfg))
+    small_btn(fr, t("btn.start"), lambda: act(process.start, "rnsd", cfg), T.FG, "rnsd")
     small_btn(fr, "RNS STATUS", do_rns_status)
 
     from .core import apps as _apps, reticulum as _rns
@@ -274,7 +304,7 @@ def main() -> int:
     cat(tf, t("cat.aprs"))
     fr = card(tf, "yaac", process.TOOL_LABELS.get("yaac", "YAAC"))
     small_btn(fr, t("btn.stop"), lambda: act(process.stop, "yaac"), T.ORANGE)
-    small_btn(fr, t("btn.start"), lambda: act(process.start, "yaac", cfg))
+    small_btn(fr, t("btn.start"), lambda: act(process.start, "yaac", cfg), T.FG, "yaac")
 
     # --- PACKET IP ---
     cat(tf, t("cat.packetip"))
@@ -285,14 +315,14 @@ def main() -> int:
 
     fr = card(tf, "ax25", "ax0 (packet IP)")
     small_btn(fr, t("btn.down"), lambda: act(do_ax25, "down"), T.ORANGE)
-    small_btn(fr, t("btn.up"), lambda: act(do_ax25, "up"))
+    small_btn(fr, t("btn.up"), lambda: act(do_ax25, "up"), T.FG, "ax25")
 
     def do_tc(a: str) -> str:
         return process.start_tncattach(cfg) if a == "up" else f"tncattach fermati: {process.stop_tncattach()}"
 
     fr = card(tf, "tncattach", "IP via tncattach (tnc0, no callsign)")
     small_btn(fr, t("btn.down"), lambda: act(do_tc, "down"), T.ORANGE)
-    small_btn(fr, t("btn.up"), lambda: act(do_tc, "up"))
+    small_btn(fr, t("btn.up"), lambda: act(do_tc, "up"), T.FG, "tncattach")
 
     # --- MODI DIGITALI ---
     cat(tf, "MODI DIGITALI")
@@ -305,12 +335,12 @@ def main() -> int:
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
 
     fr = card(tf, "digi", "Modi digitali (soundcard)")
-    small_btn(fr, "QSSTV", lambda: act(_launch_app, "qsstv"))
-    small_btn(fr, "FREEDV", lambda: act(_launch_app, "freedv"))
-    small_btn(fr, "WSJT-X", lambda: act(_launch_app, "wsjtx"))
-    small_btn(fr, "JS8CALL", lambda: act(_launch_app, "js8call"))
-    small_btn(fr, "FLMSG", lambda: act(_launch_app, "flmsg"))
-    small_btn(fr, "FLDIGI", lambda: act(_launch_app, "fldigi"), T.ORANGE)
+    small_btn(fr, "QSSTV", lambda: act(_launch_app, "qsstv"), T.FG, "qsstv")
+    small_btn(fr, "FREEDV", lambda: act(_launch_app, "freedv"), T.FG, "freedv")
+    small_btn(fr, "WSJT-X", lambda: act(_launch_app, "wsjtx"), T.FG, "wsjtx")
+    small_btn(fr, "JS8CALL", lambda: act(_launch_app, "js8call"), T.FG, "js8call")
+    small_btn(fr, "FLMSG", lambda: act(_launch_app, "flmsg"), T.FG, "flmsg")
+    small_btn(fr, "FLDIGI", lambda: act(_launch_app, "fldigi"), T.ORANGE, "fldigi")
 
     # --- SDR ---
     cat(tf, "SDR")
@@ -334,10 +364,10 @@ def main() -> int:
 
     fr = card(tf, "sdr", "SDR (GQRX / rtl_433 / ADS-B)")
     small_btn(fr, "DUMP1090 STOP", lambda: act(_dump1090_stop), T.ORANGE)
-    small_btn(fr, "DUMP1090", lambda: act(_dump1090_start))
+    small_btn(fr, "DUMP1090", lambda: act(_dump1090_start), T.FG, "dump1090")
     small_btn(fr, "RTL433 STOP", lambda: act(_rtl433_stop), T.ORANGE)
-    small_btn(fr, "RTL433", lambda: act(_rtl433_start))
-    small_btn(fr, "GQRX", lambda: act(_launch_app, "gqrx"))
+    small_btn(fr, "RTL433", lambda: act(_rtl433_start), T.FG, "rtl433")
+    small_btn(fr, "GQRX", lambda: act(_launch_app, "gqrx"), T.FG, "gqrx")
 
     # --- EMERGENZA ---
     cat(tf, "EMERGENZA")
@@ -971,6 +1001,7 @@ def main() -> int:
                 "(● attivo · ○ disponibile · – assente)"))
         except Exception:  # noqa: BLE001
             pass
+        _apply_avail()
         cur.configure(
             text=f"scheda: {cfg['audio'].get('device')}   modem: {cfg['audio'].get('modem')}   "
                  f"PTT: {cfg['audio'].get('ptt')} {cfg['audio'].get('ptt_hid','')}   "

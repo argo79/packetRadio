@@ -280,6 +280,7 @@ def main() -> int:
             self.refresh_header()
             self.refresh_cfg()
             self._render_monitor()
+            self._apply_availability()
             self.set_interval(0.7, self._tick)
 
         def refresh_header(self) -> None:
@@ -325,6 +326,8 @@ def main() -> int:
             if self._frozen:
                 return
             self._n += 1
+            if self._n % 8 == 0:
+                self._apply_availability()
             if self._n % 4 == 0:
                 self.refresh_header()
             if self.paused:
@@ -503,6 +506,28 @@ def main() -> int:
                     f"ping={'OK' if r['ping'] else '-'}" for r in res
                 ) or "nessun dispositivo configurato"
             self._bg(work, "#periphst")
+
+        def _apply_availability(self) -> None:
+            try:
+                from .core import availability
+                acts = availability.actions(self.cfg)
+            except Exception:  # noqa: BLE001
+                return
+            mp = {"dw-aprs": "dw_aprs", "dw-tnc1200": "dw_tnc1200", "dw-2400": "dw_2400",
+                  "start-pat": "pat", "ax25-up": "ax25", "tc-up": "tncattach",
+                  "start-rnsd": "rnsd", "app-fldigi": "fldigi", "app-flmsg": "flmsg",
+                  "app-js8call": "js8call", "app-wsjtx": "wsjtx", "app-freedv": "freedv",
+                  "app-qsstv": "qsstv", "rtl433-start": "rtl433", "dump1090-start": "dump1090",
+                  "app-gqrx": "gqrx", "rnode-normal": "rnode_normal", "rnode-tnc": "rnode_tnc",
+                  "rnode-wifi-on": "rnode_wifi", "gps-start": "gpsd"}
+            for bid, key in mp.items():
+                a = acts.get(key)
+                if not a:
+                    continue
+                try:
+                    self.query_one(f"#{bid}", Button).disabled = not a["available"]
+                except Exception:  # noqa: BLE001
+                    pass
 
         def _rns_status(self) -> None:
             def work() -> str:

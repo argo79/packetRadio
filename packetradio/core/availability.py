@@ -1,0 +1,109 @@
+"""Motore di disponibilità: cosa è presente, cosa è attivo, cosa è escluso.
+
+Ordine logico: RILEVA (hardware) -> GESTISCI (avvia/ferma) -> USA (app/servizi).
+"""
+from __future__ import annotations
+
+import shutil
+
+
+def _which(name: str):
+    e = shutil.which(name)
+    if e:
+        return e
+    from pathlib import Path
+    p = Path.home() / ".local" / "bin" / name
+    return str(p) if p.is_file() else None
+
+
+def hw() -> dict:
+    """Rileva la presenza hardware: audio, rnode, gps, sdr."""
+    from . import gps as _gps, hardware, rnode as _rnode
+    audio = False
+    try:
+        audio = bool(hardware.audio_cards())
+    except Exception:  # noqa: BLE001
+        audio = False
+    rnode = False
+    try:
+        rnode = bool(_rnode.find_port())
+    except Exception:  # noqa: BLE001
+        rnode = False
+    gps = False
+    try:
+        gps = bool(_gps.gps_tty()) or bool(_gps.gpsd_running().get("pids"))
+    except Exception:  # noqa: BLE001
+        gps = False
+    sdr = bool(_which("rtl_433") or _which("rtl_sdr"))
+    return {"audio": audio, "rnode": rnode, "gps": gps, "sdr": sdr}
+
+
+def actions(cfg: dict) -> dict:
+    """Stato per azione/pulsante: {available, active, reason}.
+
+    Regole:
+      - scheda audio: Direwolf (aprs/tnc1200/2400) e le app soundcard (fldigi…) si escludono;
+      - SDR: rtl_433/dump1090/gqrx si escludono (un solo dongle);
+      - RNode: normal/tnc si escludono;
+      - Pat/AX25/tncattach richiedono Direwolf attivo (AGWPE/KISS).
+    """
+    from . import process as P, sdr as _sdr, status as S
+    st = S.collect(cfg)
+    h = hw()
+    dw = st["direwolf"]["running"]
+    sc_app = None
+    for name in ("fldigi", "js8call", "wsjtx", "freedv", "qsstv", "flmsg"):
+        if _running_x(name):
+            sc_app = name
+            break
+    sdr_app = _sdr.sdr_user()
+    res: dict = {}
+
+    def put(k, avail, reason="", active=False):
+        res[k] = {"available": bool(avail), "active": bool(active),
+                  "reason": "" if avail else reason}
+
+    # --- Direwolf (scheda audio) ---
+    for mode in ("dw_aprs", "dw_tnc1200", "dw_2400"):
+        if not h["audio"]:
+            put(mode, False, "nessuna scheda audio")
+        elif sc_app:
+            put(mode, False, f"scheda audio occupata da {sc_app}")
+        else:
+            put(mode, True, active=dw)
+    # --- app soundcard (fldigi, js8call, ...) ---
+    for key in ("fldigi", "flmsg", "js8call", "wsjtx", "freedv", "qsstv"):
+        if not h["audio"]:
+            put(key, False, "nessuna scheda audio")
+        elif dw:
+            put(key, False, "Direwolf usa la scheda audio")
+        else:
+            put(key, True, active=_running_x({"flmsg": "flmsg"}.get(key, key)))
+    # --- SDR ---
+    for key, app in (("rtl433", "rtl_433"), ("dump1090", "dump1090"), ("gqrx", "gqrx")):
+        if not h["sdr"]:
+            put(key, False, "nessun dongle SDR")
+        elif sdr_app and sdr_app != app:
+            put(key, False, f"SDR occupato da {sdr_app}")
+        else:
+            put(key, True, active=(sdr_app == app))
+    # --- RNode ---
+    for key in ("rnode_normal", "rnode_tnc", "rnode_wifi"):
+        put(key, h["rnode"], "nessun RNode")
+    # --- servizi ---
+    put("pat", dw, "richiede Direwolf attivo (AGWPE)")
+    put("ax25", dw, "richiede Direwolf attivo (KISS)")
+    put("tncattach", dw, "richiede Direwolf attivo (KISS)")
+    put("rnsd", dw or h["rnode"], "serve KISS (Direwolf/RNode)")
+    put("gpsd", h["gps"], "nessun GPS")
+    return res
+
+
+def _running_x(name: str) -> bool:
+    import subprocess
+    try:
+        out = subprocess.run(["pgrep", "-x", name[:15]], capture_output=True, text=True,
+                             timeout=3).stdout
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(out.strip())

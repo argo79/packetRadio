@@ -486,9 +486,11 @@ packetradio gen --overwrite                               # applica (con backup)
 Non c'è alcun gating/permesso (`interfaces.*` non viene più usato): **rilevato = utilizzabile**,
 i pulsanti delle periferiche compaiono attivi appena il device è presente (locale) o rilevato
 (SCAN RETE). Si sceglie soltanto **quale istanza** AUDIO/SDR usare.
-Il **pallino** di ogni interfaccia (colonna sinistra di INTERFACCE) è verde **solo se un tool
-sta usando l'interfaccia** (`iface_devices().running`): audio→Direwolf/modi digitali,
-RNODE→rnsd, GPS→gpsd, SDR→app SDR/ADS-B.
+Il **pallino** di ogni interfaccia (colonna sinistra di INTERFACCE) è verde **solo se una NOSTRA
+istanza** (avviata da packetRadio, tracciata con `process.track`/`our_running` su PID file in
+`STATE_DIR/pids/`) sta usando l'interfaccia: audio→Direwolf/modi digitali, RNODE→rnsd, GPS→gpsd,
+SDR→app SDR/ADS-B. Processi avviati da altri programmi NON colorano verde. Anche i pulsanti:
+verde pieno (`b-on`) = nostra istanza in esecuzione; neutro (`b-ready`, bordo spento) = disponibile.
 
 Regole:
 - **Start** (`dw_aprs`/`dw_2400`/`dw_tnc1200`/`dw_tnc2400`, `pat`, `rnsd`, `yaac`, app

@@ -72,7 +72,12 @@ def launch(key: str, args: list[str] | None = None) -> dict:
     if a.get("term"):
         return open_term(cmd)
     try:
-        subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL)
+        p = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL)
     except OSError as e:
         return {"ok": False, "detail": str(e)}
+    try:
+        from . import process
+        process.track(key, p.pid)      # nostra istanza (per il pallino "in uso")
+    except Exception:  # noqa: BLE001
+        pass
     return {"ok": True, "detail": "avviato: " + a["name"]}

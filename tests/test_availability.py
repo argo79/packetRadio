@@ -257,7 +257,8 @@ class TestIfaceDevices(unittest.TestCase):
                 mock.patch.object(availability, "_sdr_entries", return_value=self.SDRS), \
                 mock.patch.object(status, "collect", return_value=st), \
                 mock.patch.object(availability, "_running_x",
-                                  side_effect=lambda n: bool(sc and n == "fldigi")), \
+                                  side_effect=lambda n: bool(sc and n == "fldigi")
+                                  or (n == sdr_app)), \
                 mock.patch.object(sdr, "sdr_user", return_value=sdr_app):
             return availability.iface_devices(cfg or CFG, st=st)
 

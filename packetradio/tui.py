@@ -173,17 +173,17 @@ def main() -> int:
         TabbedContent { height: 1fr; }
         TabPane { padding: 0; }
         #monitor { height: 1fr; background: #050505; border: round #123014; }
-        Button { min-width: 10; margin: 0 1 0 0; background: #0b0f0b; color: #00ff9c;
-                 border: round #00ff9c; }
-        Button.-style-default { background: #0b0f0b; color: #00ff9c; border: round #00ff9c; }
-        /* 3 stati: b-on = ATTIVO (verde pieno), b-ready = disponibile (neutro),
-           :disabled = assente (grigio). Il focus NON cambia il colore: Textual di
-           default usa text-style "reverse" sul focus (sembrava un pulsante verde!),
-           qui viene forzato a bold e la tinta di sfondo a trasparente. */
-        Button:focus { background: #0b0f0b; color: #00ff9c; border: round #00ff9c;
+        Button { min-width: 10; margin: 0 1 0 0; background: #0b0f0b; color: #6f9a80;
+                 border: round #1a2e1f; }
+        Button.-style-default { background: #0b0f0b; color: #6f9a80; border: round #1a2e1f; }
+        /* 3 stati: b-on = ATTIVO (verde pieno), b-ready = disponibile (neutro, bordo
+           spento: NON sembra attivo), :disabled = assente (grigio). Il focus NON cambia
+           il colore: Textual di default usa "reverse" sul focus (sembrava verde),
+           qui forzato a bold e tinta di sfondo trasparente. */
+        Button:focus { background: #0b0f0b; color: #c8ffd8; border: round #2f5a38;
                        text-style: bold; background-tint: transparent; }
-        Button.b-ready { background: #0b0f0b; color: #00ff9c; border: round #00ff9c; }
-        Button.b-ready:focus { background: #0b0f0b; color: #00ff9c; border: round #00ff9c;
+        Button.b-ready { background: #0b0f0b; color: #6f9a80; border: round #1a2e1f; }
+        Button.b-ready:focus { background: #0b0f0b; color: #c8ffd8; border: round #2f5a38;
                                text-style: bold; background-tint: transparent; }
         Button.b-on { background: #00ff9c; color: #050505; border: round #00ff9c; }
         Button.b-on:focus { background: #00ff9c; color: #050505; border: round #050505;

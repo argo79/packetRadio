@@ -102,7 +102,15 @@ def start(tty: str | None = None) -> dict:
     if not tty:
         return {"ok": False, "detail": "GPS u-blox non trovato (VID 1546)"}
     exe = _exe("gpsd") or "/usr/sbin/gpsd"
-    return _sudo([exe, "-n", tty])
+    r = _sudo([exe, "-n", tty])
+    if r.get("ok"):
+        try:
+            from . import process
+            for pid in gpsd_running().get("pids", []):
+                process.track("gpsd", pid)     # nostra istanza
+        except Exception:  # noqa: BLE001
+            pass
+    return r
 
 
 def stop() -> dict:

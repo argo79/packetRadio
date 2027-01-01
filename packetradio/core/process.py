@@ -66,15 +66,82 @@ def is_running(tool: str) -> bool:
     return bool(running(tool))
 
 
-def _spawn(cmd, log: Path | None = None, env: dict | None = None):
+# --- tracciamento delle NOSTRE istanze (PID file in STATE_DIR/pids/<tool>.pid) ---
+def _pid_file(tool: str) -> Path:
+    from .config import STATE_DIR
+    d = Path(STATE_DIR) / "pids"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return d / f"{tool}.pid"
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True        # processo di un altro utente (es. gpsd via sudo): vivo
+    except OSError:
+        return False
+    return True
+
+
+def _read_ours(tool: str) -> list[int]:
+    try:
+        return [int(x) for x in _pid_file(tool).read_text().split() if x.isdigit()]
+    except (OSError, ValueError):
+        return []
+
+
+def _write_ours(tool: str, pids) -> None:
+    try:
+        _pid_file(tool).write_text(" ".join(str(p) for p in sorted(set(pids))) + "\n")
+    except OSError:
+        pass
+
+
+def track(tool: str, pid) -> None:
+    """Registra un PID avviato da NOI (per distinguere le nostre istanze)."""
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return
+    keep = [p for p in _read_ours(tool) if _alive(p)]
+    if pid not in keep:
+        keep.append(pid)
+    _write_ours(tool, keep)
+
+
+def our_running(tool: str) -> list[int]:
+    """PID delle NOSTRE istanze ancora vive del tool (non quelle avviate da altri)."""
+    pids = _read_ours(tool)
+    alive = [p for p in pids if _alive(p)]
+    if alive != pids:
+        _write_ours(tool, alive)
+    return alive
+
+
+def our_is_running(tool: str) -> bool:
+    return bool(our_running(tool))
+
+
+def _spawn(cmd, log: Path | None = None, env: dict | None = None,
+           tool: str | None = None):
     env2 = os.environ.copy()
     env2.update(env or {})
     kwargs = dict(stdin=subprocess.DEVNULL, start_new_session=True, env=env2)
     if log is not None:
         log.parent.mkdir(parents=True, exist_ok=True)
         f = open(log, "ab")
-        return subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, **kwargs)
-    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+        p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, **kwargs)
+    else:
+        p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+    if tool:
+        track(tool, p.pid)
+    return p
 
 
 def start_socat(port: int = KISS_PORT) -> bool:
@@ -85,7 +152,7 @@ def start_socat(port: int = KISS_PORT) -> bool:
     if not exe:
         return False
     _spawn([exe, f"pty,raw,echo=0,link={RNS_PTY}", f"tcp:127.0.0.1:{int(port)}"],
-           log=LOG_DIR / "kiss-direwolf-socat.log")
+           log=LOG_DIR / "kiss-direwolf-socat.log", tool="socat")
     return True
 
 
@@ -175,7 +242,7 @@ def start_direwolf(cfg: dict, mode: str | None = None, instance: int | None = No
             conf, kp, ap = _instance_conf(conf, instance, audio)
         else:
             kp, ap = KISS_PORT, AGWPE_PORT
-    _spawn([exe, "-c", str(conf)], log=DW_LOG)
+    _spawn([exe, "-c", str(conf)], log=DW_LOG, tool="direwolf")
     start_socat() if instance == 0 else None
     extra = f" istanza={instance} KISS={kp} AGWPE={ap}" if instance or audio else ""
     return f"avviato ({mode}){extra}"
@@ -234,7 +301,8 @@ def start_pat(cfg: dict | None = None) -> str:
     if not exe:
         raise RuntimeError("pat non installato (esegui setup_packet.sh)")
     # GZIP_EXPERIMENT=0: evita "Bad checksum" del gzip sperimentale
-    _spawn([exe, "http"], env={"GZIP_EXPERIMENT": "0"}, log=LOG_DIR / "pat-http.log")
+    _spawn([exe, "http"], env={"GZIP_EXPERIMENT": "0"}, log=LOG_DIR / "pat-http.log",
+           tool="pat")
     return "avviato (http://localhost:8080)"
 
 
@@ -244,7 +312,7 @@ def start_rnsd(cfg: dict | None = None) -> str:
     exe = _which("rnsd")
     if not exe:
         raise RuntimeError("rnsd non trovato (pipx install rns)")
-    _spawn([exe], log=LOG_DIR / "rnsd.log")
+    _spawn([exe], log=LOG_DIR / "rnsd.log", tool="rnsd")
     return "avviato"
 
 
@@ -254,7 +322,7 @@ def start_yaac(cfg: dict | None = None) -> str:
     exe = _which("yaac")
     if not exe:
         raise RuntimeError("yaac non trovato (esegui setup_packet.sh)")
-    _spawn([exe], log=LOG_DIR / "yaac.log")
+    _spawn([exe], log=LOG_DIR / "yaac.log", tool="yaac")
     return "avviato"
 
 

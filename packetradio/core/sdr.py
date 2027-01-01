@@ -24,6 +24,15 @@ def _which(name: str):
     return str(p) if p.is_file() else None
 
 
+def _track(tool: str, pid) -> None:
+    """Registra il PID come NOSTRA istanza (per il pallino 'in uso')."""
+    try:
+        from . import process
+        process.track(tool, pid)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def rtl433_running() -> list[int]:
     try:
         out = subprocess.run(["pgrep", "-x", "rtl_433"], capture_output=True, text=True,
@@ -86,6 +95,7 @@ def start_dump1090() -> dict:
     time.sleep(1.0)
     if p.poll() is not None:
         return {"ok": False, "detail": "dump1090 terminato (device occupato?)"}
+    _track("dump1090", p.pid)
     return {"ok": True, "detail": f"dump1090 avviato (web/30003) → {log}"}
 
 
@@ -137,6 +147,7 @@ def start_rtl433(freqs: str = "", log: Path | None = None,
         except OSError:
             pass
         return {"ok": False, "detail": "rtl_433 terminato (device SDR assente?): " + tail.strip()}
+    _track("rtl_433", p.pid)
     return {"ok": True, "detail": f"rtl_433 avviato → {log}"}
 
 

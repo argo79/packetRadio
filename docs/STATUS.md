@@ -71,6 +71,13 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.15 — verde solo per le NOSTRE istanze**:
+  `process.track(tool,pid)` / `our_running(tool)` con PID file in `STATE_DIR/pids/<tool>.pid`
+  (registrati in `_spawn` di direwolf/pat/rnsd/yaac/socat, `apps.launch`, `sdr.start_rtl433/
+  start_dump1090`, `gps.start`). `status.collect`, `_running_x` e `iface_devices()` usano le
+  **nostre** istanze: un `rnsd`/`gpsd`/`fldigi` avviato da altri programmi NON colora più verde
+  (pallino ○, pulsante neutro). `b-ready` ora ha **bordo neutro** (non verde): "disponibile" non
+  sembra più "attivo"; solo `b-on` (verde pieno) = in esecuzione.
 - **UI v0.2.14 — azioni di rete per tipo**:
   `adsb` → **`USO FEED`** (registra `adsb.host/port` = porta **dati** trovata 30003/30005;
   `network.register_adsb_feed`) e il tool **ADS-B** in TOOLS usa il feed (`network.adsb_monitor_url`).

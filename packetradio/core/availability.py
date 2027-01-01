@@ -409,7 +409,7 @@ def iface_devices(cfg: dict, st: dict | None = None) -> dict:
         "audio": dw or bool(sc_app),
         "rnode": bool(st["rnsd"]["running"]) and bool(ifs.get("rnode")),
         "gps": bool(st["gpsd"]["running"]),
-        "sdr": bool(sdr_app),
+        "sdr": bool(sdr_app) and _running_x(sdr_app),
     }
     out = {}
     for kind in ("audio", "rnode", "gps", "sdr"):
@@ -426,10 +426,9 @@ def iface_devices(cfg: dict, st: dict | None = None) -> dict:
 
 
 def _running_x(name: str) -> bool:
-    import subprocess
+    """True se l'app è una NOSTRA istanza in esecuzione (tracciata da `process.track`)."""
     try:
-        out = subprocess.run(["pgrep", "-x", name[:15]], capture_output=True, text=True,
-                             timeout=3).stdout
+        from . import process
+        return process.our_is_running(name)
     except Exception:  # noqa: BLE001
         return False
-    return bool(out.strip())

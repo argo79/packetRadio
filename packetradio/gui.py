@@ -837,9 +837,17 @@ def main() -> int:
                        + f" [{s.get('source', '')}]")
         return "; ".join(out)
 
+    def _staz_auto() -> str:
+        from .core import aprs_ingest
+        run = aprs_ingest.auto_status()["running"]
+        r = aprs_ingest.stop_auto() if run else aprs_ingest.start_auto(cfg)
+        st = aprs_ingest.auto_status()
+        return f"{r['detail']} · stazioni={st['stations']} ticks={st['ticks']}"
+
     nbtn("SCAN RETE", lambda: act(_net_scan))
     nbtn("NET", lambda: act(_net_probe))
     nbtn("STAZIONI", lambda: act(_staz_collect))
+    nbtn("AUTO STAZ", lambda: act(_staz_auto), T.ORANGE)
 
     def _open_map() -> str:
         from .core import mapserver

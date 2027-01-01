@@ -89,3 +89,65 @@ def collect(cfg: dict, kiss_seconds: float = 1.5) -> dict:
         st["ts"] = now
         STATIONS[st["call"]] = st
     return STATIONS
+
+
+# --- auto-collect in background (mappa web sempre aggiornata) ---
+# Lo stato e' in dict mutabile: il thread lo aggiorna, GUI/TUI/CLI lo leggono.
+_AUTO: dict = {"th": None, "stop": False, "interval": 30.0, "ticks": 0,
+               "last": 0.0, "error": ""}
+
+
+def auto_status() -> dict:
+    """Stato dell'auto-collect: running/interval/ticks/last/error + n. stazioni."""
+    th = _AUTO.get("th")
+    return {"running": bool(th is not None and th.is_alive()),
+            "interval": _AUTO.get("interval", 30.0),
+            "ticks": _AUTO.get("ticks", 0),
+            "last": _AUTO.get("last", 0.0),
+            "error": _AUTO.get("error", ""),
+            "stations": len(STATIONS)}
+
+
+def _auto_loop(cfg: dict) -> None:
+    while not _AUTO["stop"]:
+        t0 = time.time()
+        try:
+            collect(cfg, kiss_seconds=1.0)
+            _AUTO["error"] = ""
+        except Exception as e:  # noqa: BLE001
+            _AUTO["error"] = str(e)
+        _AUTO["ticks"] = int(_AUTO.get("ticks", 0)) + 1
+        _AUTO["last"] = time.time()
+        step = max(1.0, float(_AUTO.get("interval", 30.0)))
+        while not _AUTO["stop"] and time.time() - t0 < step:
+            time.sleep(min(0.5, step))
+
+
+def start_auto(cfg: dict, interval: float | None = None) -> dict:
+    """Avvia (una sola volta) il collect periodico delle stazioni APRS."""
+    import threading
+    if interval is None:
+        interval = cfg.get("map_auto_seconds") or 30
+    try:
+        interval = max(1.0, float(interval))
+    except (TypeError, ValueError):
+        interval = 30.0
+    _AUTO["interval"] = interval
+    th = _AUTO.get("th")
+    if th is not None and th.is_alive():
+        return {"ok": True, "detail": f"auto-collect gia' attivo (ogni {interval:.0f}s)"}
+    _AUTO["stop"] = False
+    th = threading.Thread(target=_auto_loop, args=(cfg,), daemon=True, name="aprs-auto")
+    _AUTO["th"] = th
+    th.start()
+    return {"ok": True, "detail": f"auto-collect avviato (ogni {interval:.0f}s)"}
+
+
+def stop_auto() -> dict:
+    """Ferma l'auto-collect."""
+    _AUTO["stop"] = True
+    th = _AUTO.get("th")
+    if th is not None:
+        th.join(timeout=3.0)
+    _AUTO["th"] = None
+    return {"ok": True, "detail": "auto-collect fermato"}

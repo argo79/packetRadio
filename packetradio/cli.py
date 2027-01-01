@@ -434,11 +434,14 @@ def cmd_device(args, cfg) -> int:
 
 def cmd_map(args, cfg) -> int:
     import webbrowser
-    from .core import mapserver
+    from .core import aprs_ingest, mapserver
     port = getattr(args, "port", None) or cfg.get("map_port", 8088)
     srv = mapserver.serve(cfg, port)
     url = f"http://127.0.0.1:{port}/"
-    print(f"MAPPA su {url}  (Ctrl-C per fermare)")
+    auto_txt = ""
+    if not getattr(args, "no_auto", False):
+        auto_txt = " · " + aprs_ingest.start_auto(cfg)["detail"]
+    print(f"MAPPA su {url}{auto_txt}  (Ctrl-C per fermare)")
     try:
         webbrowser.open(url)
     except Exception:  # noqa: BLE001
@@ -641,6 +644,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("action", choices=["status", "start", "stop", "restart", "fix", "cgps", "xgps"])
     sp = sub.add_parser("map", help="avvia la mappa web (Leaflet/OSM) con filtri sorgente")
     sp.add_argument("--port", type=int)
+    sp.add_argument("--no-auto", action="store_true",
+                    help="non avviare l'auto-collect delle stazioni APRS")
     sub.add_parser("down", help="ferma tutti i tool")
 
     for name in ("start", "stop", "open"):

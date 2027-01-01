@@ -284,6 +284,7 @@ def main() -> int:
                         yield Button("PAT", id="src-pat")
                         yield Button("RNS", id="src-rnsd")
                         yield Button("STAZ", id="staz-refresh")
+                        yield Button("STAZ AUTO", id="staz-auto")
                         yield Static(i18n.t("hint.select_line") + " · m mouse", id="monhint", markup=False)
                     yield Static("", id="stazst", markup=False)
                 with TabPane(i18n.t("tabs.config"), id="config"):
@@ -791,6 +792,14 @@ def main() -> int:
                 self.notify(f"interfaccia {kind}: {'ON' if not cur else 'OFF'}")
             elif bid == "staz-refresh":
                 self._staz()
+            elif bid == "staz-auto":
+                def _auto_work() -> str:
+                    from .core import aprs_ingest
+                    run = aprs_ingest.auto_status()["running"]
+                    r = aprs_ingest.stop_auto() if run else aprs_ingest.start_auto(self.cfg)
+                    st = aprs_ingest.auto_status()
+                    return f"{r['detail']} · stazioni={st['stations']} ticks={st['ticks']}"
+                self._bg(_auto_work, "#stazst")
             elif bid == "map-open":
                 def _work() -> str:
                     from .core import mapserver

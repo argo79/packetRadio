@@ -119,6 +119,7 @@ DEFAULTS: dict = {
     "interfaces": {"audio": True, "rnode": True, "gps": True, "sdr": True},
     "iface_sel": {"audio": 0, "sdr": 0, "rnode": 0, "gps": 0},
     "map_port": 8088,
+    "map_auto_seconds": 30,
 }
 
 

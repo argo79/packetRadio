@@ -107,7 +107,8 @@ def stop_dump1090(timeout: float = 3.0) -> int:
     return len(pids)
 
 
-def start_rtl433(freqs: str = "", log: Path | None = None) -> dict:
+def start_rtl433(freqs: str = "", log: Path | None = None,
+                 host: str | None = None, port=None) -> dict:
     exe = _which("rtl_433")
     if not exe:
         return {"ok": False, "detail": "rtl_433 non installato (apt install rtl-433)"}
@@ -117,6 +118,8 @@ def start_rtl433(freqs: str = "", log: Path | None = None) -> dict:
     if busy:
         return {"ok": False, "detail": f"SDR occupato da {busy}: chiudilo prima"}
     cmd = [exe, "-F", "json"]
+    if host:                     # SDR via IP (rtl_tcp remoto)
+        cmd += ["-d", f"rtl_tcp:{host}:{int(port or 1234)}"]
     for f in [x.strip() for x in (freqs or "").split(",") if x.strip()]:
         cmd += ["-f", f]
     log = log or RTL433_LOG

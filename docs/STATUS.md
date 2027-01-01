@@ -71,6 +71,14 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.11 — dispositivi di rete come interfacce**:
+  due pulsanti separati **RILEVA** (hardware locale) e **SCAN RETE** (rete); rimosso **NET**.
+  `SCAN RETE` chiama `network.services(cfg)`: **un servizio = una riga** (host con più servizi →
+  più righe), con info + **pulsanti di gestione** per tipo: `APRI WEB` (web_port), `ATTIVA SDR IP`
+  (rtl-tcp/spyserver → `sdr.tcp_host/port`; poi GQRX/RTL433 usano l'host remoto, rtl_433 con
+  `-d rtl_tcp:host:port`), `RNS` (rnode-wifi/reticulum-tcp → rnsd), `PACKET` (direwolf/kiss-tnc/
+  agwpe/lora-aprs → `packet_ip.kiss_host/port`). Righe dinamiche in TUI (`#netlist`) e GUI.
+  Pulsanti allineati (RNODE su due righe `INFO·TNC·NORMAL` / `WIFI·BT`).
 - **RETE / NET unificato (v0.2.5)**: `network.scan()` cerca anche **SDR in ascolto** (rtl_tcp :1234,
   spyserver :5555) e radio su **KISS :8001 / AGWPE :8000** (identify: direwolf 8000+8001, kiss-tnc,
   agwpe, lora-aprs, rtl-tcp, spyserver, adsb, rnode-wifi, reticulum-tcp) con cache 15s;

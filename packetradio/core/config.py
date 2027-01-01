@@ -93,6 +93,7 @@ DEFAULTS: dict = {
         "kiss_speed": 1200,
         "contacts": [],
     },
+    "sdr": {"tcp_host": "", "tcp_port": 1234},
     "rnode": {
         "mode": "",
         "bt_pin": "123456",

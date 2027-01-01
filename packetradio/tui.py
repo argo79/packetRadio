@@ -203,7 +203,7 @@ def main() -> int:
         #periphcols { height: 1fr; }
         #periphright { width: 1fr; height: 1fr; padding: 0 1; }
         #periphlog { height: 1fr; }
-        #audsel, #sdrsel { height: auto; }
+        #audsel, #sdrsel, #netlist { height: auto; }
         """
         BINDINGS = [
             ("q", "quit", "Quit"),
@@ -241,8 +241,9 @@ def main() -> int:
                             with Horizontal(classes="row"):
                                 yield Button("RILEVA", id="detect")
                                 yield Button("SCAN RETE", id="net-scan")
-                                yield Button("NET", id="net-probe")
-                            yield Static("INTERFACCE — ● in uso da un tool · ○ disponibile · – assente",
+                            yield Static("DISPOSITIVI IN RETE — SCAN RETE", classes="grp")
+                            yield Vertical(id="netlist")
+                            yield Static("INTERFACCE LOCALI — ● in uso da un tool · ○ disponibile · – assente",
                                          classes="grp")
                             yield Static("AUDIO", id="audiohdr", classes="grp")
                             with Vertical(id="audsel"):
@@ -265,6 +266,7 @@ def main() -> int:
                                 yield Button("INFO", id="rnode-info")
                                 yield Button("TNC", id="rnode-tnc")
                                 yield Button("NORMAL", id="rnode-normal")
+                            with Horizontal(classes="row"):
                                 yield Button("WIFI", id="rnode-wifi")
                                 yield Button("BT", id="rnode-bt")
                             yield Static("GPS", id="gpsinfo", classes="grp")
@@ -662,12 +664,72 @@ def main() -> int:
         def _net(self, action: str) -> None:
             def work() -> str:
                 from .core import network
-                if action == "scan":
-                    res = network.scan()
-                    return network.fmt_net(network.scan_rows(res)) or "nessun dispositivo"
-                # NET = configurati + rilevati (stessa vista unificata)
-                res = network.net_all(self.cfg)
-                return network.fmt_net(res) or "nessun dispositivo in rete"
+                rows = network.services(self.cfg)
+                try:
+                    self.call_from_thread(self._render_services, rows)
+                except Exception:  # noqa: BLE001
+                    pass
+                if not rows:
+                    return "nessuna interfaccia radio trovata in rete"
+                return "\n".join(network.service_label(s) for s in rows)
+            self._bg(work, "#periphst")
+
+        def _render_services(self, rows: list) -> None:
+            """Crea una riga interfaccia per ogni servizio radio trovato (info + pulsanti)."""
+            from .core import network
+            box = self.query_one("#netlist")
+            try:
+                box.remove_children()
+            except Exception:  # noqa: BLE001
+                pass
+            self._svc_rows = rows
+            for i, s in enumerate(rows):
+                kind = str(s.get("kind") or "")
+                box.mount(Static(f"○ {network.service_label(s)}", markup=False, classes="grp"))
+                btns = []
+                if s.get("web_port"):
+                    btns.append(Button("APRI WEB", id=f"netweb-{i}"))
+                if kind in ("rtl-tcp", "spyserver"):
+                    btns.append(Button("ATTIVA SDR IP", id=f"netsdr-{i}"))
+                if kind in ("rnode-wifi", "reticulum-tcp"):
+                    btns.append(Button("RNS", id=f"netrns-{i}"))
+                if kind in ("direwolf", "kiss-tnc", "agwpe", "lora-aprs"):
+                    btns.append(Button("PACKET", id=f"netpkt-{i}"))
+                if btns:
+                    box.mount(Horizontal(*btns, classes="row"))
+
+        def _svc_do(self, action: str, idx: int) -> None:
+            from .core import network  # noqa: F401
+            rows = getattr(self, "_svc_rows", [])
+            if not (0 <= idx < len(rows)):
+                return
+            s = rows[idx]
+
+            def work() -> str:
+                if action == "web":
+                    import webbrowser
+                    port = s.get("web_port") or s.get("port") or 80
+                    url = f"http://{s['host']}:{port}"
+                    webbrowser.open(url)
+                    return f"APRI WEB {url}"
+                if action == "sdr":
+                    sd = self.cfg.setdefault("sdr", {})
+                    sd["tcp_host"] = s["host"]
+                    sd["tcp_port"] = int(s.get("port") or 1234)
+                    C.save_config(self.cfg)
+                    return (f"SDR via IP attivato: {s['host']}:{sd['tcp_port']} "
+                            "→ ora GQRX/RTL433 in TOOLS")
+                if action == "rns":
+                    from .core import process
+                    return f"RNS: {process.start('rnsd', self.cfg)}"
+                if action == "pkt":
+                    pi = self.cfg.setdefault("packet_ip", {})
+                    pi["kiss_host"] = s["host"]
+                    pi["kiss_port"] = int(s.get("port") or 8001)
+                    C.save_config(self.cfg)
+                    return (f"PACKET: KISS {s['host']}:{pi['kiss_port']} impostato "
+                            "(packet_ip.kiss_host)")
+                return "azione sconosciuta"
             self._bg(work, "#periphst")
 
         def _map_import_do(self, path: str) -> None:
@@ -835,7 +897,9 @@ def main() -> int:
             def work() -> str:
                 from .core import sdr
                 if action == "start":
-                    r = sdr.start_rtl433()
+                    sd = self.cfg.get("sdr") or {}
+                    r = sdr.start_rtl433(host=sd.get("tcp_host") or None,
+                                         port=sd.get("tcp_port"))
                     return ("OK " if r["ok"] else "FAIL ") + r["detail"]
                 return f"rtl_433 fermati: {sdr.stop_rtl433()}"
             self._bg(work, "#toolsst")
@@ -1043,6 +1107,14 @@ def main() -> int:
                 self._winlink(bid[len("winlink-"):])
             elif bid.startswith("rnode-"):
                 self._rnode(bid[len("rnode-"):])
+            elif bid.startswith(("netweb-", "netsdr-", "netrns-", "netpkt-")):
+                tag, _, idx = bid.partition("-")
+                act_map = {"netweb": "web", "netsdr": "sdr", "netrns": "rns", "netpkt": "pkt"}
+                try:
+                    i = int(idx)
+                except ValueError:
+                    i = 0
+                self._svc_do(act_map.get(tag, "web"), i)
             elif bid.startswith("gps-"):
                 self._gps(bid[len("gps-"):])
             elif bid.startswith("net-"):

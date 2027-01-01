@@ -147,6 +147,13 @@ class TestAvailabilitySdrRete(unittest.TestCase):
         cfg = C.deep_merge(C.DEFAULTS, self.ADSB)
         self.assertEqual(acts(cfg=cfg)["adsb"]["state"], "ready")
 
+    def test_sdr_via_ip(self):
+        """SDR via IP (sdr.tcp_host): RTL433/GQRX disponibili anche senza dongle USB."""
+        cfg = C.deep_merge(C.DEFAULTS, {"sdr": {"tcp_host": "192.168.1.50", "tcp_port": 1234}})
+        a = acts(cfg=cfg, hw={"sdr": False})
+        self.assertEqual(a["rtl433"]["state"], "ready")
+        self.assertEqual(a["gqrx"]["state"], "ready")
+
     def test_adsb_senza_device(self):
         self.assertEqual(acts()["adsb"]["state"], "absent")
 

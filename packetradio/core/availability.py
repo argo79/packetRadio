@@ -128,9 +128,10 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
             put(key, True, active=_running_x({"flmsg": "flmsg"}.get(key, key)))
     # --- SDR ---
     sdr_net = sdr_net_devices(cfg)
+    sdr_remote = bool((cfg.get("sdr") or {}).get("tcp_host"))
     for key, app in (("rtl433", "rtl_433"), ("dump1090", "dump1090"), ("gqrx", "gqrx")):
-        if not h["sdr"]:
-            put(key, False, "nessun dongle SDR USB")
+        if not (h["sdr"] or sdr_remote):
+            put(key, False, "nessun SDR (dongle USB o SDR via IP)")
         elif sdr_app and sdr_app != app:
             put(key, False, f"SDR occupato da {sdr_app}")
         else:

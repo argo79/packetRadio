@@ -151,7 +151,7 @@ def probe(dev: dict) -> dict:
     host = dev.get("host", "")
     ports = [p for p in (dev.get("port"), dev.get("web_port")) if p]
     res = {"name": dev.get("name", host), "type": dev.get("type", "?"),
-           "host": host, "ping": ping(host), "ports": {}}
+           "host": host, "ping": ping(host), "ports": {}, "web_port": dev.get("web_port")}
     for p in ports:
         res["ports"][int(p)] = tcp_open(host, int(p), timeout=1.2)
     res["ok"] = any(res["ports"].values())
@@ -186,6 +186,7 @@ def net_all(cfg: dict, subnet: str | None = None) -> list:
             "host": host,
             "ping": bool(r.get("ping")),
             "ports": {int(k): bool(v) for k, v in (r.get("ports") or {}).items()},
+            "web_port": r.get("web_port"),
             "configured": True,
         }
     for s in scan(subnet):
@@ -196,12 +197,15 @@ def net_all(cfg: dict, subnet: str | None = None) -> list:
         cur = out.get(host)
         if cur is None:
             out[host] = {"name": host, "type": s.get("type") or "unknown", "host": host,
-                         "ping": True, "ports": openp, "configured": False}
+                         "ping": True, "ports": openp,
+                         "web_port": s.get("web_port"), "configured": False}
         else:
             for p in openp:
                 cur["ports"][p] = True          # lo scan l'ha visto aperto: prevale
             if cur["type"] in ("?", "", "unknown") and s.get("type"):
                 cur["type"] = s["type"]
+            if not cur.get("web_port") and s.get("web_port"):
+                cur["web_port"] = s.get("web_port")
     return sorted(out.values(), key=lambda r: (not r["configured"], _ipkey(r["host"]),
                                                str(r["name"])))
 
@@ -217,6 +221,71 @@ def fmt_device(r: dict) -> str:
 def fmt_net(res: list) -> str:
     """Testo multi-riga per NET (una riga per interfaccia radio trovata)."""
     return "\n".join(fmt_device(r) for r in (res or []))
+
+
+def _svc(kind: str, name: str, host: str, port, web, configured: bool) -> dict:
+    return {"kind": kind, "name": name or host, "host": host, "port": port,
+            "web_port": web, "configured": bool(configured)}
+
+
+def service_label(s: dict) -> str:
+    """Riga leggibile di un servizio: ``TIPO nome host:porta`` (senza ripetere il tipo)."""
+    host = str(s.get("host") or "")
+    name = str(s.get("name") or "")
+    kind = str(s.get("kind") or "").upper()
+    if not name or name == host or name.upper() == kind:
+        base = host
+    else:
+        base = f"{name} {host}"
+    port = s.get("port")
+    return f"{kind} {base}".strip() + (f":{port}" if port else "")
+
+
+def services(cfg: dict, subnet: str | None = None) -> list:
+    """Servizi radio trovati/**: una riga per servizio** (host con più servizi → più righe).
+
+    Fonte: `net_all` (configurati + rilevati). Ritorna dict:
+    ``{kind, name, host, port, web_port, configured}``.
+    """
+    rows = []
+    for r in net_all(cfg, subnet):
+        host = str(r.get("host") or "").strip()
+        if not host:
+            continue
+        opens = {int(p) for p, v in (r.get("ports") or {}).items() if v}
+        web = r.get("web_port") or (80 if 80 in opens else (8080 if 8080 in opens else None))
+        name = r.get("name") or host
+        cf = bool(r.get("configured"))
+        kinds_host: set = set()
+        # --- TNC (uno solo per host) ---
+        if 8000 in opens and 8001 in opens:
+            rows.append(_svc("direwolf", name, host, 8001, web, cf))
+            kinds_host.update({"direwolf", "agwpe", "kiss-tnc"})
+        elif 8001 in opens:
+            kind = "lora-aprs" if 80 in opens else "kiss-tnc"
+            rows.append(_svc(kind, name, host, 8001, web, cf))
+            kinds_host.update({"lora-aprs", "kiss-tnc"})
+        elif 8000 in opens:
+            rows.append(_svc("agwpe", name, host, 8000, web, cf))
+            kinds_host.add("agwpe")
+        # --- servizi indipendenti (possono coesistere) ---
+        for kind, ports in (("adsb", (30003, 30005)), ("rtl-tcp", (1234,)),
+                            ("spyserver", (5555,)), ("rnode-wifi", (7633,)),
+                            ("reticulum-tcp", (4242,))):
+            hit = [p for p in ports if p in opens]
+            if hit:
+                rows.append(_svc(kind, name, host, hit[-1], web, cf))
+                kinds_host.add(kind)
+        # --- device configurato con tipo non ricavato dalle porte ---
+        t = str(r.get("type") or "").lower()
+        if t and t not in ("unknown", "?", "") and t not in kinds_host:
+            p = None
+            for pp in sorted(opens):
+                if pp not in (80, 8080):
+                    p = pp
+                    break
+            rows.append(_svc(t, name, host, p, web, cf))
+    return rows
 
 
 def open_device_web(cfg: dict, dtype: str | None = None, name: str | None = None) -> dict:

@@ -122,6 +122,41 @@ class TestNetAll(unittest.TestCase):
         self.assertFalse(rows[0]["configured"])
 
 
+class TestServices(unittest.TestCase):
+    """Una riga per servizio (host con più servizi → più righe)."""
+
+    def test_un_host_piu_servizi(self):
+        net = [{"host": "192.168.1.50", "type": "unknown", "name": "192.168.1.50",
+                "ports": {8000: True, 8001: True, 1234: True}, "web_port": None,
+                "configured": False}]
+        with mock.patch.object(network, "net_all", return_value=net):
+            rows = network.services({})
+        kinds = sorted(r["kind"] for r in rows)
+        self.assertEqual(kinds, ["direwolf", "rtl-tcp"])
+        dw = [r for r in rows if r["kind"] == "direwolf"][0]
+        self.assertEqual(dw["port"], 8001)
+        rt = [r for r in rows if r["kind"] == "rtl-tcp"][0]
+        self.assertEqual(rt["port"], 1234)
+
+    def test_lora_aprs_e_adsb(self):
+        net = [{"host": "192.168.1.186", "type": "lora-aprs", "name": "LoRa APRS",
+                "ports": {8001: True, 80: True}, "web_port": 80, "configured": True},
+               {"host": "192.168.1.23", "type": "adsb", "name": "192.168.1.23",
+                "ports": {30005: True, 8080: True}, "web_port": 8080, "configured": False}]
+        with mock.patch.object(network, "net_all", return_value=net):
+            rows = network.services({})
+        by = {(r["host"], r["kind"]): r for r in rows}
+        self.assertIn(("192.168.1.186", "lora-aprs"), by)
+        self.assertIn(("192.168.1.23", "adsb"), by)
+        self.assertEqual(by[("192.168.1.23", "adsb")]["web_port"], 8080)
+
+    def test_label(self):
+        s = {"kind": "adsb", "name": "ADSB", "host": "192.168.1.23", "port": 30005}
+        self.assertEqual(network.service_label(s), "ADSB 192.168.1.23:30005")
+        s2 = {"kind": "rtl-tcp", "name": "192.168.1.50", "host": "192.168.1.50", "port": 1234}
+        self.assertEqual(network.service_label(s2), "RTL-TCP 192.168.1.50:1234")
+
+
 class TestScanCache(unittest.TestCase):
     def setUp(self):
         network._SCAN_CACHE.update(key=None, t=0.0, data=[])

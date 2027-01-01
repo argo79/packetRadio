@@ -515,7 +515,8 @@ def main() -> int:
     cat(tf, "SDR")
     def _rtl433_start() -> str:
         from .core import sdr
-        r = sdr.start_rtl433()
+        sd = cfg.get("sdr") or {}
+        r = sdr.start_rtl433(host=sd.get("tcp_host") or None, port=sd.get("tcp_port"))
         return ("OK " if r["ok"] else "FAIL ") + r["detail"]
 
     def _rtl433_stop() -> str:
@@ -609,6 +610,8 @@ def main() -> int:
     pbar2 = pgroup(t("grp.radio"))
     pbar3 = pgroup(t("grp.gps"))
     pbar4 = pgroup(t("grp.net"))
+    netlist = tk.Frame(pf, bg=T.BG)
+    netlist.pack(fill="x", pady=(2, 6))
     pbar = pgroup(t("grp.test"))
 
     def pbtn(text, cmd, fg=T.FG, akey=None):
@@ -854,19 +857,70 @@ def main() -> int:
 
     # ---- RETE (LoRa APRS / ADS-B) ----
 
+    svc_state: dict = {"rows": []}
+
+    def _svc_action(action: str, idx: int) -> str:
+        rows = svc_state["rows"]
+        if not (0 <= idx < len(rows)):
+            return "indice non valido"
+        s = rows[idx]
+        if action == "web":
+            import webbrowser
+            port = s.get("web_port") or 80
+            url = f"http://{s['host']}:{port}"
+            webbrowser.open(url)
+            return f"APRI WEB {url}"
+        if action == "sdr":
+            sd = cfg.setdefault("sdr", {})
+            sd["tcp_host"] = s["host"]
+            sd["tcp_port"] = int(s.get("port") or 1234)
+            C.save_config(cfg)
+            return f"SDR via IP attivato: {s['host']}:{sd['tcp_port']} → GQRX/RTL433 in TOOLS"
+        if action == "rns":
+            return f"RNS: {process.start('rnsd', cfg)}"
+        if action == "pkt":
+            pi = cfg.setdefault("packet_ip", {})
+            pi["kiss_host"] = s["host"]
+            pi["kiss_port"] = int(s.get("port") or 8001)
+            C.save_config(cfg)
+            return f"PACKET: KISS {s['host']}:{pi['kiss_port']} impostato"
+        return "azione sconosciuta"
+
+    def _render_services(rows) -> None:
+        from .core import network
+        svc_state["rows"] = rows
+        for w in netlist.winfo_children():
+            w.destroy()
+        for i, s in enumerate(rows):
+            row = tk.Frame(netlist, bg=T.PANEL, highlightbackground=T.BORDER, highlightthickness=1)
+            row.pack(fill="x", pady=1)
+            tk.Label(row, text="○ " + network.service_label(s), bg=T.PANEL, fg=T.ORANGE,
+                     font=T.SMALL, anchor="w").pack(side="left", padx=6)
+            kind = str(s.get("kind") or "")
+            specs = []
+            if s.get("web_port"):
+                specs.append(("APRI WEB", "web"))
+            if kind in ("rtl-tcp", "spyserver"):
+                specs.append(("ATTIVA SDR IP", "sdr"))
+            if kind in ("rnode-wifi", "reticulum-tcp"):
+                specs.append(("RNS", "rns"))
+            if kind in ("direwolf", "kiss-tnc", "agwpe", "lora-aprs"):
+                specs.append(("PACKET", "pkt"))
+            for text, act_key in reversed(specs):
+                tk.Button(row, text=text, command=lambda a=act_key, i=i: act(_svc_action, a, i),
+                          bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG,
+                          **BTN).pack(side="right", padx=4, pady=2)
+
     def _net_scan() -> str:
         from .core import network
-        res = network.scan()
-        if not res:
-            return f"scansione {network.local_subnet() or '?'}: nessun dispositivo"
-        return "; ".join(f"{r['host']} {r['type']} ({','.join(map(str, r['ports']))})" for r in res)
-
-    def _net_probe() -> str:
-        from .core import network
-        res = network.net_all(cfg)          # configurati + rilevati (scan)
-        if not res:
-            return "nessun dispositivo in rete"
-        return f"{len(res)} interfacce radio:\n" + network.fmt_net(res)
+        rows = network.services(cfg)
+        try:
+            root.after(0, lambda: _render_services(rows))
+        except Exception:  # noqa: BLE001
+            pass
+        if not rows:
+            return "nessuna interfaccia radio trovata in rete"
+        return "\n".join(network.service_label(s) for s in rows)
 
     def _add_device() -> None:
         from tkinter import simpledialog
@@ -929,7 +983,6 @@ def main() -> int:
         return f"{r['detail']} · stazioni={st['stations']} ticks={st['ticks']}"
 
     nbtn("SCAN RETE", lambda: act(_net_scan))
-    nbtn("NET", lambda: act(_net_probe))
     nbtn("STAZIONI", lambda: act(_staz_collect))
     nbtn("AUTO STAZ", lambda: act(_staz_auto), T.ORANGE)
 

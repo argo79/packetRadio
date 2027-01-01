@@ -226,7 +226,8 @@ parametri `RNodeInterface` letti da `~/.reticulum/config` (mostrati come riferim
 - **RETE** (LoRa APRS / ADS-B / RNode / Reticulum / **SDR**): **SCAN RETE** (scoperta pura: KISS :8001,
   AGWPE :8000, SDR rtl_tcp :1234 / spyserver :5555, ADS-B :30003/:30005, RNode :7633, Reticulum :4242,
   web :80/:8080) · **NET** (solo interfacce radio: **configurati + rilevati**, gli host con solo web
-  80/8080 = `unknown` sono scartati; riga `IP  porta:ruolo …  [tipo]`, senza `*` né ping) · **AGGIUNGI DISP** · **APRI WEB**
+  80/8080 = `unknown` sono scartati; riga `IP  porta:ruolo …  [tipo]`, senza `*` né ping) ·
+  **SCAN RETE** in TUI/GUI crea una **riga per servizio** con i pulsanti di gestione · **AGGIUNGI DISP** · **APRI WEB**
   (GUI: apre la web UI del device, es. tar1090; manuale: `nome tipo ip [porta] [web_port]`,
   tipo `lora-aprs|adsb|rnode-wifi|reticulum-tcp`). In TUI: **SCAN RETE · NET**.
   Porte rilevate: **8001** LoRa APRS/Direwolf KISS · **30003/30005** ADS-B ·
@@ -252,7 +253,12 @@ Header + **status strip** a due righe distinte:
 
 4 tab (**INTERFACCE**, **TOOLS**, **MONITOR**, **CONFIGURAZIONE**):
 - **INTERFACCE** (due colonne: **sinistra = controlli**, **destra = MAPPA/IMP MAPPA + log**):
-  1. **RILEVA (hardware PC · dispositivi LAN/WiFi)** — **RILEVA · SCAN RETE · NET** in alto;
+  1. **RILEVA (hardware PC · dispositivi LAN/WiFi)** — due pulsanti separati: **RILEVA**
+     (hardware locale) e **SCAN RETE** (rete). `SCAN RETE` chiama `network.services(cfg)` e crea
+     la sezione **DISPOSITIVI IN RETE**: **un servizio = una riga** (host con più servizi → più
+     righe) con info + **pulsanti di gestione** per tipo (`APRI WEB`, `ATTIVA SDR IP`, `RNS`,
+     `PACKET`). Es.: `ADSB 192.168.1.23:30005 [APRI WEB]`, `RTL-TCP host:1234 [ATTIVA SDR IP]`,
+     `LORA-APRS host:8001 [APRI WEB] [PACKET]`, `RNODE-WIFI host:7633 [RNS]`;
   2. **ogni interfaccia = un blocco uniforme**: `titolo/info hardware` + **pallino**
      (● **in uso da un tool** · ○ disponibile · – assente) + **pulsanti dedicati**:
      - `AUDIO · Digirig [plughw:1,0]` (selettore istanza solo se >1 scheda) + **DIREWOLF**:

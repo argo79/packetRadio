@@ -329,6 +329,17 @@ def main() -> int:
     small_btn(fr, "RTL433", lambda: act(_rtl433_start))
     small_btn(fr, "GQRX", lambda: act(_launch_app, "gqrx"))
 
+    # --- EMERGENZA ---
+    cat(tf, "EMERGENZA")
+    def _aprs(note=None) -> str:
+        from .core import aprs_tx
+        r = aprs_tx.position(cfg) if note is None else aprs_tx.sos(cfg, note)
+        return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+
+    fr = card(tf, "emrg", "Emergenza APRS (posizione / SOS)")
+    small_btn(fr, "APRS SOS", lambda: act(_aprs, "SOS EMERGENCY"), T.RED)
+    small_btn(fr, "APRS POS", lambda: act(_aprs), T.ORANGE)
+
     # ================= PERIFERICHE =================
     pf = frames["PERIFERICHE"]
     cur = tk.Label(pf, text="", bg=T.BG, fg=T.FG, font=T.MONO, anchor="w")

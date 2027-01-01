@@ -251,6 +251,10 @@ def main() -> int:
                         yield Button("RTL433 STOP", id="rtl433-stop")
                         yield Button("DUMP1090", id="dump1090-start")
                         yield Button("DUMP1090 STOP", id="dump1090-stop")
+                    yield Static("EMERGENZA", classes="grp")
+                    with Horizontal(classes="row"):
+                        yield Button("APRS POS", id="aprs-pos")
+                        yield Button("APRS SOS", id="aprs-sos")
                     yield Static("", id="toolsst", markup=False)
                 with TabPane(i18n.t("tabs.monitor"), id="mon"):
                     yield RichLog(id="monitor", markup=False)
@@ -551,6 +555,13 @@ def main() -> int:
                 return f"dump1090 fermati: {sdr.stop_dump1090()}"
             self._bg(work, "#toolsst")
 
+        def _aprs(self, action: str) -> None:
+            def work() -> str:
+                from .core import aprs_tx
+                r = aprs_tx.sos(self.cfg) if action == "sos" else aprs_tx.position(self.cfg)
+                return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+            self._bg(work, "#toolsst")
+
         def _app_contact_flow(self, key: str) -> None:
             from .core import reticulum as rns
             names = [c.get("name", "") for c in rns.contacts(self.cfg)]
@@ -609,6 +620,10 @@ def main() -> int:
                 self._dump1090("start")
             elif bid == "dump1090-stop":
                 self._dump1090("stop")
+            elif bid == "aprs-pos":
+                self._aprs("pos")
+            elif bid == "aprs-sos":
+                self._aprs("sos")
             elif bid == "rnode-tnc":
                 self._tnc_dialog()
             elif bid.startswith("rnode-"):

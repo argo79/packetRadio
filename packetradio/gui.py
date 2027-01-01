@@ -421,12 +421,30 @@ def main() -> int:
             pass
         return f"interfaccia {kind}: {'ON' if not on else 'OFF'}"
 
+    def _cycle_iface(kind: str) -> str:
+        from .core import availability as _av
+        lst = _av.enumerate_ifaces(cfg).get(kind) or []
+        n = len(lst) or 1
+        cur = _av.selected(cfg, kind)
+        nxt = (cur + 1) % n
+        cfg.setdefault("iface_sel", {})[kind] = nxt
+        C.save_config(cfg)
+        try:
+            root.after(0, lambda: _apply_avail(True))
+        except Exception:
+            pass
+        return f"{kind}: istanza {nxt} ({lst[nxt].get('dev') if lst else '-'})"
+
     if_bar = pgroup("INTERFACCE (attiva/disattiva)")
     for _kind in ("audio", "rnode", "gps", "sdr"):
         _b = tk.Button(if_bar, text=f"IF {_kind.upper()}", command=lambda k=_kind: act(_toggle_iface, k),
                        bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG, **BTN)
         _b.pack(side="left", padx=(0, 6))
         IF_BTNS[_kind] = _b
+    for _kind in ("audio", "sdr"):
+        _cb = tk.Button(if_bar, text=f"{_kind.upper()}>", command=lambda k=_kind: act(_cycle_iface, k),
+                        bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG, **BTN)
+        _cb.pack(side="left", padx=(0, 6))
 
     pbar2 = pgroup(t("grp.radio"))
     pbar3 = pgroup(t("grp.gps"))

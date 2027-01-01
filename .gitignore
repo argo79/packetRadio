@@ -12,3 +12,6 @@ configs/reticulum-kiss-interface.txt
 # Mappe offline dell'utente (tile XYZ, *.mbtiles): dati grandi, NON in git.
 # Creata/usata in automatico dalla mappa web (mapserver) e da `packetradio map download`.
 maps/
+# Estratti OpenStreetMap grezzi (usati con `packetradio map import|convert-pbf`)
+*.osm.pbf
+*.pbf

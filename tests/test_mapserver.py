@@ -11,8 +11,10 @@ from unittest import mock
 
 from packetradio.core import aprs_ingest, config as C, mapserver
 
+_TMP_MAPS = tempfile.mkdtemp(prefix="pr-maps-")   # mappe isolate: niente cartella reale
 CFG = C.deep_merge(C.DEFAULTS, {"identity": {"callsign": "IU3IOK", "ssid": 0,
-                                             "locator": "JN65CO"}})
+                                             "locator": "JN65CO"},
+                                "map_maps_dir": _TMP_MAPS})
 
 
 class TestMapPayload(unittest.TestCase):
@@ -144,6 +146,39 @@ class TestMapOffline(unittest.TestCase):
         self.assertIn("OSMTiles", names)
         self.assertIn("online_fallback", meta)
         self.assertIn("topomap", meta)
+
+    def _add_pbf_mbtiles(self):
+        import sqlite3
+        p = self.root / "vec.mbtiles"
+        c = sqlite3.connect(p)
+        c.execute("CREATE TABLE metadata (name text, value text)")
+        c.execute("CREATE TABLE tiles (zoom_level integer, tile_column integer, "
+                  "tile_row integer, tile_data blob)")
+        c.executemany("INSERT INTO metadata VALUES (?,?)",
+                      [("format", "pbf"), ("bounds", "0,0,1,1"),
+                       ("minzoom", "2"), ("maxzoom", "2")])
+        c.execute("INSERT INTO tiles VALUES (?,?,?,?)", (2, 1, 2, b"PBFBYTES"))
+        c.commit()
+        c.close()
+        return p
+
+    def test_tile_pbf_e_meta_vector(self):
+        self._add_pbf_mbtiles()
+        st, ct, body = self._get("/tiles/vec/2/1/1.pbf")
+        self.assertEqual(st, 200)
+        self.assertIn("mapbox-vector-tile", ct)
+        self.assertEqual(body, b"PBFBYTES")
+        st, _, raw = self._get("/meta.json")
+        meta = json.loads(raw)
+        vec = [l for l in meta["layers"] if l["name"] == "vec"][0]
+        self.assertTrue(vec["vector"])
+        self.assertEqual(vec["url"], "/tiles/vec/{z}/{x}/{y}.pbf")
+
+    def test_vectorgrid_static(self):
+        st, ct, body = self._get("/leaflet.vectorgrid.js")
+        self.assertEqual(st, 200)
+        self.assertIn("javascript", ct)
+        self.assertGreater(len(body), 20000)
 
     def test_meta_base_online_senza_layer(self):
         with tempfile.TemporaryDirectory() as empty:

@@ -452,6 +452,26 @@ def cmd_map(args, cfg) -> int:
             print(f"      url: {lay.get('url')}" + ("  " + " ".join(extra) if extra else ""))
         print(f"cartella mappe: {tiles.maps_dir(cfg)}")
         return 0
+    if action in ("import", "convert-pbf"):
+        src = getattr(args, "path", None)
+        if not src:
+            print("uso: packetradio map import <file.osm.pbf|file.mbtiles|cartella> [--name N]")
+            return 2
+        from .core.config import STATE_DIR
+        log = STATE_DIR / f"tilemaker-{tiles.default_layer_name(src)}.log"
+        pbf = str(src).lower().endswith(".pbf")
+        print(("conversione PBF in corso (puo' richiedere minuti)..." if pbf
+               else "importazione in corso..."))
+        if action == "convert-pbf":
+            res = tiles.convert_pbf(cfg, src, name=args.name, log_path=log, progress=print)
+        else:
+            res = tiles.import_map(cfg, src, name=args.name, log_path=log, progress=print)
+        print(("OK   " if res.get("ok") else "FAIL ") + str(res.get("detail")))
+        if res.get("ok"):
+            nm = res.get("name") or tiles.default_layer_name(res.get("path", ""))
+            print(f"layer '{nm}' pronto (auto-scan di {tiles.maps_dir(cfg)}) — ricarica la mappa")
+            print(f"per usarlo come default: packetradio config set map_default_layer {nm}")
+        return 0 if res.get("ok") else 1
     if action == "download":
         res = tiles.download(cfg, bbox_text=args.bbox or "", zooms_text=args.zoom or "8-12",
                              source=args.source or "topo", out=args.out,
@@ -672,8 +692,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("gps", help="GPS u-blox (gpsd + cgps/xgps)")
     sp.add_argument("action", choices=["status", "start", "stop", "restart", "fix", "cgps", "xgps"])
     sp = sub.add_parser("map", help="mappa web (Leaflet) con tile offline + filtri sorgente")
-    sp.add_argument("action", nargs="?", choices=["serve", "layers", "download"],
-                    help="serve (default) | layers: elenca le mappe offline | download: scarica tile")
+    sp.add_argument("action", nargs="?", choices=["serve", "layers", "download", "import",
+                                                  "convert-pbf"],
+                    help="serve (default) | layers | download | import | convert-pbf")
+    sp.add_argument("path", nargs="?", help="import/convert-pbf: file .osm.pbf, .mbtiles o cartella")
+    sp.add_argument("--name", help="import/convert-pbf: nome del layer (default dal file)")
     sp.add_argument("--port", type=int)
     sp.add_argument("--no-auto", action="store_true",
                     help="non avviare l'auto-collect delle stazioni APRS")

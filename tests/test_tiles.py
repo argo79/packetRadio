@@ -89,6 +89,55 @@ class TestTileSources(unittest.TestCase):
         self.assertEqual([s.name for s in ls], ["Mia"])
         self.assertEqual(tiles.get_tile(cfg, "mia", 1, 0, 0), (b"z", "image/png"))
 
+    # --- mbtiles vettoriali (pbf) e convenzione Y -------------------------------
+    def test_mbtiles_pbf_content_type(self):
+        p = self.root / "vec.mbtiles"
+        _make_mbtiles(p, [(2, 1, 2, b"pbfdata")], fmt="pbf")
+        src = tiles.MBTilesSource("vec", p)
+        self.assertTrue(src.is_vector())
+        got = src.tile(2, 1, 1)          # XYZ y=1 -> TMS row 2
+        self.assertEqual(got, (b"pbfdata", "application/vnd.mapbox-vector-tile"))
+        self.assertTrue(src.info()["vector"])
+
+    def _make_geo_mbtiles(self, name, scheme):
+        """MBTiles con bounds Italia e UNA riga (nello schema indicato) al centro."""
+        p = self.root / name
+        w, s, e, n = 11.25, 36.6, 22.5, 47.04
+        z = 6
+        x, y = tiles.latlon_to_tile((s + n) / 2.0, (w + e) / 2.0, z)
+        row = y if scheme == "xyz" else (1 << z) - 1 - y
+        c = sqlite3.connect(p)
+        c.execute("CREATE TABLE metadata (name text, value text)")
+        c.execute("CREATE TABLE tiles (zoom_level integer, tile_column integer, "
+                  "tile_row integer, tile_data blob)")
+        c.executemany("INSERT INTO metadata VALUES (?,?)",
+                      [("format", "pbf"), ("bounds", f"{w},{s},{e},{n}"),
+                       ("minzoom", str(z)), ("maxzoom", str(z))])
+        c.execute("INSERT INTO tiles VALUES (?,?,?,?)", (z, x, row, b"TILE"))
+        c.commit()
+        c.close()
+        return p, x, y
+
+    def test_scheme_auto_xyz(self):
+        p, x, y = self._make_geo_mbtiles("xyz.mbtiles", "xyz")
+        src = tiles.MBTilesSource("xyz", p)
+        self.assertEqual(src.scheme(), "xyz")
+        self.assertEqual(src.tile(6, x, y), (b"TILE", "application/vnd.mapbox-vector-tile"))
+
+    def test_scheme_auto_tms(self):
+        p, x, y = self._make_geo_mbtiles("tms.mbtiles", "tms")
+        src = tiles.MBTilesSource("tms", p)
+        self.assertEqual(src.scheme(), "tms")
+        self.assertEqual(src.tile(6, x, y), (b"TILE", "application/vnd.mapbox-vector-tile"))
+
+    def test_scheme_override_esplicito(self):
+        p, x, y = self._make_geo_mbtiles("ovr.mbtiles", "tms")
+        src = tiles.MBTilesSource("ovr", p, y_scheme="xyz")
+        self.assertEqual(src.scheme(), "xyz")
+        self.assertIsNone(src.tile(6, x, y))      # con XYZ la riga non c'e'
+        src2 = tiles.MBTilesSource("ovr", p, y_scheme="tms")
+        self.assertIsNotNone(src2.tile(6, x, y))
+
 
 class TestBboxAndDownload(unittest.TestCase):
     def setUp(self):
@@ -162,3 +211,129 @@ class TestBboxAndDownload(unittest.TestCase):
             r = tiles.download(self.cfg, "12.15,45.61,12.20,45.62", "12", throttle=0)
         self.assertFalse(r["ok"])
         self.assertEqual(r["failed"], 1)
+
+
+class TestImportMap(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.maps = self.root / "maps"
+        self.maps.mkdir()
+        self.src = self.root / "src"
+        self.src.mkdir()
+        self.cfg = {"map_maps_dir": str(self.maps)}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_default_layer_name(self):
+        self.assertEqual(tiles.default_layer_name("/x/italy-261231.osm.pbf"), "italy-261231")
+        self.assertEqual(tiles.default_layer_name("adria.mbtiles"), "adria")
+
+    def test_import_mbtiles_copia(self):
+        f = self.src / "adria.mbtiles"
+        _make_mbtiles(f, [(1, 0, 0, b"x")])
+        r = tiles.import_map(self.cfg, f)
+        self.assertTrue(r["ok"], r["detail"])
+        self.assertEqual(Path(r["path"]), self.maps / "adria.mbtiles")
+        self.assertTrue((self.maps / "adria.mbtiles").is_file())
+        self.assertTrue(f.is_file())                     # originale intatto
+        r2 = tiles.import_map(self.cfg, f)               # gia' esistente
+        self.assertFalse(r2["ok"])
+        self.assertIn("esiste gia'", r2["detail"])
+        self.assertTrue(tiles.import_map(self.cfg, f, name="adria2")["ok"])
+
+    def test_import_cartella_xyz(self):
+        d = self.src / "OSMTiles"
+        (d / "06" / "30").mkdir(parents=True)
+        (d / "06" / "30" / "29.png").write_bytes(b"p")
+        r = tiles.import_map(self.cfg, d)
+        self.assertTrue(r["ok"], r["detail"])
+        self.assertEqual(Path(r["path"]), self.maps / "OSMTiles")
+        self.assertEqual(tiles.get_tile(self.cfg, "OSMTiles", 6, 30, 29), (b"p", "image/png"))
+
+    def test_import_cartella_non_tile(self):
+        d = self.src / "vuota"
+        d.mkdir()
+        r = tiles.import_map(self.cfg, d)
+        self.assertFalse(r["ok"])
+        self.assertIn("senza tile", r["detail"])
+
+    def test_import_formato_non_supportato(self):
+        f = self.src / "mappa.zip"
+        f.write_text("x")
+        r = tiles.import_map(self.cfg, f)
+        self.assertFalse(r["ok"])
+        self.assertIn("non supportato", r["detail"])
+
+    def test_import_pbf_delega_a_convert(self):
+        f = self.src / "italy.osm.pbf"
+        f.write_bytes(b"\x00\x00\x00\x0eOSMHeader")
+        with mock.patch.object(tiles, "convert_pbf",
+                               return_value={"ok": True, "detail": "convertito",
+                                             "path": "x.mbtiles", "name": "italy"}) as cv:
+            r = tiles.import_map(self.cfg, f)
+        self.assertTrue(r["ok"])
+        self.assertEqual(cv.call_args[0][1], f)
+        self.assertEqual(r["name"], "italy")
+
+
+class TestConvertPbf(unittest.TestCase):
+    FAKE_TM = """#!/usr/bin/env python3
+import sqlite3, sys
+argv = sys.argv[1:]
+out = argv[argv.index("--output") + 1]
+con = sqlite3.connect(out)
+con.execute("CREATE TABLE metadata (name text, value text)")
+con.execute("CREATE TABLE tiles (zoom_level integer, tile_column integer, "
+            "tile_row integer, tile_data blob)")
+con.execute("INSERT INTO metadata VALUES ('format','pbf')")
+con.commit(); con.close()
+print("fake tilemaker ok")
+"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.maps = self.root / "maps"
+        self.cfg = {"map_maps_dir": str(self.maps)}
+        self.pbf = self.root / "italy-261231.osm.pbf"
+        self.pbf.write_bytes(b"\x00\x00\x00\x0eOSMHeader" + b"\x00" * 100)
+        self.fake = self.root / "tilemaker"
+        self.fake.write_text(self.FAKE_TM)
+        self.fake.chmod(0o755)
+        self.assets = mock.patch.object(tiles, "tilemaker_assets",
+                                        return_value=("/x/config.json", "/x/process.lua"))
+        self.assets.start()
+
+    def tearDown(self):
+        self.assets.stop()
+        self.tmp.cleanup()
+
+    def test_convert_pbf_ok(self):
+        with mock.patch.object(tiles, "tilemaker_exe", return_value=str(self.fake)):
+            r = tiles.convert_pbf(self.cfg, self.pbf, store=True)
+        self.assertTrue(r["ok"], r["detail"])
+        out = self.maps / "italy-261231.mbtiles"
+        self.assertEqual(Path(r["path"]), out)
+        self.assertTrue(out.is_file())
+        self.assertEqual(r["name"], "italy-261231")
+        self.assertEqual(list(Path(tempfile.gettempdir()).glob("tilemaker-store-*")), [])
+
+    def test_convert_pbf_senza_tilemaker(self):
+        with mock.patch.object(tiles, "tilemaker_exe", return_value=None):
+            r = tiles.convert_pbf(self.cfg, self.pbf)
+        self.assertFalse(r["ok"])
+        self.assertIn("tilemaker non installato", r["detail"])
+
+    def test_convert_pbf_file_mancante(self):
+        with mock.patch.object(tiles, "tilemaker_exe", return_value=str(self.fake)):
+            r = tiles.convert_pbf(self.cfg, self.root / "nope.pbf")
+        self.assertFalse(r["ok"])
+        self.assertIn("non trovato", r["detail"])
+
+    def test_convert_pbf_nome_esplicito(self):
+        with mock.patch.object(tiles, "tilemaker_exe", return_value=str(self.fake)):
+            r = tiles.convert_pbf(self.cfg, self.pbf, name="italia")
+        self.assertTrue(r["ok"], r["detail"])
+        self.assertTrue((self.maps / "italia.mbtiles").is_file())

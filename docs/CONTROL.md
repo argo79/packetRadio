@@ -128,6 +128,8 @@ python3 -m packetradio gen
 | `packetradio map [--port N] [--no-auto]` | avvia la mappa web (Leaflet) con tile **offline** da `maps/`, filtri sorgente + **auto-collect** stazioni |
 | `packetradio map layers` | elenca i layer offline rilevati in `maps/` (cartelle XYZ e `*.mbtiles`) |
 | `packetradio map download --bbox "W,S,E,N" --zoom 8-12 --source topo\|osm [--out DIR]` | scarica i tile (OpenTopoMap/OSM) in `maps/<source>` per l'uso offline |
+| `packetradio map import <file.osm.pbf\|file.mbtiles\|cartella> [--name N]` | **importa/converte** una mappa utente in `maps/` (PBF → tilemaker, MBTiles/cartella → copia) |
+| `packetradio map convert-pbf <file.osm.pbf> [--name N]` | converte un **estratto OpenStreetMap PBF** in MBTiles **vettoriale** (tilemaker) |
 | `packetradio up <profilo>` | avvia un profilo (`aprs`,`packet2400`,`winlink`,`rns`,`packet`) |
 | `packetradio logs --all` | log aggregato di tutte le sorgenti con prefisso |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
@@ -376,6 +378,35 @@ packetradio gen --overwrite                               # applica (con backup)
 - **Mappe già presenti nel repo di lavoro** (copiate, non versionate): `maps/OSMTiles`
   (XYZ, zoom 0–18) e `maps/OSM-OpenCPN2-Adria.mbtiles` (nautica Adriatico, zoom 10–18,
   114k tile).
+
+## Mappe PBF OpenStreetMap → tile vettoriali + importa/conversione (v0.2.3)
+
+- **Perché serve una conversione**: un `*.osm.pbf` (estratto OSM, es. `italy-*.osm.pbf`
+  da Geofabrik) contiene **dati vettoriali grezzi**, non tile: Leaflet non può usarlo
+  direttamente. Va convertito in tile.
+- **Conversione**: `tilemaker` (binario singolo, nessun database) →
+  `maps/<nome>.mbtiles` **vettoriale** (`format: pbf`).
+  Installazione: `sudo apt install tilemaker` (Ubuntu/Debian; il pacchetto fornisce
+  `config-openmaptiles.json` + `process-openmaptiles.lua`, usati in automatico).
+  Comando: `packetradio map convert-pbf maps/italy-261231.osm.pbf --name italy`
+  (usa `--store` su disco per non saturare la RAM; log in
+  `~/.local/state/packetradio/tilemaker-<nome>.log`).
+- **Importa (formati utente)**: `packetradio map import <sorgente>` capisce da solo:
+  - `*.osm.pbf` / `*.pbf` → converte con tilemaker;
+  - `*.mbtiles` (raster **o** vettoriale) → copia in `maps/`;
+  - cartella con tile `{z}/{x}/{y}.png` → copia in `maps/<nome>/`.
+  **Pulsanti**: GUI → *RETE · dispositivi* → **IMPORTA MAPPA** (file) e **IMP. CARTELLA**;
+  TUI → INTERFACCE → **IMP MAPPA** (chiede il percorso). Al termine il layer è
+  disponibile subito (auto-scan di `maps/`).
+- **Tile vettoriali nel browser**: vendored `leaflet.vectorgrid.js`;
+  `L.vectorGrid.protobuf()` per i layer `format: pbf` con stile di default
+  (acqua/strade/edifici/confini…) e fallback generico; i layer raster restano
+  `L.tileLayer`. `Content-Type: application/vnd.mapbox-vector-tile`.
+- **Convenzione Y**: `MBTilesSource` supporta `tms` (spec) e `xyz` (tilemaker), con
+  **auto-rilevamento** dai `bounds` del file e override per layer
+  (`map_layers: [{"name": ..., "type": "mbtiles", "path": ..., "y_scheme": "xyz"}]`).
+- **Endpoint tile**: `/tiles/<layer>/<z>/<x>/<y>.(png|jpg|webp|pbf|mvt)`; `/meta.json`
+  indica `vector: true` e l'URL `.pbf` per i layer vettoriali.
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

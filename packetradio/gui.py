@@ -858,6 +858,43 @@ def main() -> int:
     nbtn("AGGIUNGI DISP", _add_device, T.ORANGE)
     nbtn("APRI WEB", _open_web)
 
+    # --- IMPORTA / CONVERTI MAPPE (PBF → tilemaker, MBTiles, cartelle XYZ) ---
+    def _do_import_map(path: str) -> str:
+        from .core import tiles
+        from .core.config import STATE_DIR
+
+        def _pg(msg) -> None:
+            try:
+                root.after(0, log, str(msg))
+            except Exception:  # noqa: BLE001
+                pass
+
+        logp = STATE_DIR / f"tilemaker-{tiles.default_layer_name(path)}.log"
+        res = tiles.import_map(cfg, path, log_path=logp, progress=_pg)
+        if not res.get("ok"):
+            return "FAIL " + str(res.get("detail"))
+        nm = res.get("name") or tiles.default_layer_name(res.get("path", ""))
+        return (f"OK {res.get('detail')} | layer '{nm}': ricarica la mappa "
+                f"(default: packetradio config set map_default_layer {nm})")
+
+    def _import_map_file():
+        from tkinter import filedialog
+        p = filedialog.askopenfilename(
+            title="Importa mappa (OSM PBF o MBTiles)",
+            filetypes=[("Mappa OSM PBF", "*.osm.pbf *.pbf"), ("MBTiles", "*.mbtiles"),
+                       ("Tutti i file", "*")])
+        if p:
+            act(_do_import_map, p)
+
+    def _import_map_dir():
+        from tkinter import filedialog
+        d = filedialog.askdirectory(title="Importa cartella di tile {z}/{x}/{y}.png")
+        if d:
+            act(_do_import_map, d)
+
+    nbtn("IMP. CARTELLA", _import_map_dir, T.ORANGE)
+    nbtn("IMPORTA MAPPA", _import_map_file, T.ORANGE)
+
     # ================= MONITOR =================
     mf = frames["MONITOR"]
     mbar = tk.Frame(mf, bg=T.BG)

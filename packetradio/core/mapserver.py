@@ -15,9 +15,10 @@ from urllib.parse import unquote
 from . import positions, tiles
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
-_TILE_RE = re.compile(r"^/tiles/([^/]+)/(\d+)/(\d+)/(\d+)\.(png|jpg|jpeg|webp)$")
+_TILE_RE = re.compile(r"^/tiles/([^/]+)/(\d+)/(\d+)/(\d+)\.(png|jpg|jpeg|webp|pbf|mvt)$")
 _STATIC_OK = {"leaflet.js": "application/javascript; charset=utf-8",
-              "leaflet.css": "text/css; charset=utf-8"}
+              "leaflet.css": "text/css; charset=utf-8",
+              "leaflet.vectorgrid.js": "application/javascript; charset=utf-8"}
 _STATIC_CACHE: dict = {}
 
 HTML = """<!doctype html>
@@ -25,6 +26,7 @@ HTML = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/leaflet.css"/>
 <script src="/leaflet.js"></script>
+<script src="/leaflet.vectorgrid.js"></script>
 <style>
 html,body,#m{height:100%;margin:0;background:#050505}
 #panel{position:absolute;z-index:1000;top:8px;left:8px;max-height:calc(100% - 24px);overflow:auto;
@@ -45,16 +47,62 @@ html,body,#m{height:100%;margin:0;background:#050505}
 var COLORS={direwolf:'#00ff9c',RF:'#00ff9c',LoRa:'#22d3ee',iGate:'#ff7a00',APRS:'#38bdf8'};
 function colorOf(s){return COLORS[s]||'#38bdf8'}
 var map=L.map('m').setView([41.9,12.5],6);
+var VSTYLE={
+ water:{fill:true,fillColor:'#22d3ee',fillOpacity:0.35,color:'#22d3ee',weight:0.5},
+ ocean:{fill:true,fillColor:'#062a3a',fillOpacity:0.5,color:'#062a3a',weight:0},
+ waterway:{color:'#22d3ee',weight:1.2},
+ waterway_detail:{color:'#22d3ee',weight:1},
+ landcover:{fill:true,fillColor:'#123014',fillOpacity:0.5,color:'#123014',weight:0},
+ landuse:{fill:true,fillColor:'#0b1a10',fillOpacity:0.4,color:'#0b1a10',weight:0},
+ urban_areas:{fill:true,fillColor:'#123014',fillOpacity:0.25,color:'#123014',weight:0},
+ park:{fill:true,fillColor:'#1f5f3a',fillOpacity:0.4,color:'#1f5f3a',weight:0},
+ building:{fill:true,fillColor:'#ff7a00',fillOpacity:0.25,color:'#ff7a00',weight:0.5},
+ transportation:{color:'#00ff9c',weight:1.2},
+ transportation_name:{color:'#7bd6a8',weight:0},
+ transportation_name_mid:{color:'#7bd6a8',weight:0},
+ transportation_name_detail:{color:'#7bd6a8',weight:0},
+ boundary:{color:'#37503a',weight:0.8},
+ place:{color:'#00ff9c',weight:0},
+ aeroway:{color:'#ff7a00',weight:1},
+ aerodrome_label:{color:'#ff7a00',weight:0},
+ mountain_peak:{color:'#ff7a00',weight:0},
+ poi:{color:'#ff7a00',weight:0},
+ poi_detail:{color:'#ff7a00',weight:0},
+ housenumber:{color:'#37503a',weight:0},
+ water_name:{color:'#22d3ee',weight:0},
+ water_name_detail:{color:'#22d3ee',weight:0},
+ glacier:{fill:true,fillColor:'#bfe9ff',fillOpacity:0.4,color:'#bfe9ff',weight:0},
+ ice_shelf:{fill:true,fillColor:'#bfe9ff',fillOpacity:0.4,color:'#bfe9ff',weight:0}
+};
+function vstyleGeneric(props,zoom){
+ var w=Math.max(0.4,Math.min(2.5,(zoom||10)-8));
+ return {color:'#00ff9c',weight:w,opacity:0.7,fillColor:'#123014',fillOpacity:0.15};
+}
+function vectorStyles(){
+ var o={};
+ for(var k in VSTYLE)o[k]=VSTYLE[k];
+ try{
+  return new Proxy(o,{get:function(t,k){
+   if(typeof k==='string'){return (k in t)?t[k]:vstyleGeneric;}
+   return t[k];}});
+ }catch(e){return o;}
+}
 var baseCtl=null,baseSig='',baseLayers={};
 function setBaseLayers(info){
  var off=(info.layers||[]).filter(function(l){return l.available;});
  var sig=JSON.stringify([info.default_layer,info.online_fallback,info.topomap,
-   off.map(function(l){return l.url;})]);
+   off.map(function(l){return [l.url,l.vector?1:0];})]);
  if(sig===baseSig)return;
  baseSig=sig;
  baseLayers={};var pick=null;
  off.forEach(function(l){
-  var ly=L.tileLayer(l.url,{maxZoom:19,attribution:l.description||l.name});
+  var ly;
+  if(l.vector&&L.vectorGrid){
+   ly=L.vectorGrid.protobuf(l.url,{vectorTileLayerStyles:vectorStyles(),
+    interactive:false,maxZoom:19,attribution:l.description||l.name});
+  }else{
+   ly=L.tileLayer(l.url,{maxZoom:19,attribution:l.description||l.name});
+  }
   baseLayers['OFF \\u00b7 '+l.name]=ly;
   if(!pick||(info.default_layer&&l.name===info.default_layer))pick=ly;
  });
@@ -150,11 +198,14 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):  # silenzia i log HTTP
         pass
 
-    def _send(self, body: bytes, ctype: str, status: int = 200, cache: str = "no-store"):
+    def _send(self, body: bytes, ctype: str, status: int = 200, cache: str = "no-store",
+              headers: dict | None = None):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         try:
             self.wfile.write(body)
@@ -188,7 +239,10 @@ class _Handler(BaseHTTPRequestHandler):
         if not got:
             return self._send(b"", "image/png", 404, cache="max-age=60")
         body, ctype = got
-        return self._send(body, ctype, 200, cache="max-age=86400")
+        headers = {}
+        if body[:2] == b"\x1f\x8b":      # tile vettoriale gzip (tilemaker): il browser lo decomprime
+            headers["Content-Encoding"] = "gzip"
+        return self._send(body, ctype, 200, cache="max-age=86400", headers=headers)
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
@@ -198,7 +252,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path.startswith("/meta.json"):
             return self._send(json.dumps(meta_payload(self.cfg)).encode(),
                               "application/json")
-        if path in ("/leaflet.js", "/leaflet.css"):
+        if path.lstrip("/") in _STATIC_OK:
             return self._static(path.lstrip("/"))
         if path.startswith("/tiles/"):
             return self._tile(path)

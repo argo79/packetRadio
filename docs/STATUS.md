@@ -36,6 +36,10 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   **Leaflet locale** (`packetradio/static`, niente CDN), endpoint `/tiles/<layer>/<z>/<x>/<y>.png` +
   selettore strati (offline / OSM online / **OpenTopoMap**), `map layers` e `map download`
   (`--bbox --zoom --source topo|osm`), auto-scan di `maps/` (gitignored: mappe utente copiate li').
+- **Mappe PBF (OpenStreetMap)**: `tilemaker` -> MBTiles **vettoriale** (`maps/<nome>.mbtiles`, `format=pbf`);
+  `tiles.import_map()` riconosce `.osm.pbf` (converte), `.mbtiles` e cartelle XYZ (copia);
+  CLI `map import|convert-pbf` + pulsanti **IMPORTA MAPPA / IMP. CARTELLA** (GUI) e **IMP MAPPA** (TUI);
+  `Leaflet.VectorGrid` vendored per i layer vettoriali (stile di default) + auto-rilevamento `y_scheme` tms/xyz.
 
 ## Da fare (prossimo)
 1. Wizard guidato primo avvio (dati + scelta periferica).
@@ -47,7 +51,7 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
 ## Test / smoke
 ```
 python3 -m compileall -q packetradio
-python3 -m unittest discover -s tests          # 56 test
+python3 -m unittest discover -s tests          # 72 test
  timeout 6 python3 -m packetradio gui           # rc 124 = ok
 timeout 8 script -qc 'packetradio-tui' /dev/null  # nessun Traceback
 ```

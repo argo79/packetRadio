@@ -208,6 +208,7 @@ def main() -> int:
                         yield Button("SCAN RETE", id="net-scan")
                         yield Button("NET", id="net-probe")
                         yield Button("MAPPA", id="map-open")
+                        yield Button("IMP MAPPA", id="map-import")
                     yield Static(i18n.t("grp.test"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("RILEVA", id="periph")
@@ -536,6 +537,24 @@ def main() -> int:
                 ) or "nessun dispositivo configurato"
             self._bg(work, "#periphst")
 
+        def _map_import_do(self, path: str) -> None:
+            if not path:
+                return
+
+            def work() -> str:
+                from .core import tiles
+                from .core.config import STATE_DIR
+                if str(path).lower().endswith(".pbf") and not tiles.tilemaker_exe():
+                    return "IMP FAIL: tilemaker non installato (sudo apt install tilemaker)"
+                logp = STATE_DIR / f"tilemaker-{tiles.default_layer_name(path)}.log"
+                res = tiles.import_map(self.cfg, path, log_path=logp)
+                if not res.get("ok"):
+                    return "IMP FAIL " + str(res.get("detail"))
+                nm = res.get("name") or tiles.default_layer_name(res.get("path", ""))
+                return (f"IMP OK {res.get('detail')} | layer '{nm}' "
+                        f"(default: packetradio config set map_default_layer {nm})")
+            self._bg(work, "#periphst")
+
         def _apply_availability(self) -> None:
             try:
                 from .core import availability
@@ -806,6 +825,9 @@ def main() -> int:
                     r = mapserver.open_map(self.cfg)
                     return ("OK " if r["ok"] else "FAIL ") + r["detail"]
                 self._bg(_work, "#periphst")
+            elif bid == "map-import":
+                self._ask("Importa mappa: file .osm.pbf / .mbtiles o cartella di tile",
+                          lambda p: self._map_import_do(p))
             elif bid == "rns-status":
                 self._rns_status()
             elif bid == "app-nomadnet":

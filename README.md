@@ -49,6 +49,17 @@ python3 -m packetradio winlink ics213 --to RMCALL --msg "testo" --send   # form 
 cartelle di tile `{z}/{x}/{y}.png` e file `*.mbtiles` diventano strati selezionabili;
 Leaflet è servito in locale, quindi la mappa funziona senza internet. `map download` scarica
 i tile (OpenTopoMap/OSM) direttamente in `maps/`.
+
+**Mappe PBF (OpenStreetMap)**: un `*.osm.pbf` (es. estratto Geofabrik) si converte in tile
+vettoriali con **tilemaker** (`sudo apt install tilemaker`):
+
+```bash
+python3 -m packetradio map import italy-261231.osm.pbf --name italy   # PBF -> maps/italy.mbtiles (vettoriale)
+python3 -m packetradio map import altra-mappa.mbtiles                 # MBTiles -> copia in maps/
+python3 -m packetradio map import ~/tiles/XYZ                         # cartella tile -> copia in maps/
+```
+In GUI: **IMPORTA MAPPA** / **IMP. CARTELLA** (tab RETE); in TUI: **IMP MAPPA**. I layer
+vettoriali (`format=pbf`) vengono disegnati con Leaflet.VectorGrid, i raster con Leaflet.
 Dettagli: [`docs/CONTROL.md`](docs/CONTROL.md).
 
 ## Note

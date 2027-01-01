@@ -12,7 +12,9 @@ from __future__ import annotations
 import math
 import os
 import re
+import shutil
 import sqlite3
+import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
@@ -67,6 +69,7 @@ class TileSource:
 
     def info(self) -> dict:
         return {"name": self.name, "type": self.kind, "path": str(self.path),
+                "model": "raster",
                 "available": bool(self.exists())}
 
 
@@ -116,13 +119,20 @@ class DirSource(TileSource):
 
 
 class MBTilesSource(TileSource):
-    """File ``.mbtiles`` (SQLite). La tabella ``tiles`` e' in **TMS** → flip Y."""
+    """File ``.mbtiles`` (SQLite): tile **raster** (png/jpg) o **vettoriali** (pbf).
+
+    La tabella ``tiles`` è in convenzione **TMS** (spec MBTiles) → flip Y; alcuni
+    generatori (es. tilemaker) scrivono invece in **XYZ**: ``y_scheme`` = ``tms`` |
+    ``xyz`` | ``auto`` (default: rilevato dal ``bounds`` del file).
+    """
 
     kind = "mbtiles"
 
-    def __init__(self, name: str, path: Path):
+    def __init__(self, name: str, path: Path, y_scheme: str = "auto"):
         super().__init__(name, path)
         self._md = None
+        self._detected = None
+        self.y_scheme = str(y_scheme or "auto").lower()
 
     def _con(self):
         return sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=2.0)
@@ -148,22 +158,60 @@ class MBTilesSource(TileSource):
                 pass
         return self._md
 
+    def format(self) -> str:
+        return str(self.metadata().get("format") or "png").lower()
+
+    def is_vector(self) -> bool:
+        return self.format() in ("pbf", "mvt")
+
     def content_type(self) -> str:
-        fmt = str(self.metadata().get("format") or "png").lower()
+        fmt = self.format()
+        if fmt in ("pbf", "mvt"):
+            return "application/vnd.mapbox-vector-tile"
         if fmt in ("jpg", "jpeg"):
             return "image/jpeg"
         if fmt == "webp":
             return "image/webp"
         return "image/png"
 
+    def scheme(self) -> str:
+        """'tms' (spec) o 'xyz': override esplicito oppure rilevato dai dati."""
+        if self.y_scheme in ("tms", "xyz"):
+            return self.y_scheme
+        if self._detected is None:
+            self._detected = self._detect_scheme()
+        return self._detected
+
+    def _detect_scheme(self) -> str:
+        """Prova col centro dei `bounds`: la riga che esiste indica la convenzione."""
+        md = self.metadata()
+        try:
+            zmin = int(md.get("minzoom") or 0)
+            zmax = int(md.get("maxzoom") or zmin)
+            w, s, e, n = [float(x) for x in str(md.get("bounds", "")).split(",")]
+        except (TypeError, ValueError):
+            return "tms"
+        z = min(max(max(zmin, 4), zmin), zmax)
+        x, y = latlon_to_tile((s + n) / 2.0, (w + e) / 2.0, z)
+        try:
+            with closing(self._con()) as c:
+                rows = {int(r[0]) for r in c.execute(
+                    "SELECT tile_row FROM tiles WHERE zoom_level=? AND tile_column=?", (z, x))}
+        except sqlite3.Error:
+            return "tms"
+        tms = (1 << z) - 1 - y
+        if y in rows and tms not in rows:
+            return "xyz"
+        return "tms"
+
     def tile(self, z: int, x: int, y: int):
         z, x, y = int(z), int(x), int(y)
-        tms_row = (1 << z) - 1 - y          # TMS (MBTiles) -> XYZ (Leaflet)
+        row_idx = y if self.scheme() == "xyz" else ((1 << z) - 1 - y)
         try:
             with closing(self._con()) as c:
                 row = c.execute(
                     "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? "
-                    "AND tile_row=?", (z, x, tms_row)).fetchone()
+                    "AND tile_row=?", (z, x, row_idx)).fetchone()
         except sqlite3.Error:
             return None
         if not row or row[0] is None:
@@ -174,19 +222,22 @@ class MBTilesSource(TileSource):
         d = super().info()
         md = self.metadata()
         d["format"] = md.get("format")
+        d["vector"] = self.is_vector()
+        d["y_scheme"] = self.scheme()
         d["bounds"] = md.get("bounds")
         d["description"] = md.get("description") or md.get("name")
         return d
 
 
+
 # ---------------------------------------------------------------- layer discovery
 
-def make_source(name: str, kind: str, path: Path):
+def make_source(name: str, kind: str, path: Path, y_scheme: str = "auto"):
     """Crea la sorgente giusta per ``kind`` (``dir`` / ``mbtiles`` / ``auto``)."""
     kind = str(kind or "auto").lower()
     p = Path(path)
     if kind == "mbtiles" or (kind == "auto" and p.suffix.lower() == ".mbtiles"):
-        return MBTilesSource(name, p)
+        return MBTilesSource(name, p, y_scheme=y_scheme)
     if kind in ("dir", "auto"):
         return DirSource(name, p)
     return None
@@ -212,7 +263,8 @@ def layers(cfg: dict | None = None) -> list:
             path = Path(os.path.expanduser(raw))
             if not path.is_absolute():
                 path = maps_dir(cfg) / path
-            src = make_source(str(e.get("name") or path.stem), str(e.get("type") or "auto"), path)
+            src = make_source(str(e.get("name") or path.stem), str(e.get("type") or "auto"), path,
+                              y_scheme=str(e.get("y_scheme") or "auto"))
             if src is not None:
                 out.append(src)
         return out
@@ -256,7 +308,9 @@ def layers_info(cfg: dict) -> list:
             info = src.info()
         except Exception:  # noqa: BLE001
             info = {"name": src.name, "type": src.kind, "available": False}
-        info["url"] = "/tiles/" + src.name + "/{z}/{x}/{y}.png"
+        info.setdefault("vector", False)
+        ext = "pbf" if info.get("vector") else "png"
+        info["url"] = "/tiles/" + src.name + "/{z}/{x}/{y}." + ext
         out.append(info)
     return out
 
@@ -399,3 +453,148 @@ def download(cfg: dict, bbox_text: str, zooms_text: str = "8-12", source: str = 
         detail += " | " + NOTE[src]
     return {"ok": (fail == 0 or dl > 0), "dir": str(dest), "downloaded": dl,
             "skipped": skip, "failed": fail, "total": len(jobs), "detail": detail}
+
+
+# --------------------------------------------------- import / conversione mappe utente
+
+TILEMAKER_ASSETS = (
+    ("/usr/share/doc/tilemaker/examples/config-openmaptiles.json",
+     "/usr/share/doc/tilemaker/examples/process-openmaptiles.lua"),
+    ("/usr/share/tilemaker/resources/config-openmaptiles.json",
+     "/usr/share/tilemaker/resources/process-openmaptiles.lua"),
+    ("/usr/local/share/tilemaker/resources/config-openmaptiles.json",
+     "/usr/local/share/tilemaker/resources/process-openmaptiles.lua"),
+)
+
+
+def tilemaker_exe():
+    """Percorso di ``tilemaker`` (PATH o ~/.local/bin) oppure None."""
+    e = shutil.which("tilemaker")
+    if e:
+        return e
+    local = Path.home() / ".local" / "bin" / "tilemaker"
+    return str(local) if local.is_file() and os.access(local, os.X_OK) else None
+
+
+def tilemaker_assets(config=None, process=None):
+    """(config.json, process.lua) del profilo OpenMapTiles per tilemaker, o (None, None)."""
+    if config and process:
+        return str(config), str(process)
+    for c, p in TILEMAKER_ASSETS:
+        if Path(c).is_file() and Path(p).is_file():
+            return (str(config) if config else c), (str(process) if process else p)
+    return None, None
+
+
+def default_layer_name(path) -> str:
+    """Nome layer dall'input: ``italy-261231.osm.pbf`` → ``italy-261231``."""
+    n = Path(path).name
+    low = n.lower()
+    for suf in (".osm.pbf", ".pbf", ".mbtiles"):
+        if low.endswith(suf):
+            return n[: -len(suf)]
+    return Path(path).stem
+
+
+def convert_pbf(cfg: dict, pbf_path, name: str | None = None, config=None, process=None,
+                store: bool = True, threads: int | None = None, timeout: float | None = None,
+                progress=None, log_path=None) -> dict:
+    """Converte un ``.osm.pbf`` in ``maps/<name>.mbtiles`` **vettoriale** con tilemaker.
+
+    ``store=True`` usa ``--store`` su disco (poca RAM, utile per estrazioni grandi);
+    ``log_path`` scrive l'output di tilemaker su file (per conversioni lunghe).
+    """
+    import subprocess
+    src = Path(os.path.expanduser(str(pbf_path)))
+    if not src.is_file():
+        return {"ok": False, "detail": f"file non trovato: {src}"}
+    if src.suffix.lower() != ".pbf":
+        return {"ok": False, "detail": f"non e' un .pbf: {src.name}"}
+    exe = tilemaker_exe()
+    if not exe:
+        return {"ok": False, "detail": "tilemaker non installato — esegui: "
+                                       "sudo apt install tilemaker"}
+    cpath, ppath = tilemaker_assets(config, process)
+    if not cpath or not ppath:
+        return {"ok": False, "detail": "config/process tilemaker non trovati: serve "
+                                       "config-openmaptiles.json + process-openmaptiles.lua"}
+    dest_dir = maps_dir(cfg)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    out = dest_dir / f"{name or default_layer_name(src)}.mbtiles"
+    args = [exe, "--input", str(src), "--output", str(out),
+            "--config", str(cpath), "--process", str(ppath)]
+    if threads:
+        args += ["--threads", str(int(threads))]
+    tmp_store = None
+    if store:
+        tmp_store = Path(tempfile.gettempdir()) / f"tilemaker-store-{os.getpid()}-{int(time.time())}"
+        args += ["--store", str(tmp_store)]
+    if callable(progress):
+        progress(f"tilemaker: {src.name} -> {out} (store su disco: {'si' if store else 'no'})"
+                 + (f" | log: {log_path}" if log_path else ""))
+    rc, txt = 1, ""
+    try:
+        if log_path:
+            lp = Path(log_path)
+            lp.parent.mkdir(parents=True, exist_ok=True)
+            with open(lp, "wb") as lf:
+                rc = subprocess.run(args, stdout=lf, stderr=subprocess.STDOUT,
+                                    timeout=timeout).returncode
+        else:
+            p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+            rc, txt = p.returncode, ((p.stderr or "") + (p.stdout or ""))
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "detail": f"tilemaker: timeout ({timeout}s)"}
+    except OSError as e:
+        return {"ok": False, "detail": f"tilemaker: {e}"}
+    finally:
+        if tmp_store:
+            shutil.rmtree(tmp_store, ignore_errors=True)
+    if rc != 0 or not out.is_file():
+        tail = (txt or "").strip()[-300:]
+        return {"ok": False, "detail": f"tilemaker rc={rc}: {tail}".strip()}
+    mb = out.stat().st_size / 1e6
+    return {"ok": True, "path": str(out), "name": out.stem, "kind": "mbtiles",
+            "detail": f"MBTiles vettoriale creato: {out} ({mb:.0f} MB)"}
+
+
+def import_map(cfg: dict, src_path, name: str | None = None, progress=None,
+               log_path=None) -> dict:
+    """Importa una mappa utente in ``maps/``.
+
+    - ``*.osm.pbf`` / ``*.pbf`` → ``convert_pbf`` (tilemaker → MBTiles vettoriale);
+    - ``*.mbtiles`` (raster o vettoriale) → copia in ``maps/``;
+    - cartella con tile ``{z}/{x}/{y}.png`` → copia in ``maps/<nome>/``.
+    """
+    src = Path(os.path.expanduser(str(src_path)))
+    if not src.exists():
+        return {"ok": False, "detail": f"non trovato: {src}"}
+    dest_dir = maps_dir(cfg)
+    low = src.name.lower()
+    if src.is_file() and low.endswith(".mbtiles"):
+        nm = name or src.stem
+        dest = dest_dir / f"{nm}.mbtiles"
+        if dest.exists() and dest.resolve() != src.resolve():
+            return {"ok": False, "detail": f"esiste gia': {dest} (usa un altro nome)"}
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        if dest.resolve() != src.resolve():
+            shutil.copy2(src, dest)
+        return {"ok": True, "kind": "mbtiles", "path": str(dest), "name": nm,
+                "detail": f"mappa importata: {dest}"}
+    if src.is_file() and low.endswith(".pbf"):
+        return convert_pbf(cfg, src, name=name or default_layer_name(src),
+                           progress=progress, log_path=log_path)
+    if src.is_dir():
+        if not _is_xyz_dir(src):
+            return {"ok": False, "detail": "cartella senza tile {z}/{x}/{y}.png"}
+        nm = name or src.name
+        dest = dest_dir / nm
+        if dest.exists() and dest.resolve() != src.resolve():
+            return {"ok": False, "detail": f"esiste gia': {dest} (usa un altro nome)"}
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        if dest.resolve() != src.resolve():
+            shutil.copytree(src, dest)
+        return {"ok": True, "kind": "dir", "path": str(dest), "name": nm,
+                "detail": f"mappa importata: {dest}"}
+    return {"ok": False, "detail": f"formato non supportato: {src.name} "
+                                   "(usa .osm.pbf, .mbtiles o una cartella di tile)"}

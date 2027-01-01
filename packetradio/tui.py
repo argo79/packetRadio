@@ -275,7 +275,9 @@ def main() -> int:
                         yield Button("DW", id="src-direwolf")
                         yield Button("PAT", id="src-pat")
                         yield Button("RNS", id="src-rnsd")
+                        yield Button("STAZ", id="staz-refresh")
                         yield Static(i18n.t("hint.select_line") + " · m mouse", id="monhint", markup=False)
+                    yield Static("", id="stazst", markup=False)
                 with TabPane(i18n.t("tabs.config"), id="config"):
                     with VerticalScroll():
                         yield Static("", id="cfgview", markup=False)
@@ -570,6 +572,18 @@ def main() -> int:
                 except Exception:  # noqa: BLE001
                     pass
 
+        def _staz(self) -> None:
+            def work() -> str:
+                from .core import aprs_ingest
+                st = aprs_ingest.collect(self.cfg, kiss_seconds=1.0)
+                if not st:
+                    return "nessuna stazione APRS ricevuta"
+                lines = [f"{s['call']:<10} {s['lat']:.4f},{s['lon']:.4f} "
+                         f"[{s.get('source', '')}] {str(s.get('comment', ''))[:30]}"
+                         for s in st.values()]
+                return f"{len(st)} stazioni APRS:\n" + "\n".join(lines[:40])
+            self._bg(work, "#stazst")
+
         def _rns_status(self) -> None:
             def work() -> str:
                 from .core import network, reticulum as rnsx, status as st
@@ -693,6 +707,8 @@ def main() -> int:
                     pass
                 self._apply_availability()
                 self.notify(f"interfaccia {kind}: {'ON' if not cur else 'OFF'}")
+            elif bid == "staz-refresh":
+                self._staz()
             elif bid == "rns-status":
                 self._rns_status()
             elif bid == "app-nomadnet":

@@ -699,8 +699,17 @@ def main() -> int:
         webbrowser.open(f"http://{host}:{port}/")
         log(f"web: http://{host}:{port}/")
 
+    def _staz_collect() -> str:
+        from .core import aprs_ingest
+        st = aprs_ingest.collect(cfg, kiss_seconds=1.0)
+        if not st:
+            return "nessuna stazione APRS ricevuta"
+        return "; ".join(f"{s['call']} {s['lat']:.4f},{s['lon']:.4f} [{s.get('source', '')}]"
+                         for s in st.values())
+
     nbtn("SCAN RETE", lambda: act(_net_scan))
     nbtn("NET", lambda: act(_net_probe))
+    nbtn("STAZIONI", lambda: act(_staz_collect))
     nbtn("AGGIUNGI DISP", _add_device, T.ORANGE)
     nbtn("APRI WEB", _open_web)
 

@@ -710,6 +710,13 @@ def main() -> int:
     nbtn("SCAN RETE", lambda: act(_net_scan))
     nbtn("NET", lambda: act(_net_probe))
     nbtn("STAZIONI", lambda: act(_staz_collect))
+
+    def _open_map() -> str:
+        from .core import mapserver
+        r = mapserver.open_map(cfg)
+        return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+
+    nbtn("MAPPA", lambda: act(_open_map))
     nbtn("AGGIUNGI DISP", _add_device, T.ORANGE)
     nbtn("APRI WEB", _open_web)
 

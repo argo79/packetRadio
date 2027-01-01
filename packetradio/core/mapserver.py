@@ -81,3 +81,23 @@ class _Handler(BaseHTTPRequestHandler):
 def serve(cfg: dict, port: int = 8088):
     _Handler.cfg = cfg
     return ThreadingHTTPServer(("127.0.0.1", int(port)), _Handler)
+
+
+def open_map(cfg: dict, port: int | None = None, open_browser: bool = True) -> dict:
+    """Avvia il mapserver (in background) e apre il browser sulla mappa."""
+    import threading
+    import webbrowser
+    port = int(port or cfg.get("map_port") or 8088)
+    url = f"http://127.0.0.1:{port}/"
+    try:
+        srv = serve(cfg, port)
+    except OSError:
+        srv = None
+    if srv is not None:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if open_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:  # noqa: BLE001
+            pass
+    return {"ok": True, "detail": f"mappa su {url}"}

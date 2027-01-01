@@ -207,6 +207,7 @@ def main() -> int:
                     with Horizontal(classes="row"):
                         yield Button("SCAN RETE", id="net-scan")
                         yield Button("NET", id="net-probe")
+                        yield Button("MAPPA", id="map-open")
                     yield Static(i18n.t("grp.test"), classes="grp")
                     with Horizontal(classes="row"):
                         yield Button("RILEVA", id="periph")
@@ -709,6 +710,12 @@ def main() -> int:
                 self.notify(f"interfaccia {kind}: {'ON' if not cur else 'OFF'}")
             elif bid == "staz-refresh":
                 self._staz()
+            elif bid == "map-open":
+                def _work() -> str:
+                    from .core import mapserver
+                    r = mapserver.open_map(self.cfg)
+                    return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+                self._bg(_work, "#periphst")
             elif bid == "rns-status":
                 self._rns_status()
             elif bid == "app-nomadnet":

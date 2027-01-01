@@ -78,7 +78,8 @@ def actions(cfg: dict) -> dict:
     res: dict = {}
 
     def put(k, avail, reason="", active=False):
-        res[k] = {"available": bool(avail), "active": bool(active),
+        st = "active" if active else ("ready" if avail else "absent")
+        res[k] = {"available": bool(avail), "active": bool(active), "state": st,
                   "reason": "" if avail else reason}
 
     # --- Direwolf (scheda audio) ---
@@ -114,7 +115,38 @@ def actions(cfg: dict) -> dict:
     put("tncattach", dw, "richiede Direwolf attivo (KISS)")
     put("rnsd", dw or h["rnode"], "serve KISS (Direwolf/RNode)")
     put("gpsd", h["gps"], "nessun GPS")
+    put("yaac", True)
+    # sotto-tool APRS: sbloccati quando Direwolf e' attivo (APRS 1200)
+    ap = cfg.get("aprs", {})
+    for k, flag in (("igate", ap.get("enabled")), ("beacon_rf", ap.get("beacon_rf")),
+                    ("digipeat", ap.get("digipeat"))):
+        put(k, dw, "richiede Direwolf attivo", active=bool(dw and flag))
     return res
+
+
+def enumerate_ifaces(cfg: dict) -> dict:
+    """Istanze di interfaccia rilevate (multi-interfaccia) con flag `active`."""
+    from . import gps as _gps, rnode as _rnode
+    h = hw()
+    ic = cfg.get("interfaces", {}) if isinstance(cfg, dict) else {}
+
+    def _active(key, i=0):
+        lst = ic.get(key)
+        if isinstance(lst, list) and i < len(lst) and isinstance(lst[i], dict):
+            return bool(lst[i].get("active", True))
+        return True
+
+    out = {"audio": [], "rnode": [], "gps": [], "sdr": []}
+    if h["audio"]:
+        out["audio"].append({"id": 0, "dev": cfg.get("audio", {}).get("device"),
+                             "active": _active("audio")})
+    if h["rnode"]:
+        out["rnode"].append({"id": 0, "dev": _rnode.find_port(), "active": _active("rnode")})
+    if h["gps"]:
+        out["gps"].append({"id": 0, "dev": _gps.gps_tty(), "active": _active("gps")})
+    if h["sdr"]:
+        out["sdr"].append({"id": 0, "dev": "sdr0", "active": _active("sdr")})
+    return out
 
 
 def _running_x(name: str) -> bool:

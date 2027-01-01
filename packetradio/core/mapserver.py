@@ -91,17 +91,20 @@ var baseCtl=null,baseSig='',baseLayers={};
 function setBaseLayers(info){
  var off=(info.layers||[]).filter(function(l){return l.available;});
  var sig=JSON.stringify([info.default_layer,info.online_fallback,info.topomap,
-   off.map(function(l){return [l.url,l.vector?1:0];})]);
+   off.map(function(l){return [l.url,l.vector?1:0,l.maxzoom||19,l.minzoom||0];})]);
  if(sig===baseSig)return;
  baseSig=sig;
  baseLayers={};var pick=null;
  off.forEach(function(l){
   var ly;
+  var nz={maxZoom:19,maxNativeZoom:l.maxzoom||19,minNativeZoom:l.minzoom||0,
+          attribution:l.description||l.name};
   if(l.vector&&L.vectorGrid){
    ly=L.vectorGrid.protobuf(l.url,{vectorTileLayerStyles:vectorStyles(),
-    interactive:false,maxZoom:19,attribution:l.description||l.name});
+    interactive:false,maxZoom:nz.maxZoom,maxNativeZoom:nz.maxNativeZoom,
+    minNativeZoom:nz.minNativeZoom,attribution:nz.attribution});
   }else{
-   ly=L.tileLayer(l.url,{maxZoom:19,attribution:l.description||l.name});
+   ly=L.tileLayer(l.url,nz);
   }
   baseLayers['OFF \\u00b7 '+l.name]=ly;
   if(!pick||(info.default_layer&&l.name===info.default_layer))pick=ly;

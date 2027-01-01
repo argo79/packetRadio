@@ -225,6 +225,11 @@ class MBTilesSource(TileSource):
         d["vector"] = self.is_vector()
         d["y_scheme"] = self.scheme()
         d["bounds"] = md.get("bounds")
+        for k in ("minzoom", "maxzoom"):
+            try:
+                d[k] = int(md[k])
+            except (KeyError, TypeError, ValueError):
+                pass
         d["description"] = md.get("description") or md.get("name")
         return d
 

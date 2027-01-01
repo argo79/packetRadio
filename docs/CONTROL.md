@@ -412,6 +412,9 @@ packetradio gen --overwrite                               # applica (con backup)
   un estratto più piccolo: `osmium extract -b 12.35,41.80,12.65,42.00 -o roma.osm.pbf italy.osm.pbf`.
 - **Endpoint tile**: `/tiles/<layer>/<z>/<x>/<y>.(png|jpg|webp|pbf|mvt)`; `/meta.json`
   indica `vector: true` e l'URL `.pbf` per i layer vettoriali.
+- **Oltre il maxzoom nativo**: i layer espongono `minzoom`/`maxzoom` dal file e la mappa li usa
+  come `minNativeZoom`/`maxNativeZoom` (Leaflet scala l'ultimo livello: con tilemaker
+  `maxzoom 14`, zoomando oltre si ingrandisce il livello 14 invece di una pagina vuota).
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

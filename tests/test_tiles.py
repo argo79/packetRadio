@@ -123,6 +123,8 @@ class TestTileSources(unittest.TestCase):
         src = tiles.MBTilesSource("xyz", p)
         self.assertEqual(src.scheme(), "xyz")
         self.assertEqual(src.tile(6, x, y), (b"TILE", "application/vnd.mapbox-vector-tile"))
+        info = src.info()
+        self.assertEqual((info["minzoom"], info["maxzoom"]), (6, 6))   # per maxNativeZoom
 
     def test_scheme_auto_tms(self):
         p, x, y = self._make_geo_mbtiles("tms.mbtiles", "tms")

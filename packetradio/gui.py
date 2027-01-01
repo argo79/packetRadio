@@ -1145,12 +1145,6 @@ def main() -> int:
             ("f", "transport.rnode_host", "f.transport.rnode_host"),
             ("f", "transport.rnode_port", "f.transport.rnode_port"),
         ]),
-        ("sec.interfacce", [
-            ("b", "interfaces.audio", "f.interfaces.audio"),
-            ("b", "interfaces.rnode", "f.interfaces.rnode"),
-            ("b", "interfaces.gps", "f.interfaces.gps"),
-            ("b", "interfaces.sdr", "f.interfaces.sdr"),
-        ]),
         ("sec.rnode", [
             ("f", "rnode.wifi_mode", "f.rnode.wifi_mode"),
             ("f", "rnode.wifi_ssid", "f.rnode.wifi_ssid"),

@@ -71,6 +71,15 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.13 — niente gating, layout compatto**:
+  **rimosso del tutto `interfaces.*`** (nessun mascheramento): **rilevato = utilizzabile**, i
+  pulsanti delle periferiche locali (DIREWOLF/RNODE/GPS/SDR) e i device online sono attivi appena
+  rilevati; tolta la scritta `· OFF (CONFIG)` e le caselle INTERFACCE in GUI CONFIG.
+  **Dispositivi in rete su una riga** (etichetta + pulsanti inline, `.netrow`), meno spazio verticale;
+  **ADS-B → pulsante `MAPPA`** (apre la web UI del device, es. tar1090); gli altri `APRI WEB`.
+  **Focus**: il log della colonna destra è in `#periphlog` scrollabile/focusabile (↑/↓ scorrono il
+  log, non i pulsanti a sinistra) e il focus dei pulsanti non usa più `border: double` (niente
+  evidenziazione incrociata tra le colonne). RNODE header su una riga (PIN 123456).
 - **UI v0.2.12 — fix mirati**:
   **nomi device**: `hardware.usb_device_name()` → `RNODE · /dev/ttyACM0 (303a:1001 · Heltec)`,
   `GPS · /dev/ttyACM1 (1546:01a7 · u-blox 7)`.

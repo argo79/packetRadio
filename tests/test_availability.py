@@ -171,18 +171,18 @@ class TestAvailabilitySdrRete(unittest.TestCase):
     def test_adsb_senza_device(self):
         self.assertEqual(acts()["adsb"]["state"], "absent")
 
-    def test_interfaces_off_maschera(self):
-        """interfaccia spenta (interfaces.*=false) -> tool dipendenti grigi (absent)."""
+    def test_interfaces_ignorate(self):
+        """`interfaces.*` non maschera più: rilevato = utilizzabile, i tool restano attivi."""
         cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False, "sdr": False,
                                                        "rnode": False, "gps": False}})
         a = acts(cfg=cfg)
         for k in ("dw_aprs", "fldigi", "rtl433", "rnode_tnc", "gpsd", "ptt_test"):
-            self.assertEqual(a[k]["state"], "absent", k)
-
-    def test_interfaces_on_default(self):
-        a = acts()
-        for k in ("dw_aprs", "fldigi", "rtl433", "rnode_tnc", "gpsd"):
             self.assertNotEqual(a[k]["state"], "absent", k)
+
+    def test_hw_assente_resta_grigio(self):
+        a = acts(hw={"audio": False, "sdr": False, "rnode": False, "gps": False})
+        for k in ("dw_aprs", "fldigi", "rtl433", "rnode_tnc", "gpsd"):
+            self.assertEqual(a[k]["state"], "absent", k)
 
 
 class TestRnodeModalita(unittest.TestCase):

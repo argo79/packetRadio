@@ -26,19 +26,6 @@ def sdr_net_devices(cfg: dict) -> list:
     return out
 
 
-def iface_on(cfg: dict, kind: str) -> bool:
-    """True se l'interfaccia è attivata nel profilo (`interfaces.<kind>`, default True)."""
-    ic = cfg.get("interfaces", {}) if isinstance(cfg, dict) else {}
-    v = ic.get(kind) if isinstance(ic, dict) else None
-    if isinstance(v, bool):
-        return v
-    if isinstance(v, list):
-        if not v:
-            return True
-        return any((bool(x.get("active", True)) if isinstance(x, dict) else bool(x)) for x in v)
-    return True
-
-
 def hw_cached(ttl: float = 30.0) -> dict:
     """Come hw() ma con cache (evita udevadm a ogni refresh)."""
     import time
@@ -201,21 +188,6 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     for k, flag in (("igate", ap.get("enabled")), ("beacon_rf", ap.get("beacon_rf")),
                     ("digipeat", ap.get("digipeat"))):
         put(k, dw, "richiede Direwolf attivo", active=bool(dw and flag))
-    # --- gating `interfaces.*`: interfaccia disattivata -> tool dipendenti spenti ---
-    deps = {
-        "audio": ("dw_aprs", "dw_tnc1200", "dw_2400", "dw_tnc2400", "fldigi", "flmsg",
-                  "js8call", "wsjtx", "freedv", "qsstv", "ptt_test", "tone_test"),
-        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"),
-        "rnode": ("rnode_normal", "rnode_tnc", "rnode_wifi", "rnode_bt", "rnode_info",
-                  "rnode_wifi_off"),
-        "gps": ("gpsd", "gpsd_stop", "gps_status", "gps_cgps"),
-    }
-    for kind, keys in deps.items():
-        if iface_on(cfg, kind):
-            continue
-        for k in keys:
-            if k in res:
-                put(k, False, f"interfaccia {kind} disattivata (CONFIGURAZIONE)")
     return res
 
 

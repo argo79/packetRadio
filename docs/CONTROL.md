@@ -479,10 +479,9 @@ packetradio gen --overwrite                               # applica (con backup)
 - `BUTTON_ACTIONS` = tabella condivisa **id pulsante → chiave azione** (TUI); la GUI usa le
   stesse chiavi come `akey`.
 
-Non c'è un toggle "permesso" pulsante nella riga: l'attivazione è la chiave
-**`interfaces.audio|rnode|gps|sdr`** nel profilo (GUI CONFIGURAZIONE → caselle INTERFACCE, o
-`packetradio config set interfaces.audio true`). Se è `false`, i tool dipendenti diventano
-**grigi** (`absent`) e il titolo dell'interfaccia mostra `· OFF (CONFIG)`.
+Non c'è alcun gating/permesso (`interfaces.*` non viene più usato): **rilevato = utilizzabile**,
+i pulsanti delle periferiche compaiono attivi appena il device è presente (locale) o rilevato
+(SCAN RETE). Si sceglie soltanto **quale istanza** AUDIO/SDR usare.
 Il **pallino** di ogni interfaccia (colonna sinistra di INTERFACCE) è verde **solo se un tool
 sta usando l'interfaccia** (`iface_devices().running`): audio→Direwolf/modi digitali,
 RNODE→rnsd, GPS→gpsd, SDR→app SDR/ADS-B.

@@ -23,16 +23,14 @@ def _missing() -> int:
 def _iface_lines(cfg: dict) -> list[str]:
     """Sezione CONFIGURAZIONE: interfacce attive + parametri RNode (da ~/.reticulum/config)."""
     try:
-        from .core import availability, reticulum as _rns, rnode as _rnode
+        from .core import reticulum as _rns, rnode as _rnode
         rp = _rns.rnode_params()
         d = _rnode.TNC_DEFAULTS
-        on = [k for k in ("audio", "rnode", "gps", "sdr") if availability.iface_on(cfg, k)]
     except Exception:  # noqa: BLE001
         return []
     rn = cfg.get("rnode") or {}
     return [
         "== INTERFACCE (CONFIGURAZIONE) ==",
-        f"  attive        : {', '.join(on) or 'nessuna'}  (interfaces.*: off = tool grigi)",
         "  -- RNODE: parametri da ~/.reticulum/config (RNodeInterface) --",
         f"  frequency     : {rp.get('frequency') or '-'}  bandwidth {rp.get('bandwidth') or '-'}",
         f"  txpower       : {rp.get('txpower') or '-'}  spreadingfactor {rp.get('spreadingfactor') or '-'}"
@@ -185,10 +183,10 @@ def main() -> int:
         Button:focus { background: #0b0f0b; color: #00ff9c; border: round #00ff9c;
                        text-style: bold; background-tint: transparent; }
         Button.b-ready { background: #0b0f0b; color: #00ff9c; border: round #00ff9c; }
-        Button.b-ready:focus { background: #0b0f0b; color: #00ff9c; border: double #00ff9c;
+        Button.b-ready:focus { background: #0b0f0b; color: #00ff9c; border: round #00ff9c;
                                text-style: bold; background-tint: transparent; }
         Button.b-on { background: #00ff9c; color: #050505; border: round #00ff9c; }
-        Button.b-on:focus { background: #00ff9c; color: #050505; border: double #050505;
+        Button.b-on:focus { background: #00ff9c; color: #050505; border: round #050505;
                             text-style: bold; background-tint: transparent; }
         Button.b-on:hover { background: #00e08a; color: #050505; }
         Button:disabled { background: #050505; color: #37503a; border: round #123014; }
@@ -206,6 +204,9 @@ def main() -> int:
         #periphright { width: 1fr; height: 1fr; padding: 0 1; }
         #periphlog { height: 1fr; }
         #audsel, #sdrsel, #netlist { height: auto; }
+        #periphlog { height: 1fr; }
+        .netrow { height: auto; }
+        .netlbl { width: 1fr; color: #ff7a00; text-style: bold; padding: 0 1; }
         """
         BINDINGS = [
             ("q", "quit", "Quit"),
@@ -294,7 +295,8 @@ def main() -> int:
                             with Horizontal(classes="row"):
                                 yield Button("MAPPA", id="map-open")
                                 yield Button("IMP MAPPA", id="map-import")
-                            yield Static("", id="periphst", markup=False)
+                            with VerticalScroll(id="periphlog"):
+                                yield Static("", id="periphst", markup=False)
                 with TabPane(i18n.t("tabs.tools"), id="tools"):
                     with VerticalScroll(id="toolsscroll"):
                         with Horizontal(id="toolscols"):
@@ -677,7 +679,7 @@ def main() -> int:
             self._bg(work, "#periphst")
 
         def _render_services(self, rows: list) -> None:
-            """Crea una riga interfaccia per ogni servizio radio trovato (info + pulsanti)."""
+            """Una riga compatta per servizio radio: info + pulsanti inline."""
             from .core import network
             box = self.query_one("#netlist")
             try:
@@ -687,18 +689,17 @@ def main() -> int:
             self._svc_rows = rows
             for i, s in enumerate(rows):
                 kind = str(s.get("kind") or "")
-                box.mount(Static(f"○ {network.service_label(s)}", markup=False, classes="grp"))
-                btns = []
+                items = [Static(f"○ {network.service_label(s)}", markup=False, classes="netlbl")]
                 if s.get("web_port"):
-                    btns.append(Button("APRI WEB", id=f"netweb-{i}"))
+                    items.append(Button("MAPPA" if kind == "adsb" else "APRI WEB",
+                                        id=f"netweb-{i}"))
                 if kind in ("rtl-tcp", "spyserver"):
-                    btns.append(Button("ATTIVA SDR IP", id=f"netsdr-{i}"))
+                    items.append(Button("ATTIVA SDR IP", id=f"netsdr-{i}"))
                 if kind in ("rnode-wifi", "reticulum-tcp"):
-                    btns.append(Button("RNS", id=f"netrns-{i}"))
+                    items.append(Button("RNS", id=f"netrns-{i}"))
                 if kind in ("direwolf", "kiss-tnc", "agwpe", "lora-aprs"):
-                    btns.append(Button("PACKET", id=f"netpkt-{i}"))
-                if btns:
-                    box.mount(Horizontal(*btns, classes="row"))
+                    items.append(Button("PACKET", id=f"netpkt-{i}"))
+                box.mount(Horizontal(*items, classes="netrow"))
 
         def _svc_do(self, action: str, idx: int) -> None:
             from .core import network  # noqa: F401
@@ -801,18 +802,18 @@ def main() -> int:
                 d = devs.get(kind) or {}
                 inst = d.get("instances") or []
                 dot = mk(bool(d.get("present")), bool(d.get("running")))
-                off = "" if availability.iface_on(self.cfg, kind) else " · OFF (CONFIG)"
                 if inst:
                     labels = " ; ".join(i.get("label") or "?" for i in inst[:2])
                     if len(inst) > 2:
                         labels += f" (+{len(inst) - 2})"
-                    txt = f"{dot} {name} · {labels}{off}{extra}"
+                    txt = f"{dot} {name} · {labels}{extra}"
                 else:
-                    txt = f"{dot} {name} · assente{off}"
+                    txt = f"{dot} {name} · assente"
                 self._set_static(wid, txt)
 
             _hdr("#audiohdr", "audio", "AUDIO")
-            _hdr("#rnodeinfo", "rnode", "RNODE", f" · {rmode or 'off'} · PIN {pin}")
+            _hdr("#rnodeinfo", "rnode", "RNODE",
+                 f" · {rmode} · PIN {pin}" if rmode else f" · PIN {pin}")
             _hdr("#gpsinfo", "gps", "GPS")
             _hdr("#sdrhdr", "sdr", "SDR")
 

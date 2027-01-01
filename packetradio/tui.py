@@ -562,14 +562,10 @@ def main() -> int:
                 from .core import network
                 if action == "scan":
                     res = network.scan()
-                    return "\n".join(
-                        f"{r['host']} {r['type']} ({','.join(map(str, r['ports']))})"
-                        for r in res) or "nessun dispositivo"
-                res = network.probe_all(self.cfg)
-                return "\n".join(
-                    f"{r['name']} [{r.get('type', '?')}] {r['host']} "
-                    f"ping={'OK' if r['ping'] else '-'}" for r in res
-                ) or "nessun dispositivo configurato"
+                    return network.fmt_net(network.scan_rows(res)) or "nessun dispositivo"
+                # NET = configurati + rilevati (stessa vista unificata)
+                res = network.net_all(self.cfg)
+                return network.fmt_net(res) or "nessun dispositivo in rete"
             self._bg(work, "#periphst")
 
         def _map_import_do(self, path: str) -> None:

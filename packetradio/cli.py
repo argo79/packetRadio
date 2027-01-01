@@ -379,21 +379,21 @@ def cmd_gps(args, cfg) -> int:
 
 def cmd_net(args, cfg) -> int:
     from .core import network
-    res = network.probe_all(cfg)
+    res = network.net_all(cfg)          # configurati + rilevati (scan)
     if not res:
-        print("nessun dispositivo configurato (chiave devices)")
+        print("nessun dispositivo in rete (configurati o rilevati)")
         return 0
+    print(f"{len(res)} dispositivi (* = configurati):")
     for r in res:
-        ports = " ".join(f"{p}:{'OPEN' if o else '-'}" for p, o in r["ports"].items())
-        print(f"  {r['name']} [{r.get('type', '?')}]  {r['host']}  "
-              f"ping={'OK' if r['ping'] else '-'}  {ports}")
+        print("  " + network.fmt_device(r))
     return 0
 
 
 def cmd_scan(args, cfg) -> int:
     from .core import network
     net = args.subnet or network.local_subnet()
-    print(f"scansione {net or '?'} (LoRa APRS :8001, ADS-B :30005/:30003) ...")
+    print(f"scansione {net or '?'} (KISS :8001, AGWPE :8000, SDR :1234/:5555, "
+          "ADS-B :30003/:30005, RNode :7633, Reticulum :4242) ...")
     res = network.scan(args.subnet)
     if not res:
         print("nessun dispositivo trovato")
@@ -415,7 +415,8 @@ def cmd_device(args, cfg) -> int:
     if a == "add":
         if not (args.name and args.dtype and args.host):
             print("uso: packetradio device add <nome> "
-                  "<lora-aprs|adsb|rnode-wifi|reticulum-tcp> <host> [--port P] [--web-port W]")
+                  "<lora-aprs|adsb|rnode-wifi|reticulum-tcp|sdr|spyserver|agwpe|kiss-tnc|direwolf> "
+                  "<host> [--port P] [--web-port W]")
             return 2
         devs = network.add_device(cfg, args.name, args.dtype, args.host, args.port, args.web_port)
         C.save_config(cfg)
@@ -687,7 +688,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("action", choices=["list", "add", "rm"])
     sp.add_argument("name", nargs="?")
     sp.add_argument("dtype", nargs="?",
-                    choices=["lora-aprs", "adsb", "rnode-wifi", "reticulum-tcp"])
+                    choices=["lora-aprs", "adsb", "rnode-wifi", "reticulum-tcp",
+                             "sdr", "spyserver", "agwpe", "kiss-tnc", "direwolf"])
     sp.add_argument("host", nargs="?")
     sp.add_argument("--port", type=int)
     sp.add_argument("--web-port", type=int)

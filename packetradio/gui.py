@@ -798,21 +798,18 @@ def main() -> int:
 
     def _net_probe() -> str:
         from .core import network
-        res = network.probe_all(cfg)
+        res = network.net_all(cfg)          # configurati + rilevati (scan)
         if not res:
-            return "nessun dispositivo configurato"
-        out = []
-        for r in res:
-            ports = " ".join(f"{p}:{'OPEN' if o else '-'}" for p, o in r["ports"].items())
-            out.append(f"{r['name']} [{r.get('type', '?')}] {r['host']} "
-                       f"ping={'OK' if r['ping'] else '-'} {ports}")
-        return "; ".join(out)
+            return "nessun dispositivo in rete"
+        return f"{len(res)} dispositivi (* = configurati):\n" + network.fmt_net(res)
 
     def _add_device() -> None:
         from tkinter import simpledialog
         from .core import network
-        s = simpledialog.askstring(t("app.title"),
-                                   "Dispositivo: <nome> <lora-aprs|adsb> <ip> [porta] [web_port]")
+        s = simpledialog.askstring(
+            t("app.title"),
+            "Dispositivo: <nome> <lora-aprs|adsb|rnode-wifi|reticulum-tcp|sdr|agwpe|kiss-tnc> "
+            "<ip> [porta] [web_port]")
         if not s:
             return
         parts = s.split()

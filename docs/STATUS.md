@@ -45,6 +45,12 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   il focus NON cambia colore (Textual usava `text-style: reverse` sul focus -> ora `bold` + tint
   transparent). PTT TEST resta cliccabile anche con Direwolf attivo (usa il PTT, non la scheda);
   TONE resta bloccato se Direwolf occupa la scheda audio.
+- **RETE / NET unificato (v0.2.5)**: `network.scan()` cerca anche **SDR in ascolto** (rtl_tcp :1234,
+  spyserver :5555) e radio su **KISS :8001 / AGWPE :8000** (identify: direwolf 8000+8001, kiss-tnc,
+  agwpe, lora-aprs, rtl-tcp, spyserver, adsb, rnode-wifi, reticulum-tcp) con cache 15s;
+  `network.net_all(cfg)` fonde **configurati + rilevati** (dedup per host, `*` = configurato);
+  NET in TUI/GUI/CLI usa `net_all` (prima mostrava solo i configurati). `device add` accetta
+  anche `sdr|spyserver|agwpe|kiss-tnc|direwolf`.
 - **Mappe PBF (OpenStreetMap)**: `tilemaker` -> MBTiles **vettoriale** (`maps/<nome>.mbtiles`, `format=pbf`);
   `tiles.import_map()` riconosce `.osm.pbf` (converte), `.mbtiles` e cartelle XYZ (copia);
   CLI `map import|convert-pbf` + pulsanti **IMPORTA MAPPA / IMP. CARTELLA** (GUI) e **IMP MAPPA** (TUI);
@@ -60,7 +66,7 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
 ## Test / smoke
 ```
 python3 -m compileall -q packetradio
-python3 -m unittest discover -s tests          # 86 test
+python3 -m unittest discover -s tests          # 98 test
  timeout 6 python3 -m packetradio gui           # rc 124 = ok
 timeout 8 script -qc 'packetradio-tui' /dev/null  # nessun Traceback
 ```

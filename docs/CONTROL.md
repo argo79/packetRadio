@@ -122,9 +122,9 @@ python3 -m packetradio gen
 | `packetradio check` | valida la configurazione prima di avviare |
 | `packetradio detect` | rileva audio, Digirig (0d8c), **RNode** (Espressif/FTDI/CP210x), **GPS u-blox (1546)**, tty→VID:PID, udev, hidraw, ADEVICE suggerito |
 | `packetradio gps status\|start\|stop\|restart\|fix\|cgps\|xgps` | GPS u-blox: gpsd + client **cgps** (terminale, ok via SSH) / **xgps** (GUI locale); `fix` sistema `/etc/default/gpsd` (DEVICES="" + USBAUTO) |
-| `packetradio net` | probe dei dispositivi di rete configurati (`devices`: LoRa APRS, ADS-B) |
-| `packetradio scan [subnet]` | **scansione LAN**: trova LoRa APRS Guzman (:8001 KISS + :80) e ADS-B (:30005/:30003 + :8080) |
-| `packetradio device list\|add\|rm` | gestione dispositivi di rete a mano (`add <nome> <lora-aprs\|adsb> <ip> [--port] [--web-port]`) |
+| `packetradio net` | **NET unificato**: dispositivi **configurati** (`*`) + **rilevati** sulla LAN (scan), con ping e porte aperte/ruolo (KISS/AGWPE/SDR/ADS-B/…) |
+| `packetradio scan [subnet]` | **scansione LAN**: KISS :8001, AGWPE :8000, SDR rtl_tcp :1234 / spyserver :5555, ADS-B :30003/:30005, RNode :7633, Reticulum :4242, web :80/:8080 |
+| `packetradio device list\|add\|rm` | gestione dispositivi di rete (`add <nome> <lora-aprs\|adsb\|rnode-wifi\|reticulum-tcp\|sdr\|spyserver\|agwpe\|kiss-tnc\|direwolf> <ip> [--port] [--web-port]`) |
 | `packetradio map [--port N] [--no-auto]` | avvia la mappa web (Leaflet) con tile **offline** da `maps/`, filtri sorgente + **auto-collect** stazioni |
 | `packetradio map layers` | elenca i layer offline rilevati in `maps/` (cartelle XYZ e `*.mbtiles`) |
 | `packetradio map download --bbox "W,S,E,N" --zoom 8-12 --source topo\|osm [--out DIR]` | scarica i tile (OpenTopoMap/OSM) in `maps/<source>` per l'uso offline |
@@ -213,7 +213,10 @@ MODI DIGITALI · SDR · EMERGENZA). Stesso gating della TUI (sotto).
   (`x-terminal-emulator` → `gnome-terminal` → `konsole` → `xterm`), così non rovina la
   TUI; se non c'è display/emulatore mostra il comando. `detect` mostra
   tty→VID:PID, RNode e GPS; nota: gpsd va sul tty del GPS (1546), non sul RNode.
-- **RETE** (LoRa APRS / ADS-B / RNode / Reticulum): **SCAN RETE** · **NET** · **AGGIUNGI DISP** · **APRI WEB**
+- **RETE** (LoRa APRS / ADS-B / RNode / Reticulum / **SDR**): **SCAN RETE** (scoperta pura: KISS :8001,
+  AGWPE :8000, SDR rtl_tcp :1234 / spyserver :5555, ADS-B :30003/:30005, RNode :7633, Reticulum :4242,
+  web :80/:8080) · **NET** (vista unificata: **configurati + rilevati**, `*` = configurato, con ping e
+  porte aperte con ruolo) · **AGGIUNGI DISP** · **APRI WEB**
   (GUI: apre la web UI del device, es. tar1090; manuale: `nome tipo ip [porta] [web_port]`,
   tipo `lora-aprs|adsb|rnode-wifi|reticulum-tcp`). In TUI: **SCAN RETE · NET**.
   Porte rilevate: **8001** LoRa APRS/Direwolf KISS · **30003/30005** ADS-B ·

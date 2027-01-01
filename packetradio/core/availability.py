@@ -160,8 +160,21 @@ def enumerate_ifaces(cfg: dict) -> dict:
 
     out = {"audio": [], "rnode": [], "gps": [], "sdr": []}
     try:
-        for i, c in enumerate(hardware.audio_cards()):
+        cm = set()
+        try:
+            cm = {d.get("plughw") for d in hardware.cm108_devices() if d.get("plughw")}
+        except Exception:  # noqa: BLE001
+            cm = set()
+        cards = hardware.audio_cards()
+        cfgdev = cfg.get("audio", {}).get("device")
+        sel = [c for c in cards if c.get("plughw") in cm]
+        if not sel:
+            sel = [c for c in cards if c.get("plughw") == cfgdev]
+        if not sel:
+            sel = cards[:1]
+        for i, c in enumerate(sel):
             out["audio"].append({"id": i, "dev": c.get("plughw"), "name": c.get("desc"),
+                                 "digirig": c.get("plughw") in cm,
                                  "active": _active("audio", i)})
     except Exception:  # noqa: BLE001
         if h["audio"]:

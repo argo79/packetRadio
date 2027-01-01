@@ -140,22 +140,23 @@ def actions(cfg: dict) -> dict:
     put("rnsd_apps", rnsd_run, "richiede rnsd attivo")
     put("gpsd", h["gps"], "nessun GPS", active=gpsd_run)
     put("yaac", True, active=yaac_run)
-    # --- STOP / DOWN: cliccabili solo se il servizio e' attivo ---
-    put("dw_stop", dw, "Direwolf non attivo", active=dw)
-    put("pat_stop", pat_run, "Pat non attivo", active=pat_run)
-    put("rnsd_stop", rnsd_run, "rnsd non attivo", active=rnsd_run)
-    put("yaac_stop", yaac_run, "YAAC non attivo", active=yaac_run)
+    # --- STOP / DOWN: cliccabili solo se il servizio e' attivo (ma NON verdi:
+    #     il verde "attivo" resta sul pulsante di avvio, uno solo per servizio) ---
+    put("dw_stop", dw, "Direwolf non attivo")
+    put("pat_stop", pat_run, "Pat non attivo")
+    put("rnsd_stop", rnsd_run, "rnsd non attivo")
+    put("yaac_stop", yaac_run, "YAAC non attivo")
     put("ax25_down", ax25_on, "ax0 non attivo")
     put("tncattach_down", tnc_on, "tnc0 non attivo")
-    put("rtl433_stop", sdr_app == "rtl_433", "rtl_433 non attivo", active=(sdr_app == "rtl_433"))
-    put("dump1090_stop", sdr_app == "dump1090", "dump1090 non attivo",
-        active=(sdr_app == "dump1090"))
-    put("gpsd_stop", gpsd_run, "gpsd non attivo", active=gpsd_run)
+    put("rtl433_stop", sdr_app == "rtl_433", "rtl_433 non attivo")
+    put("dump1090_stop", sdr_app == "dump1090", "dump1090 non attivo")
+    put("gpsd_stop", gpsd_run, "gpsd non attivo")
     # --- controlli che richiedono il tool attivo ---
     put("fldigi_ctl", _running_x("fldigi"), "fldigi non attivo")
     put("rnode_info", h["rnode"], "nessun RNode")
     put("rnode_wifi_off", h["rnode"], "nessun RNode")
-    put("ptt_test", h["audio"] and not dw, "serve scheda audio (e Direwolf fermo)")
+    # PTT TEST pilota il PTT (CM108/rigctl), NON la scheda audio: ok anche con Direwolf attivo
+    put("ptt_test", h["audio"], "serve PTT/scheda audio (CM108)")
     put("tone_test", h["audio"] and not dw, "serve scheda audio (e Direwolf fermo)")
     put("ptt_off", True)
     # sotto-tool APRS: sbloccati quando Direwolf e' attivo (APRS 1200)

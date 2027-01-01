@@ -451,10 +451,22 @@ Regole:
   fldigi in esecuzione; `rnsd_apps` (NomadNet/RNX/RNSH/RNCP) solo con rnsd attivo;
   `pat_connect` / `winlink_ics213` con Direwolf attivo; `rnode_info` / `rnode_wifi_off` con
   RNode presente.
-- **Test audio/PTT**: `ptt_test` / `tone_test` solo con scheda audio presente **e Direwolf
-  fermo**; `ptt_off` sempre disponibile (sblocco d'emergenza).
+- **Test audio/PTT**: `ptt_test` disponibile con PTT/scheda audio presente (CM108) — **anche
+  con Direwolf attivo**, perché pilota il PTT (GPIO/HID o rigctl) e non la scheda audio;
+  `tone_test` (TONE) solo con scheda audio presente **e Direwolf fermo** (suona sulla scheda);
+  `ptt_off` sempre disponibile (sblocco d'emergenza).
 - **Sempre attivi**: RILEVA, WF SCAN, MAPPA, IMP MAPPA, SCAN RETE, NET, CONTATTI,
   monitor (PAUSA/CLEAR/sorgenti), STAZ/STAZ AUTO, APRS POS/SOS (emergenza), GPS STATUS/CGPS.
+
+**Come si leggono i 3 stati nella TUI** (classi CSS `b-on` / `b-ready` / `:disabled`):
+- **verde pieno** (`b-on`) = **attivo/acceso** (servizio in esecuzione, interfaccia ON);
+- **neutro** (fondo scuro, testo verde) = **disponibile/cliccabile**;
+- **grigio scuro** (`:disabled`) = **assente/non cliccabile**.
+Il **focus** (pulsante selezionato/click) **non cambia il colore**: Textual di default usa
+`text-style: reverse` sul focus (sembrava che il pulsante diventasse verde) → qui è forzato
+a `bold` con `background-tint: transparent`. Per i servizi in esecuzione il verde sta sul
+pulsante di **avvio**; lo **STOP** diventa cliccabile ma resta neutro (uno solo verde per
+servizio, come i pallini ●/○/– della status strip).
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

@@ -149,7 +149,23 @@ def main() -> int:
         #monitor { height: 1fr; background: #050505; border: round #123014; }
         Button { min-width: 10; margin: 0 1 0 0; background: #0b0f0b; color: #00ff9c;
                  border: round #00ff9c; }
-        Button.-disabled { color: #37503a; border: round #123014; }
+        Button.-style-default { background: #0b0f0b; color: #00ff9c; border: round #00ff9c; }
+        /* 3 stati: b-on = ATTIVO (verde pieno), b-ready = disponibile (neutro),
+           :disabled = assente (grigio). Il focus NON cambia il colore: Textual di
+           default usa text-style "reverse" sul focus (sembrava un pulsante verde!),
+           qui viene forzato a bold e la tinta di sfondo a trasparente. */
+        Button:focus { background: #0b0f0b; color: #00ff9c; border: round #00ff9c;
+                       text-style: bold; background-tint: transparent; }
+        Button.b-ready { background: #0b0f0b; color: #00ff9c; border: round #00ff9c; }
+        Button.b-ready:focus { background: #0b0f0b; color: #00ff9c; border: double #00ff9c;
+                               text-style: bold; background-tint: transparent; }
+        Button.b-on { background: #00ff9c; color: #050505; border: round #00ff9c; }
+        Button.b-on:focus { background: #00ff9c; color: #050505; border: double #050505;
+                            text-style: bold; background-tint: transparent; }
+        Button.b-on:hover { background: #00e08a; color: #050505; }
+        Button:disabled { background: #050505; color: #37503a; border: round #123014; }
+        Button:disabled:focus { background: #050505; color: #37503a; border: round #123014;
+                                text-style: bold; background-tint: transparent; }
         .row { height: 3; }
         #monhint { color: #37503a; padding: 0 1; }
         #cfgview, #periphst, #toolsst, #stazst { padding: 1 2; }
@@ -190,7 +206,7 @@ def main() -> int:
             with TabbedContent(initial=os.environ.get("PACKETRADIO_TUI_TAB") or "periph"):
                 with TabPane(i18n.t("tabs.peripherals"), id="periph"):
                     with VerticalScroll(id="periphscroll"):
-                        yield Static("RILEVA · INTERFACCE", classes="grp")
+                        yield Static("RILEVA · INTERFACCE (verde = attiva)", classes="grp")
                         with Horizontal(classes="row"):
                             yield Button("RILEVA", id="periph")
                             yield Button("IF AUDIO", id="if-audio")
@@ -574,6 +590,17 @@ def main() -> int:
                         f"(default: packetradio config set map_default_layer {nm})")
             self._bg(work, "#periphst")
 
+        @staticmethod
+        def _style_btn(b, st: str) -> None:
+            """Stato visivo del pulsante: absent=grigio/disabilitato, ready=neutro,
+            active=verde pieno. Il focus non cambia il colore (vedi CSS)."""
+            b.disabled = (st == "absent")
+            try:
+                b.set_class(st == "active", "b-on")
+                b.set_class(st == "ready", "b-ready")
+            except Exception:  # noqa: BLE001
+                pass
+
         def _wifi_scan(self) -> None:
             """WF SCAN: reti WiFi vicine (per configurare l'RNode in modalita' WiFi)."""
             def work() -> str:
@@ -599,12 +626,7 @@ def main() -> int:
                     b = self.query_one(f"#{bid}", Button)
                 except Exception:  # noqa: BLE001
                     continue
-                st = a.get("state", "absent")
-                b.disabled = (st == "absent")
-                try:
-                    b.variant = "success" if st == "active" else "default"
-                except Exception:  # noqa: BLE001
-                    pass
+                self._style_btn(b, a.get("state", "absent"))
             h = availability.hw_cached()
             ic = self.cfg.get("interfaces", {}) if isinstance(self.cfg.get("interfaces"), dict) else {}
             for kind in ("audio", "rnode", "gps", "sdr"):
@@ -614,11 +636,8 @@ def main() -> int:
                     continue
                 present = bool(h.get(kind))
                 on = bool(ic.get(kind, True))
-                b.disabled = not present
-                try:
-                    b.variant = "success" if (present and on) else "default"
-                except Exception:  # noqa: BLE001
-                    pass
+                self._style_btn(b, "active" if (present and on) else
+                                ("ready" if present else "absent"))
 
         def _staz(self) -> None:
             def work() -> str:

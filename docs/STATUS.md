@@ -41,6 +41,10 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   (etichetta sopra, pulsanti sotto). **Gating unico** (`availability.BUTTON_ACTIONS`): STOP/DOWN
   cliccabili solo se il servizio e' attivo, controlli (fldigi_ctl, rnsd_apps, ptt_test/tone_test,
   rnode_*) solo con il tool/hardware pronto.
+  **3 stati visivi** in TUI: verde pieno (`b-on`) = attivo, neutro = disponibile, grigio = assente;
+  il focus NON cambia colore (Textual usava `text-style: reverse` sul focus -> ora `bold` + tint
+  transparent). PTT TEST resta cliccabile anche con Direwolf attivo (usa il PTT, non la scheda);
+  TONE resta bloccato se Direwolf occupa la scheda audio.
 - **Mappe PBF (OpenStreetMap)**: `tilemaker` -> MBTiles **vettoriale** (`maps/<nome>.mbtiles`, `format=pbf`);
   `tiles.import_map()` riconosce `.osm.pbf` (converte), `.mbtiles` e cartelle XYZ (copia);
   CLI `map import|convert-pbf` + pulsanti **IMPORTA MAPPA / IMP. CARTELLA** (GUI) e **IMP MAPPA** (TUI);

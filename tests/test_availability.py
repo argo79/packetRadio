@@ -158,40 +158,42 @@ class TestInterfaceStates(unittest.TestCase):
                 mock.patch.object(sdr, "sdr_user", return_value=sdr_app):
             return availability.interface_states(cfg or CFG, st=st)
 
-    def test_presente_ma_fermo_e_neutro(self):
+    def test_abilitata_verde_ma_non_in_uso(self):
+        # presente + permesso ON -> pulsante verde (abilitata), ma non "in uso"
         s = self.states()
         for k in ("audio", "rnode", "gps", "sdr"):
             self.assertTrue(s[k]["present"], k)
-            self.assertFalse(s[k]["active"], k)
-            self.assertEqual(s[k]["state"], "ready", k)
+            self.assertTrue(s[k]["on"], k)
+            self.assertFalse(s[k]["running"], k)
+            self.assertEqual(s[k]["state"], "active", k)
 
-    def test_audio_in_uso_con_direwolf_o_modi_digitali(self):
-        self.assertEqual(self.states(dw=True)["audio"]["state"], "active")
-        self.assertEqual(self.states(sc=True)["audio"]["state"], "active")
+    def test_esclusa_bordo(self):
+        # presente ma permesso OFF -> bordo (neutro), tool bloccati
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False}})
+        s = self.states(cfg=cfg, dw=True)
+        self.assertFalse(s["audio"]["on"])
+        self.assertFalse(s["audio"]["running"])
+        self.assertEqual(s["audio"]["state"], "ready")
 
-    def test_gps_in_uso_con_gpsd(self):
-        self.assertEqual(self.states(gpsd=True)["gps"]["state"], "active")
+    def test_in_uso_audio(self):
+        self.assertTrue(self.states(dw=True)["audio"]["running"])
+        self.assertTrue(self.states(sc=True)["audio"]["running"])
 
-    def test_sdr_in_uso_con_app(self):
-        self.assertEqual(self.states(sdr_app="rtl_433")["sdr"]["state"], "active")
+    def test_in_uso_gps_sdr(self):
+        self.assertTrue(self.states(gpsd=True)["gps"]["running"])
+        self.assertTrue(self.states(sdr_app="rtl_433")["sdr"]["running"])
 
-    def test_rnode_in_uso_solo_con_rnsd_e_presente(self):
-        self.assertEqual(self.states(rnsd=True)["rnode"]["state"], "active")
-        self.assertEqual(self.states(ifaces=dict(self.IFS, rnode=[]), rnsd=True)["rnode"]["state"],
-                         "absent")
+    def test_in_uso_rnode_solo_con_rnsd_e_presente(self):
+        self.assertTrue(self.states(rnsd=True)["rnode"]["running"])
+        self.assertFalse(
+            self.states(ifaces=dict(self.IFS, rnode=[]), rnsd=True)["rnode"]["running"])
 
     def test_assente_e_grigio(self):
         s = self.states(ifaces={"audio": [], "rnode": [], "gps": [], "sdr": []})
         for k in ("audio", "rnode", "gps", "sdr"):
             self.assertEqual(s[k]["state"], "absent", k)
             self.assertEqual(s[k]["label"], "", k)
-
-    def test_interfaccia_off(self):
-        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False}})
-        s = self.states(cfg=cfg, dw=True)
-        self.assertFalse(s["audio"]["on"])
-        self.assertFalse(s["audio"]["active"])          # spenta -> non "in uso"
-        self.assertEqual(s["audio"]["state"], "ready")
+            self.assertFalse(s[k]["running"], k)
 
     def test_nomi_device(self):
         s = self.states()

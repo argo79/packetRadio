@@ -195,7 +195,7 @@ BUTTON_ACTIONS: dict = {
     # RNode / GPS / test
     "rnode-info": "rnode_info", "rnode-tnc": "rnode_tnc", "rnode-normal": "rnode_normal",
     "rnode-wifi-on": "rnode_wifi", "rnode-wifi-off": "rnode_wifi_off",
-    "gps-start": "gpsd", "gps-stop": "gpsd_stop",
+    "gps-start": "gpsd", "gps-stop": "gpsd_stop", "gps-cgps": "gpsd",
     "ptt": "ptt_test", "tone": "tone_test", "ptt-off": "ptt_off",
 }
 
@@ -309,11 +309,16 @@ def ifaces_cached(cfg: dict, ttl: float = 30.0) -> dict:
 
 
 def interface_states(cfg: dict, st: dict | None = None) -> dict:
-    """Stato delle INTERFACCE (audio/rnode/gps/sdr): present/on/active + nome device.
+    """Stato delle INTERFACCE (audio/rnode/gps/sdr).
 
-    ``active`` = **realmente in uso**: audio <- Direwolf o un modo digitale;
-    gps <- gpsd; sdr <- un'app SDR; rnode <- rnsd attivo con un RNode presente.
-    ``state``: ``active`` (verde) / ``ready`` (neutro) / ``absent`` (grigio).
+    Due concetti distinti:
+      - ``on``      = **permesso d'uso** (interfaccia abilitata nel profilo: i tool possono usarla)
+      - ``running`` = **in uso adesso** (audio <- Direwolf o un modo digitale; gps <- gpsd;
+        sdr <- un'app SDR; rnode <- rnsd attivo con un RNode presente)
+
+    ``state`` per il pulsante IF: ``active`` (verde = abilitata) quando presente e ``on``;
+    ``ready`` (bordo = rilevata ma esclusa) quando presente ma non ``on``; ``absent`` (grigio).
+    ``label`` = nome device leggibile (es. ``Digirig [plughw:1,0]``).
     """
     from . import sdr as _sdr, status as S
     st = st or S.collect(cfg)
@@ -355,7 +360,7 @@ def interface_states(cfg: dict, st: dict | None = None) -> dict:
             return f"{nm} [{dev}]" if nm and nm != dev else dev
         return dev
 
-    active_map = {
+    busy_map = {
         "audio": dw or bool(sc_app),
         "rnode": bool(st["rnsd"]["running"]) and bool(ifs.get("rnode")),
         "gps": bool(st["gpsd"]["running"]),
@@ -365,9 +370,10 @@ def interface_states(cfg: dict, st: dict | None = None) -> dict:
     for kind in ("audio", "rnode", "gps", "sdr"):
         present = bool(ifs.get(kind))
         on = bool(ic.get(kind, True))
-        active = bool(active_map.get(kind)) and on
-        out[kind] = {"present": present, "on": on, "active": active,
-                     "state": "active" if active else ("ready" if present else "absent"),
+        out[kind] = {"present": present, "on": on,
+                     "running": bool(busy_map.get(kind)) and on,
+                     "state": "active" if (present and on) else
+                              ("ready" if present else "absent"),
                      "label": label_of(kind), "count": len(ifs.get(kind) or [])}
     return out
 

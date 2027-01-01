@@ -814,7 +814,7 @@ def main() -> int:
     gbtn("GPS STATUS", "status")
     gbtn("GPSD START", "start", T.ORANGE, "gpsd")
     gbtn("GPSD STOP", "stop", T.FG, "gpsd_stop")
-    gbtn("XGPS", "xgps", T.ORANGE)
+    gbtn("XGPS", "xgps", T.ORANGE, "gpsd")
 
     # ---- RETE (LoRa APRS / ADS-B) ----
 

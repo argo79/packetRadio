@@ -206,9 +206,12 @@ def main() -> int:
             with TabbedContent(initial=os.environ.get("PACKETRADIO_TUI_TAB") or "periph"):
                 with TabPane(i18n.t("tabs.peripherals"), id="periph"):
                     with VerticalScroll(id="periphscroll"):
-                        yield Static("RILEVA · INTERFACCE (verde = in uso)", classes="grp")
+                        yield Static("RILEVA (hardware PC · dispositivi LAN/WiFi)", classes="grp")
                         with Horizontal(classes="row"):
                             yield Button("RILEVA", id="periph")
+                            yield Button("SCAN RETE", id="net-scan")
+                        yield Static("INTERFACCE — verde = abilitata (permesso ai tool)", classes="grp")
+                        with Horizontal(classes="row"):
                             yield Button("IF AUDIO", id="if-audio")
                             yield Button("IF RNODE", id="if-rnode")
                             yield Button("IF GPS", id="if-gps")
@@ -244,7 +247,6 @@ def main() -> int:
                             yield Button("CGPS", id="gps-cgps")
                         yield Static(i18n.t("grp.net"), classes="grp")
                         with Horizontal(classes="row"):
-                            yield Button("SCAN RETE", id="net-scan")
                             yield Button("NET", id="net-probe")
                             yield Button("MAPPA", id="map-open")
                             yield Button("IMP MAPPA", id="map-import")
@@ -359,14 +361,16 @@ def main() -> int:
                 ifs = _av.interface_states(self.cfg, st=st)
 
                 def _mif(k):
+                    """permesso: ● abilitata, ○ esclusa, – assente"""
                     i = ifs.get(k) or {}
-                    return mk(bool(i.get("present")), bool(i.get("active")))
+                    p = bool(i.get("present"))
+                    return mk(p, p and bool(i.get("on")))
 
                 line1 = (f"IFACE audio {_mif('audio')} rnode {_mif('rnode')} "
                          f"gps {_mif('gps')} sdr {_mif('sdr')}")
-                line2 = (f"TOOLS dw {mk(h['audio'], dw_on)} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
+                line2 = (f"SERV dw {mk(h['audio'], dw_on)} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
                          f"| pat {mk(dw_on, pat['running'])} | rnsd {mk(dw_on or h['rnode'], st['rnsd']['running'])} "
-                         f"| yaac {onoff(st['yaac']['running'])} | ax0 {mk(dw_on, ax['present'])} "
+                         f"| yaac {mk(True, st['yaac']['running'])} | ax0 {mk(dw_on, ax['present'])} "
                          f"| tnc0 {mk(dw_on, st['tncattach']['present'])} | gpsd {mk(h['gps'], st['gpsd']['running'])} "
                          f"| rtl433 {mk(h['sdr'], st['rtl433']['running'])} | dump1090 {mk(h['sdr'], st['dump1090']['running'])}")
                 line3 = (f"APRS igate {mk(dw_on, bool(dw_on and ap.get('enabled')))} "
@@ -654,7 +658,7 @@ def main() -> int:
                 try:
                     b = self.query_one(f"#sel-{kind}", Button)
                     b.label = f"{names[kind]}: {stt.get('label') or '–'} ▸"
-                    self._style_btn(b, stt.get("state") or "absent")
+                    self._style_btn(b, "ready" if stt.get("present") else "absent")
                 except Exception:  # noqa: BLE001
                     pass
 

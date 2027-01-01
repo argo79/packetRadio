@@ -159,6 +159,7 @@ def main() -> int:
         return fr
 
     AVAIL_BTNS: list = []
+    IF_BTNS: dict = {}
 
     def small_btn(parent, text, cmd, fg=T.FG, akey=None):
         b = tk.Button(parent, text=text, command=cmd, bg=T.PANEL, fg=fg,
@@ -193,6 +194,20 @@ def main() -> int:
                     btn.configure(state="normal", fg=base, bg=T.PANEL)
             except Exception:  # noqa: BLE001
                 pass
+        try:
+            h = _av.hw_cached()
+            ic = cfg.get("interfaces", {}) if isinstance(cfg.get("interfaces"), dict) else {}
+            for kind, b in IF_BTNS.items():
+                present = bool(h.get(kind))
+                on = bool(ic.get(kind, True))
+                if not present:
+                    b.configure(state="disabled", fg=T.DIM, bg=T.PANEL)
+                elif on:
+                    b.configure(state="normal", fg=T.BG, bg=T.FG)
+                else:
+                    b.configure(state="normal", fg=T.FG, bg=T.PANEL)
+        except Exception:  # noqa: BLE001
+            pass
 
     # --- RADIO PACKET ---
     cat(tf, t("cat.radio"))
@@ -393,6 +408,25 @@ def main() -> int:
         row = tk.Frame(fr, bg=T.PANEL)
         row.pack(fill="x", padx=6, pady=4)
         return row
+
+    def _toggle_iface(kind: str) -> str:
+        from .core import availability as _av
+        ic = cfg.setdefault("interfaces", {})
+        on = bool(ic.get(kind, True))
+        _av.set_iface(cfg, kind, not on)
+        C.save_config(cfg)
+        try:
+            root.after(0, lambda: _apply_avail(True))
+        except Exception:  # noqa: BLE001
+            pass
+        return f"interfaccia {kind}: {'ON' if not on else 'OFF'}"
+
+    if_bar = pgroup("INTERFACCE (attiva/disattiva)")
+    for _kind in ("audio", "rnode", "gps", "sdr"):
+        _b = tk.Button(if_bar, text=f"IF {_kind.upper()}", command=lambda k=_kind: act(_toggle_iface, k),
+                       bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG, **BTN)
+        _b.pack(side="left", padx=(0, 6))
+        IF_BTNS[_kind] = _b
 
     pbar2 = pgroup(t("grp.radio"))
     pbar3 = pgroup(t("grp.gps"))

@@ -89,9 +89,23 @@ def start_socat() -> bool:
     return True
 
 
-def start_direwolf(cfg: dict, mode: str | None = None) -> str:
-    if is_running("direwolf"):
-        return "già attivo"
+def _instance_conf(conf_path, instance: int, audio: str | None = None):
+    """Crea una config Direwolf per l'istanza N con KISS/AGWPE offset e ADEVICE scelto."""
+    import re
+    kp = KISS_PORT + instance * 2
+    ap = AGWPE_PORT + instance * 2
+    txt = Path(conf_path).read_text(encoding="utf-8", errors="replace")
+    txt = re.sub(r"(?m)^KISSPORT\s+\d+", f"KISSPORT  {kp}", txt)
+    txt = re.sub(r"(?m)^AGWPORT\s+\d+", f"AGWPORT  {ap}", txt)
+    if audio:
+        txt = re.sub(r"(?m)^ADEVICE\s+\S+", f"ADEVICE  {audio}", txt)
+    out = Path(conf_path).with_name(f"direwolf-inst{instance}.conf")
+    out.write_text(txt, encoding="utf-8")
+    return str(out), kp, ap
+
+
+def start_direwolf(cfg: dict, mode: str | None = None, instance: int = 0,
+                   audio: str | None = None) -> str:
     exe = _which("direwolf")
     if not exe:
         raise RuntimeError("direwolf non installato (esegui setup_packet.sh)")
@@ -103,9 +117,17 @@ def start_direwolf(cfg: dict, mode: str | None = None) -> str:
             "tnc1200": t["direwolf1200"]}.get(mode, t["direwolf"])
     if not Path(conf).is_file():
         raise RuntimeError(f"config Direwolf mancante: {conf} (avvia packetradio-tui/gui o 'packetradio sync')")
+    if instance:
+        conf, kp, ap = _instance_conf(conf, instance, audio)
+    else:
+        if audio:
+            conf, kp, ap = _instance_conf(conf, instance, audio)
+        else:
+            kp, ap = KISS_PORT, AGWPE_PORT
     _spawn([exe, "-c", str(conf)], log=DW_LOG)
-    start_socat()
-    return f"avviato ({mode})"
+    start_socat() if instance == 0 else None
+    extra = f" istanza={instance} KISS={kp} AGWPE={ap}" if instance or audio else ""
+    return f"avviato ({mode}){extra}"
 
 
 def tncattach_running() -> list[int]:

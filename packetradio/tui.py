@@ -575,14 +575,22 @@ def main() -> int:
 
         def _staz(self) -> None:
             def work() -> str:
-                from .core import aprs_ingest
+                from .core import aprs_ingest, locator
                 st = aprs_ingest.collect(self.cfg, kiss_seconds=1.0)
                 if not st:
                     return "nessuna stazione APRS ricevuta"
-                lines = [f"{s['call']:<10} {s['lat']:.4f},{s['lon']:.4f} "
-                         f"[{s.get('source', '')}] {str(s.get('comment', ''))[:30]}"
-                         for s in st.values()]
-                return f"{len(st)} stazioni APRS:\n" + "\n".join(lines[:40])
+                home = locator.origin(self.cfg)
+                loc = (self.cfg.get("identity", {}) or {}).get("locator") or ""
+                lines = []
+                for s in locator.sort_by_distance(st, home):
+                    rel = locator.rel(home, s.get("lat", 0.0), s.get("lon", 0.0))
+                    dist = locator.fmt_rel(rel) or "      -"
+                    lines.append(f"{s['call']:<10} {s['lat']:.4f},{s['lon']:.4f} {dist} "
+                                 f"[{s.get('source', '')}] {str(s.get('comment', ''))[:24]}")
+                head = f"{len(st)} stazioni APRS"
+                head += (f" — distanza/azimut dal locator {loc}:" if home
+                         else " (locator assente: imposta identity.locator):")
+                return head + "\n" + "\n".join(lines[:40])
             self._bg(work, "#stazst")
 
         def _rns_status(self) -> None:

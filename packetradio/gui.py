@@ -700,12 +700,18 @@ def main() -> int:
         log(f"web: http://{host}:{port}/")
 
     def _staz_collect() -> str:
-        from .core import aprs_ingest
+        from .core import aprs_ingest, locator
         st = aprs_ingest.collect(cfg, kiss_seconds=1.0)
         if not st:
             return "nessuna stazione APRS ricevuta"
-        return "; ".join(f"{s['call']} {s['lat']:.4f},{s['lon']:.4f} [{s.get('source', '')}]"
-                         for s in st.values())
+        home = locator.origin(cfg)
+        out = []
+        for s in locator.sort_by_distance(st, home):
+            dist = locator.fmt_rel(locator.rel(home, s.get("lat", 0.0), s.get("lon", 0.0)))
+            out.append(f"{s['call']} {s['lat']:.4f},{s['lon']:.4f}"
+                       + (f" {dist}" if dist else "")
+                       + f" [{s.get('source', '')}]")
+        return "; ".join(out)
 
     nbtn("SCAN RETE", lambda: act(_net_scan))
     nbtn("NET", lambda: act(_net_probe))

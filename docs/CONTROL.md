@@ -125,7 +125,9 @@ python3 -m packetradio gen
 | `packetradio net` | probe dei dispositivi di rete configurati (`devices`: LoRa APRS, ADS-B) |
 | `packetradio scan [subnet]` | **scansione LAN**: trova LoRa APRS Guzman (:8001 KISS + :80) e ADS-B (:30005/:30003 + :8080) |
 | `packetradio device list\|add\|rm` | gestione dispositivi di rete a mano (`add <nome> <lora-aprs\|adsb> <ip> [--port] [--web-port]`) |
-| `packetradio map [--port N] [--no-auto]` | avvia la mappa web (Leaflet/OSM) con filtri per sorgente + **auto-collect** stazioni |
+| `packetradio map [--port N] [--no-auto]` | avvia la mappa web (Leaflet) con tile **offline** da `maps/`, filtri sorgente + **auto-collect** stazioni |
+| `packetradio map layers` | elenca i layer offline rilevati in `maps/` (cartelle XYZ e `*.mbtiles`) |
+| `packetradio map download --bbox "W,S,E,N" --zoom 8-12 --source topo\|osm [--out DIR]` | scarica i tile (OpenTopoMap/OSM) in `maps/<source>` per l'uso offline |
 | `packetradio up <profilo>` | avvia un profilo (`aprs`,`packet2400`,`winlink`,`rns`,`packet`) |
 | `packetradio logs --all` | log aggregato di tutte le sorgenti con prefisso |
 | `packetradio gen` | crea i file personali **mancanti**; se esistono NON li tocca (importa i valori nel profilo) |
@@ -340,6 +342,40 @@ packetradio gen --overwrite                               # applica (con backup)
 - Usata da: `start_direwolf()` (istanza automatica), `packetnet.conf` generato
   (`KISS_PORT`), `start_tncattach()` (`-P`), `ax25 up/down` (sync del profilo prima
   dell'up) e `status` (`kiss_port` / `agwpe_port` nel JSON).
+
+## Mappa offline: Leaflet locale, `maps/`, MBTiles, TopoMap (v0.2.2)
+
+- **Leaflet in locale**: `packetradio/static/leaflet.{js,css}` (1.9.4, MIT) serviti dal
+  mapserver su `/leaflet.js` e `/leaflet.css` → **nessuna CDN**, la mappa si apre anche
+  senza internet (prima usava `unpkg.com`).
+- **Cartella mappe**: `maps/` nel progetto (in `.gitignore`: dati grandi, non vanno in git;
+  `map_maps_dir` per cambiarla). **Auto-scan**: ogni sottocartella con tile
+  `{z}/{x}/{y}.png` e ogni `*.mbtiles` diventa un **layer** (nome = cartella/file).
+  In alternativa lista esplicita in `map_layers`.
+- **`core/tiles.py`**:
+  - `DirSource` → cartelle slippy XYZ (tollera lo **zero-padding**: `06/30/29.png`
+    trovato anche chiedendo `6/30/29.png`);
+  - `MBTilesSource` → `.mbtiles` via `sqlite3` (stdlib) con **flip Y** TMS→XYZ
+    (`y_tms = (1<<z)-1-y`) e `Content-Type` da `metadata.format`;
+  - `layers()`, `layers_info()`, `get_tile()`, `latlon_to_tile()`, `tiles_for_bbox()`,
+    `parse_bbox()`, `parse_zooms()`, `download()`.
+- **Endpoint**: `GET /tiles/<layer>/<z>/<x>/<y>.png` (404 se tile/layer mancante),
+  `GET /leaflet.js|/leaflet.css`, `GET /meta.json` ora con `layers`, `default_layer`,
+  `online_fallback`, `topomap`, `base` (`offline`/`online`), `maps_dir`.
+- **UI**: selettore strati (in alto a destra) con i layer **offline** (`OFF · nome`) +
+  **OSM (online)** se `map_online_fallback` + **OpenTopoMap (online)** se `map_topomap`;
+  default = primo layer offline (o `map_default_layer`), indicatore `offline/online`
+  nel pannello; attribuzioni corrette (OSM ODbL, OpenTopoMap CC-BY-SA).
+- **Download**: `packetradio map download --bbox "11.5,44.5,13.5,46.5" --zoom 8-12 --source topo`
+  → salva in `maps/topo/` (o `maps/osm/`, o `--out`), salta i tile già presenti
+  (riprendibile), `--throttle` (default 0.2 s) e `--max-tiles` come limiti di sicurezza;
+  a fine download il layer appare da solo (auto-scan). **Policy**: OpenTopoMap/OSM sono
+  per uso personale, con attribuzione e senza download massivi.
+- **Config**: `map_maps_dir`, `map_layers`, `map_default_layer`, `map_online_fallback`,
+  `map_topomap`.
+- **Mappe già presenti nel repo di lavoro** (copiate, non versionate): `maps/OSMTiles`
+  (XYZ, zoom 0–18) e `maps/OSM-OpenCPN2-Adria.mbtiles` (nautica Adriatico, zoom 10–18,
+  114k tile).
 
 ## Prossimi passi (roadmap)
 - Wizard guidato primo avvio (dati + scelta periferica).

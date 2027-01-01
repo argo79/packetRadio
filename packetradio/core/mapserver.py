@@ -1,16 +1,30 @@
-"""Mini server HTTP per la MAPPA (Leaflet/OSM) con filtri per sorgente."""
+"""Mini server HTTP per la MAPPA (Leaflet) con filtri sorgente e **tile offline**.
+
+Base layers: tile offline dalla cartella mappe (``maps/``: cartelle XYZ o ``*.mbtiles``),
+piu' **OSM online** (fallback) e **OpenTopoMap online**. Leaflet e' servito in locale
+(``packetradio/static``) cosi' la mappa funziona anche senza internet.
+"""
 from __future__ import annotations
 
 import json
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote
 
-from . import positions
+from . import positions, tiles
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+_TILE_RE = re.compile(r"^/tiles/([^/]+)/(\d+)/(\d+)/(\d+)\.(png|jpg|jpeg|webp)$")
+_STATIC_OK = {"leaflet.js": "application/javascript; charset=utf-8",
+              "leaflet.css": "text/css; charset=utf-8"}
+_STATIC_CACHE: dict = {}
 
 HTML = """<!doctype html>
 <html><head><meta charset="utf-8"><title>packetRadio MAP</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="/leaflet.css"/>
+<script src="/leaflet.js"></script>
 <style>
 html,body,#m{height:100%;margin:0;background:#050505}
 #panel{position:absolute;z-index:1000;top:8px;left:8px;max-height:calc(100% - 24px);overflow:auto;
@@ -31,7 +45,32 @@ html,body,#m{height:100%;margin:0;background:#050505}
 var COLORS={direwolf:'#00ff9c',RF:'#00ff9c',LoRa:'#22d3ee',iGate:'#ff7a00',APRS:'#38bdf8'};
 function colorOf(s){return COLORS[s]||'#38bdf8'}
 var map=L.map('m').setView([41.9,12.5],6);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+var baseCtl=null,baseSig='',baseLayers={};
+function setBaseLayers(info){
+ var off=(info.layers||[]).filter(function(l){return l.available;});
+ var sig=JSON.stringify([info.default_layer,info.online_fallback,info.topomap,
+   off.map(function(l){return l.url;})]);
+ if(sig===baseSig)return;
+ baseSig=sig;
+ baseLayers={};var pick=null;
+ off.forEach(function(l){
+  var ly=L.tileLayer(l.url,{maxZoom:19,attribution:l.description||l.name});
+  baseLayers['OFF \\u00b7 '+l.name]=ly;
+  if(!pick||(info.default_layer&&l.name===info.default_layer))pick=ly;
+ });
+ if(info.online_fallback){
+  baseLayers['OSM (online)']=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+   {maxZoom:19,attribution:'\\u00a9 OpenStreetMap contributors'});
+ }
+ if(info.topomap){
+  baseLayers['OpenTopoMap (online)']=L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',
+   {maxZoom:17,attribution:'\\u00a9 OpenStreetMap contributors, SRTM | \\u00a9 OpenTopoMap (CC-BY-SA)'});
+ }
+ if(!pick){var kk=Object.keys(baseLayers);pick=kk.length?baseLayers[kk[0]]:null;}
+ if(baseCtl){map.removeControl(baseCtl);}
+ baseCtl=L.control.layers(baseLayers,{}, {position:'topright',collapsed:true}).addTo(map);
+ if(pick){pick.addTo(map);}
+}
 var layers={},marks={},homeMark=null,home=null,first=true,F={};
 function ago(ts){if(!ts)return '-';var d=Math.max(0,Date.now()/1000-ts);
  if(d<60)return Math.round(d)+'s';if(d<3600)return Math.round(d/60)+'m';return Math.round(d/3600)+'h';}
@@ -90,6 +129,7 @@ function panel(data,meta){
  el.appendChild(list);
  var m=meta.auto||{};
  document.getElementById('meta').textContent='\\u00b7 '+
+  (meta.base==='offline'?'offline':'online')+' \\u00b7 '+
   (m.running?('auto '+Math.round(m.interval||0)+'s'):'auto off')+' \\u00b7 n='+data.length+
   (home?(' \\u00b7 '+home.locator):'');
 }
@@ -97,7 +137,7 @@ function load(){
  Promise.all([fetch('/positions.json').then(function(r){return r.json();}),
               fetch('/meta.json').then(function(r){return r.json();})])
   .then(function(res){var data=res[0]||[],meta=res[1]||{};
-   home=meta.home||null;panel(data,meta);render(data);})
+   setBaseLayers(meta);home=meta.home||null;panel(data,meta);render(data);})
   .catch(function(){});
 }
 load();setInterval(load,4000);
@@ -110,22 +150,59 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):  # silenzia i log HTTP
         pass
 
-    def do_GET(self):
-        if self.path.startswith("/positions.json"):
-            body = json.dumps(positions_payload(self.cfg)).encode()
-            ctype = "application/json"
-        elif self.path.startswith("/meta.json"):
-            body = json.dumps(meta_payload(self.cfg)).encode()
-            ctype = "application/json"
-        else:
-            body = HTML.encode()
-            ctype = "text/html; charset=utf-8"
-        self.send_response(200)
+    def _send(self, body: bytes, ctype: str, status: int = 200, cache: str = "no-store"):
+        self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _static(self, name: str) -> None:
+        """Serve Leaflet in locale (`packetradio/static`): niente CDN, funziona offline."""
+        if name not in _STATIC_OK:
+            return self._send(b"not found", "text/plain", 404)
+        data = _STATIC_CACHE.get(name)
+        if data is None:
+            try:
+                data = (STATIC_DIR / name).read_bytes()
+            except OSError:
+                return self._send(f"/* manca {name} */".encode(), _STATIC_OK[name], 404)
+            _STATIC_CACHE[name] = data
+        return self._send(data, _STATIC_OK[name], 200, cache="max-age=86400")
+
+    def _tile(self, path: str) -> None:
+        """Serve un tile offline da `/tiles/<layer>/<z>/<x>/<y>.png`."""
+        m = _TILE_RE.match(path)
+        if not m:
+            return self._send(b"bad tile request", "text/plain", 400)
+        layer = unquote(m.group(1))
+        z, x, y = int(m.group(2)), int(m.group(3)), int(m.group(4))
+        try:
+            got = tiles.get_tile(self.cfg, layer, z, x, y)
+        except Exception:  # noqa: BLE001
+            got = None
+        if not got:
+            return self._send(b"", "image/png", 404, cache="max-age=60")
+        body, ctype = got
+        return self._send(body, ctype, 200, cache="max-age=86400")
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path.startswith("/positions.json"):
+            return self._send(json.dumps(positions_payload(self.cfg)).encode(),
+                              "application/json")
+        if path.startswith("/meta.json"):
+            return self._send(json.dumps(meta_payload(self.cfg)).encode(),
+                              "application/json")
+        if path in ("/leaflet.js", "/leaflet.css"):
+            return self._static(path.lstrip("/"))
+        if path.startswith("/tiles/"):
+            return self._tile(path)
+        return self._send(HTML.encode(), "text/html; charset=utf-8")
 
 
 def _raw_positions(cfg: dict) -> list[dict]:
@@ -175,7 +252,7 @@ def positions_payload(cfg: dict) -> list[dict]:
 
 
 def meta_payload(cfg: dict) -> dict:
-    """Info per la UI mappa: posizione dell'operatore (locator) + stato auto-collect."""
+    """Info per la UI mappa: locator/auto-collect + **layer offline** e opzioni base."""
     from . import aprs_ingest, locator
     from .config import call_with_ssid
     ident = cfg.get("identity", {}) or {}
@@ -188,7 +265,17 @@ def meta_payload(cfg: dict) -> dict:
         auto = aprs_ingest.auto_status()
     except Exception:  # noqa: BLE001
         auto = {}
-    return {"home": h, "auto": auto, "map_port": cfg.get("map_port", 8088)}
+    try:
+        linfo = tiles.layers_info(cfg)
+    except Exception:  # noqa: BLE001
+        linfo = []
+    offline = any(l.get("available") for l in linfo)
+    return {"home": h, "auto": auto, "map_port": cfg.get("map_port", 8088),
+            "layers": linfo, "default_layer": cfg.get("map_default_layer") or "",
+            "online_fallback": bool(cfg.get("map_online_fallback", True)),
+            "topomap": bool(cfg.get("map_topomap")),
+            "base": "offline" if offline else "online",
+            "maps_dir": str(tiles.maps_dir(cfg))}
 
 
 def serve(cfg: dict, port: int = 8088):

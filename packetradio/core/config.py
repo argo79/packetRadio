@@ -120,6 +120,13 @@ DEFAULTS: dict = {
     "iface_sel": {"audio": 0, "sdr": 0, "rnode": 0, "gps": 0},
     "map_port": 8088,
     "map_auto_seconds": 30,
+    # mappa offline: cartella mappe (default `maps/` nel progetto, fuori da git),
+    # layer espliciti (se vuoto -> auto-scan della cartella), fallback online e TopoMap.
+    "map_maps_dir": "maps",
+    "map_layers": [],
+    "map_default_layer": "",
+    "map_online_fallback": True,
+    "map_topomap": False,
 }
 
 

@@ -38,10 +38,17 @@ python3 -m packetradio gui      # dashboard desktop (Tkinter, verde/arancio neon
 python3 -m packetradio tui      # TUI terminale (serve: pipx install textual)
 python3 -m packetradio status   # stato componenti (direwolf, pat, ax0, rnsd, yaac)
 python3 -m packetradio config init && python3 -m packetradio gen   # profilo unico -> config personali
-python3 -m packetradio map      # mappa web APRS (auto-collect stazioni, km/azimut dal locator)
+python3 -m packetradio map      # mappa web APRS (tile offline, auto-collect, km/azimut dal locator)
+python3 -m packetradio map layers               # mappe offline in maps/ (cartelle XYZ e *.mbtiles)
+python3 -m packetradio map download --bbox "11.5,44.5,13.5,46.5" --zoom 8-12 --source topo
 python3 -m packetradio fldigi status            # fldigi via XML-RPC (modo/frequenza)
 python3 -m packetradio winlink ics213 --to RMCALL --msg "testo" --send   # form ICS-213 + invio
 ```
+
+**Mappa offline**: `maps/` nel progetto (in `.gitignore`) viene scansionata in automatico —
+cartelle di tile `{z}/{x}/{y}.png` e file `*.mbtiles` diventano strati selezionabili;
+Leaflet è servito in locale, quindi la mappa funziona senza internet. `map download` scarica
+i tile (OpenTopoMap/OSM) direttamente in `maps/`.
 Dettagli: [`docs/CONTROL.md`](docs/CONTROL.md).
 
 ## Note

@@ -434,14 +434,43 @@ def cmd_device(args, cfg) -> int:
 
 def cmd_map(args, cfg) -> int:
     import webbrowser
-    from .core import aprs_ingest, mapserver
+    from .core import aprs_ingest, mapserver, tiles
+    action = getattr(args, "action", None) or "serve"
+    if action == "layers":
+        ls = tiles.layers_info(cfg)
+        if not ls:
+            print(f"nessun layer offline in {tiles.maps_dir(cfg)} "
+                  "(cartelle XYZ o *.mbtiles)")
+        for lay in ls:
+            print(f"  {lay['name']:<24} {lay['type']:<8} "
+                  f"{'OK' if lay.get('available') else 'MANCA'}  {lay.get('path', '')}")
+            extra = []
+            if lay.get("format"):
+                extra.append(f"format={lay['format']}")
+            if lay.get("bounds"):
+                extra.append(f"bounds={lay['bounds']}")
+            print(f"      url: {lay.get('url')}" + ("  " + " ".join(extra) if extra else ""))
+        print(f"cartella mappe: {tiles.maps_dir(cfg)}")
+        return 0
+    if action == "download":
+        res = tiles.download(cfg, bbox_text=args.bbox or "", zooms_text=args.zoom or "8-12",
+                             source=args.source or "topo", out=args.out,
+                             throttle=args.throttle, progress=print,
+                             max_tiles=args.max_tiles)
+        print(("OK   " if res.get("ok") else "FAIL ") + str(res.get("detail")))
+        if res.get("ok"):
+            print(f"layer pronto: '{Path(res['dir']).name}' "
+                  f"(auto-scan di {tiles.maps_dir(cfg)}) — ricarica la mappa")
+        return 0 if res.get("ok") else 1
     port = getattr(args, "port", None) or cfg.get("map_port", 8088)
     srv = mapserver.serve(cfg, port)
     url = f"http://127.0.0.1:{port}/"
     auto_txt = ""
     if not getattr(args, "no_auto", False):
         auto_txt = " · " + aprs_ingest.start_auto(cfg)["detail"]
-    print(f"MAPPA su {url}{auto_txt}  (Ctrl-C per fermare)")
+    off = [l["name"] for l in tiles.layers_info(cfg) if l.get("available")]
+    off_txt = (" · offline: " + ", ".join(off)) if off else " · solo online"
+    print(f"MAPPA su {url}{auto_txt}{off_txt}  (Ctrl-C per fermare)")
     try:
         webbrowser.open(url)
     except Exception:  # noqa: BLE001
@@ -642,10 +671,21 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--web-port", type=int)
     sp = sub.add_parser("gps", help="GPS u-blox (gpsd + cgps/xgps)")
     sp.add_argument("action", choices=["status", "start", "stop", "restart", "fix", "cgps", "xgps"])
-    sp = sub.add_parser("map", help="avvia la mappa web (Leaflet/OSM) con filtri sorgente")
+    sp = sub.add_parser("map", help="mappa web (Leaflet) con tile offline + filtri sorgente")
+    sp.add_argument("action", nargs="?", choices=["serve", "layers", "download"],
+                    help="serve (default) | layers: elenca le mappe offline | download: scarica tile")
     sp.add_argument("--port", type=int)
     sp.add_argument("--no-auto", action="store_true",
                     help="non avviare l'auto-collect delle stazioni APRS")
+    sp.add_argument("--bbox", help="download: 'W,S,E,N' in gradi decimali (es. 11.5,44.5,13.5,46.5)")
+    sp.add_argument("--zoom", default="8-12", help="download: zoom (es. 8-12 oppure 10,12)")
+    sp.add_argument("--source", choices=["topo", "osm"], default="topo",
+                    help="download: sorgente tile (default topo = OpenTopoMap)")
+    sp.add_argument("--out", help="download: cartella di uscita (default: maps/<source>)")
+    sp.add_argument("--throttle", type=float, default=0.2,
+                    help="download: pausa in secondi tra i tile (default 0.2)")
+    sp.add_argument("--max-tiles", type=int, default=20000,
+                    help="download: limite di sicurezza sul numero di tile")
     sub.add_parser("down", help="ferma tutti i tool")
 
     for name in ("start", "stop", "open"):

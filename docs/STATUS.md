@@ -32,6 +32,10 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   `map_auto_seconds`, pulsanti **AUTO STAZ** GUI/TUI, avviato da `packetradio map` / `open_map`).
 - **Punto 5 — istanza -> KISS**: `process.dw_instance/dw_ports/kiss_port`; Direwolf, `packetnet.conf` (`KISS_PORT`),
   `tncattach`, `ax25_up` e `status` usano la **porta KISS dell'istanza selezionata** (8001+2N); ax25 fa `sync` prima di up/down.
+- **Mappa offline**: `core/tiles.py` (cartelle XYZ con **zero-padding** + `*.mbtiles` con **flip Y** TMS->XYZ),
+  **Leaflet locale** (`packetradio/static`, niente CDN), endpoint `/tiles/<layer>/<z>/<x>/<y>.png` +
+  selettore strati (offline / OSM online / **OpenTopoMap**), `map layers` e `map download`
+  (`--bbox --zoom --source topo|osm`), auto-scan di `maps/` (gitignored: mappe utente copiate li').
 
 ## Da fare (prossimo)
 1. Wizard guidato primo avvio (dati + scelta periferica).
@@ -43,7 +47,7 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
 ## Test / smoke
 ```
 python3 -m compileall -q packetradio
-python3 -m unittest discover -s tests          # 40 test
+python3 -m unittest discover -s tests          # 56 test
  timeout 6 python3 -m packetradio gui           # rc 124 = ok
 timeout 8 script -qc 'packetradio-tui' /dev/null  # nessun Traceback
 ```

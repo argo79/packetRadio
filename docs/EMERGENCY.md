@@ -40,4 +40,6 @@ packetradio status        # stato componenti
 packetradio rnsync        # allinea IP RNode nel config Reticulum
 packetradio contacts list # contatti Reticulum
 packetradio tui | gui     # interfacce con stati a 3 livelli
+packetradio map           # mappa web APRS (tile offline in maps/, funziona senza internet)
+packetradio map layers    # elenco mappe offline (cartelle XYZ e *.mbtiles)
 ```

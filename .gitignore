@@ -9,3 +9,6 @@ configs/direwolf.conf
 configs/direwolf-packet-2400.conf
 configs/pat-config.json
 configs/reticulum-kiss-interface.txt
+# Mappe offline dell'utente (tile XYZ, *.mbtiles): dati grandi, NON in git.
+# Creata/usata in automatico dalla mappa web (mapserver) e da `packetradio map download`.
+maps/

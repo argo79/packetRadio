@@ -140,27 +140,46 @@ def actions(cfg: dict) -> dict:
 
 
 def enumerate_ifaces(cfg: dict) -> dict:
-    """Istanze di interfaccia rilevate (multi-interfaccia) con flag `active`."""
-    from . import gps as _gps, rnode as _rnode
+    """Istanze di interfaccia rilevate (multi-interfaccia: più audio/SDR) con flag `active`."""
+    from . import gps as _gps, hardware, rnode as _rnode
     h = hw()
     ic = cfg.get("interfaces", {}) if isinstance(cfg, dict) else {}
 
     def _active(key, i=0):
         lst = ic.get(key)
-        if isinstance(lst, list) and i < len(lst) and isinstance(lst[i], dict):
-            return bool(lst[i].get("active", True))
+        if isinstance(lst, bool):
+            return lst
+        if isinstance(lst, list):
+            if i < len(lst):
+                if isinstance(lst[i], dict):
+                    return bool(lst[i].get("active", True))
+                if isinstance(lst[i], bool):
+                    return lst[i]
+            return True
         return True
 
     out = {"audio": [], "rnode": [], "gps": [], "sdr": []}
-    if h["audio"]:
-        out["audio"].append({"id": 0, "dev": cfg.get("audio", {}).get("device"),
-                             "active": _active("audio")})
+    try:
+        for i, c in enumerate(hardware.audio_cards()):
+            out["audio"].append({"id": i, "dev": c.get("plughw"), "name": c.get("desc"),
+                                 "active": _active("audio", i)})
+    except Exception:  # noqa: BLE001
+        if h["audio"]:
+            out["audio"].append({"id": 0, "dev": cfg.get("audio", {}).get("device"),
+                                 "active": _active("audio", 0)})
     if h["rnode"]:
-        out["rnode"].append({"id": 0, "dev": _rnode.find_port(), "active": _active("rnode")})
+        out["rnode"].append({"id": 0, "dev": _rnode.find_port(), "active": _active("rnode", 0)})
     if h["gps"]:
-        out["gps"].append({"id": 0, "dev": _gps.gps_tty(), "active": _active("gps")})
-    if h["sdr"]:
-        out["sdr"].append({"id": 0, "dev": "sdr0", "active": _active("sdr")})
+        out["gps"].append({"id": 0, "dev": _gps.gps_tty(), "active": _active("gps", 0)})
+    n_sdr = 0
+    try:
+        import subprocess
+        usb = subprocess.run(["lsusb"], capture_output=True, text=True, timeout=3).stdout.lower()
+        n_sdr = sum(1 for ln in usb.splitlines() if "0bda:283" in ln)
+    except Exception:  # noqa: BLE001
+        n_sdr = 1 if h["sdr"] else 0
+    for i in range(n_sdr):
+        out["sdr"].append({"id": i, "dev": f"sdr{i}", "active": _active("sdr", i)})
     return out
 
 

@@ -33,12 +33,89 @@ def rtl433_running() -> list[int]:
     return [int(x) for x in out.split() if x.isdigit()]
 
 
+SDR_APPS = ("gqrx", "rtl_433", "rtl_fm", "rtl_sdr", "rtl_power", "dump1090", "dump1090-mutability")
+
+
+def sdr_user(exclude: str | None = None) -> str | None:
+    """Ritorna il processo che sta usando l'SDR (un solo device alla volta), se presente."""
+    for name in SDR_APPS:
+        if name == exclude:
+            continue
+        try:
+            out = subprocess.run(["pgrep", "-x", name], capture_output=True, text=True,
+                                 timeout=3).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if out.strip():
+            return name
+    return None
+
+
+def _dump1090_which():
+    return _which("dump1090") or _which("dump1090-mutability")
+
+
+def dump1090_running() -> list[int]:
+    """PIDs di dump1090 (pattern preciso: 'dump1090' come programma, non il comando stesso)."""
+    try:
+        out = subprocess.run(["pgrep", "-f", r"(^|/)dump1090(-mutability)?( |$)"],
+                             capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    me = (os.getpid(), os.getppid())
+    return [int(x) for x in out.split() if x.isdigit() and int(x) not in me]
+
+
+def start_dump1090() -> dict:
+    """Avvia dump1090 (ADS-B). Un solo processo può usare l'SDR."""
+    exe = _dump1090_which()
+    if not exe:
+        return {"ok": False, "detail": "dump1090 non installato (apt install dump1090-mutability)"}
+    if dump1090_running():
+        return {"ok": True, "detail": "dump1090 già attivo"}
+    busy = sdr_user(exclude="dump1090")
+    if busy:
+        return {"ok": False, "detail": f"SDR occupato da {busy}: chiudilo prima"}
+    log = LOG_DIR / "dump1090.log"
+    try:
+        fh = open(log, "ab")
+        p = subprocess.Popen([exe, "--net"], stdout=fh, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        return {"ok": False, "detail": str(e)}
+    time.sleep(1.0)
+    if p.poll() is not None:
+        return {"ok": False, "detail": "dump1090 terminato (device occupato?)"}
+    return {"ok": True, "detail": f"dump1090 avviato (web/30003) → {log}"}
+
+
+def stop_dump1090(timeout: float = 3.0) -> int:
+    pids = [p for p in dump1090_running() if p not in (os.getpid(), os.getppid())]
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    deadline = time.time() + timeout
+    while time.time() < deadline and dump1090_running():
+        time.sleep(0.2)
+    for pid in dump1090_running():
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    return len(pids)
+
+
 def start_rtl433(freqs: str = "", log: Path | None = None) -> dict:
     exe = _which("rtl_433")
     if not exe:
         return {"ok": False, "detail": "rtl_433 non installato (apt install rtl-433)"}
     if rtl433_running():
         return {"ok": True, "detail": "rtl_433 già attivo"}
+    busy = sdr_user(exclude="rtl_433")
+    if busy:
+        return {"ok": False, "detail": f"SDR occupato da {busy}: chiudilo prima"}
     cmd = [exe, "-F", "json"]
     for f in [x.strip() for x in (freqs or "").split(",") if x.strip()]:
         cmd += ["-f", f]

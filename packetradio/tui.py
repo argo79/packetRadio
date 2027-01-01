@@ -249,6 +249,8 @@ def main() -> int:
                         yield Button("GQRX", id="app-gqrx")
                         yield Button("RTL433", id="rtl433-start")
                         yield Button("RTL433 STOP", id="rtl433-stop")
+                        yield Button("DUMP1090", id="dump1090-start")
+                        yield Button("DUMP1090 STOP", id="dump1090-stop")
                     yield Static("", id="toolsst", markup=False)
                 with TabPane(i18n.t("tabs.monitor"), id="mon"):
                     yield RichLog(id="monitor", markup=False)
@@ -540,6 +542,15 @@ def main() -> int:
                 return f"rtl_433 fermati: {sdr.stop_rtl433()}"
             self._bg(work, "#toolsst")
 
+        def _dump1090(self, action: str) -> None:
+            def work() -> str:
+                from .core import sdr
+                if action == "start":
+                    r = sdr.start_dump1090()
+                    return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+                return f"dump1090 fermati: {sdr.stop_dump1090()}"
+            self._bg(work, "#toolsst")
+
         def _app_contact_flow(self, key: str) -> None:
             from .core import reticulum as rns
             names = [c.get("name", "") for c in rns.contacts(self.cfg)]
@@ -594,6 +605,10 @@ def main() -> int:
                 self._rtl433("start")
             elif bid == "rtl433-stop":
                 self._rtl433("stop")
+            elif bid == "dump1090-start":
+                self._dump1090("start")
+            elif bid == "dump1090-stop":
+                self._dump1090("stop")
             elif bid == "rnode-tnc":
                 self._tnc_dialog()
             elif bid.startswith("rnode-"):

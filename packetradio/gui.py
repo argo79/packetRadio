@@ -313,7 +313,18 @@ def main() -> int:
         from .core import sdr
         return f"rtl_433 fermati: {sdr.stop_rtl433()}"
 
-    fr = card(tf, "sdr", "SDR (GQRX / rtl_433)")
+    def _dump1090_start() -> str:
+        from .core import sdr
+        r = sdr.start_dump1090()
+        return ("OK " if r["ok"] else "FAIL ") + r["detail"]
+
+    def _dump1090_stop() -> str:
+        from .core import sdr
+        return f"dump1090 fermati: {sdr.stop_dump1090()}"
+
+    fr = card(tf, "sdr", "SDR (GQRX / rtl_433 / ADS-B)")
+    small_btn(fr, "DUMP1090 STOP", lambda: act(_dump1090_stop), T.ORANGE)
+    small_btn(fr, "DUMP1090", lambda: act(_dump1090_start))
     small_btn(fr, "RTL433 STOP", lambda: act(_rtl433_stop), T.ORANGE)
     small_btn(fr, "RTL433", lambda: act(_rtl433_start))
     small_btn(fr, "GQRX", lambda: act(_launch_app, "gqrx"))

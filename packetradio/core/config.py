@@ -94,7 +94,7 @@ DEFAULTS: dict = {
         "contacts": [],
     },
     "sdr": {"tcp_host": "", "tcp_port": 1234},
-    "adsb": {"host": "", "port": 30005, "web_port": ""},
+    "adsb": {"host": "", "port": 30005, "protocol": "beast", "web_port": ""},
     "rnode": {
         "mode": "",
         "bt_pin": "123456",

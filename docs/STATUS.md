@@ -71,6 +71,17 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.18 — ADS-B con scelta porta, collettore+viewer, focus fix**:
+  **focus**: i pulsanti non cambiano aspetto su `:focus` (niente più "selezione" che
+  evidenziava entrambe le colonne). **Titoli di sezione** con classe `.sect` (colore azzurro
+  diverso dalle intestazioni verdi + `margin-top`).
+  **ADS-B**: `service_label` mostra **tutte le porte** (`ADSB host (30003 SBS · 30005 Beast)`);
+  dopo ATTIVA l'utente **sceglie** `[30003 SBS]` o `[30005 Beast]` (quello scelto è b-on e salva
+  `adsb.host/port/protocol`; click = toggle).
+  **Tool ADS-B**: `sdr.start_adsb_client(cfg)` avvia **readsb** locale
+  (`readsb --net-only --net-connector host,porta,protocollo --net-web-port 8082`) che legge il
+  feed remoto e serve il **visualizzatore aerei** su `http://localhost:8082`. `setup_packet.sh`
+  installa `readsb` (+ nota tar1090).
 - **UI v0.2.17 — pallino = attivazione, tool nascosti se spenta**:
   il **pallino** delle interfacce (header + strip `IFACE`) riflette l'**attivazione nell'app**
   (`interfaces.*`): ● attiva · ○ disponibile · – assente (non più i processi di sistema: un `gpsd`

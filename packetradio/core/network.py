@@ -223,13 +223,18 @@ def fmt_net(res: list) -> str:
     return "\n".join(fmt_device(r) for r in (res or []))
 
 
-def _svc(kind: str, name: str, host: str, port, web, configured: bool) -> dict:
+def _svc(kind: str, name: str, host: str, port, web, configured: bool,
+         ports=None) -> dict:
     return {"kind": kind, "name": name or host, "host": host, "port": port,
+            "ports": list(ports or ([port] if port else [])),
             "web_port": web, "configured": bool(configured)}
 
 
 def service_label(s: dict) -> str:
-    """Riga leggibile di un servizio: ``TIPO nome host:porta`` (senza ripetere il tipo)."""
+    """Riga leggibile di un servizio: ``TIPO nome host:porta`` (senza ripetere il tipo).
+
+    Per ADS-B mostra **tutte le porte dati**: ``ADSB host (30003 SBS · 30005 Beast)``.
+    """
     host = str(s.get("host") or "")
     name = str(s.get("name") or "")
     kind = str(s.get("kind") or "").upper()
@@ -237,6 +242,12 @@ def service_label(s: dict) -> str:
         base = host
     else:
         base = f"{name} {host}"
+    if str(s.get("kind") or "") == "adsb":
+        roles = {30003: "SBS", 30005: "Beast"}
+        ps = sorted({int(p) for p in (s.get("ports") or []) if p})
+        if len(ps) > 1 or (ps and ps[0] in roles):
+            parts = [f"{p} {roles.get(p, '')}".strip() for p in ps]
+            return f"{kind} {base} (" + " · ".join(parts) + ")"
     port = s.get("port")
     return f"{kind} {base}".strip() + (f":{port}" if port else "")
 
@@ -274,7 +285,8 @@ def services(cfg: dict, subnet: str | None = None) -> list:
                             ("reticulum-tcp", (4242,))):
             hit = [p for p in ports if p in opens]
             if hit:
-                rows.append(_svc(kind, name, host, hit[-1], web, cf))
+                rows.append(_svc(kind, name, host, hit[-1], web, cf,
+                                 ports=sorted(hit) if kind == "adsb" else None))
                 kinds_host.add(kind)
         # --- device configurato con tipo non ricavato dalle porte ---
         t = str(r.get("type") or "").lower()
@@ -289,16 +301,17 @@ def services(cfg: dict, subnet: str | None = None) -> list:
 
 
 def register_adsb_feed(cfg: dict, host: str, port, web_port=None) -> dict:
-    """Registra un feed ADS-B (host + porta dati 30003/30005) come sorgente per i tool."""
+    """Registra un feed ADS-B (host + porta dati 30003 SBS / 30005 Beast) come sorgente."""
     if not host:
         return {"ok": False, "detail": "host mancante"}
     a = cfg.setdefault("adsb", {})
+    p = int(port) if port else 30005
     a["host"] = host
-    a["port"] = int(port) if port else 30005
+    a["port"] = p
+    a["protocol"] = "sbs" if p == 30003 else "beast"
     if web_port:
         a["web_port"] = int(web_port)
-    return {"ok": True, "detail": f"feed ADS-B registrato: {host}:{a['port']}"
-                                  + (f" (web {a['web_port']})" if a.get("web_port") else "")}
+    return {"ok": True, "detail": f"feed ADS-B: {host}:{p} ({a['protocol']})"}
 
 
 def adsb_monitor_url(cfg: dict) -> str | None:

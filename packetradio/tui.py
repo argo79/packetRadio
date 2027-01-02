@@ -176,30 +176,25 @@ def main() -> int:
         Button { min-width: 10; margin: 0 1 0 0; background: #0b0a08; color: #b5865e;
                  border: round #4a3320; }
         Button.-style-default { background: #0b0a08; color: #b5865e; border: round #4a3320; }
-        /* colori invertiti (verde<->arancio): ATTIVO = arancio pieno (b-on),
-           disponibile = neutro (b-ready, bordo spento), assente = grigio (:disabled).
-           Le intestazioni (.grp) ora sono verdi. */
-        Button:focus { background: #0b0a08; color: #ffd9b0; border: round #7a4a1f;
-                       text-style: bold; background-tint: transparent; }
+        /* Il focus NON cambia l'aspetto: nessuna "selezione" che evidenzia le righe
+           (prima il focus di Textual faceva sembrare selezionate entrambe le colonne).
+           ATTIVO = arancio pieno (b-on), disponibile = neutro, assente = grigio. */
+        Button:focus { background: #0b0a08; color: #b5865e; border: round #4a3320;
+                       background-tint: transparent; }
         Button.b-ready { background: #0b0a08; color: #b5865e; border: round #4a3320; }
-        Button.b-ready:focus { background: #0b0a08; color: #ffd9b0; border: round #7a4a1f;
-                               text-style: bold; background-tint: transparent; }
         Button.b-on { background: #ff7a00; color: #050505; border: round #ff7a00; }
-        Button.b-on:focus { background: #ff7a00; color: #050505; border: round #050505;
-                            text-style: bold; background-tint: transparent; }
         Button.b-on:hover { background: #ff9a3c; color: #050505; }
         Button:disabled { background: #050505; color: #3a322a; border: round #1a1512; }
-        Button:disabled:focus { background: #050505; color: #3a322a; border: round #1a1512;
-                                text-style: bold; background-tint: transparent; }
         /* pulsante di ATTIVAZIONE compatto (inline con il titolo) */
         Button.act { height: 1; min-width: 8; margin: 0; padding: 0 1; border: none;
                      background: #1a2e1f; color: #00ff9c; }
         Button.act-on { background: #ff7a00; color: #050505; }
-        Button.act:focus, Button.act-on:focus { text-style: bold; background-tint: transparent; }
         .row { height: 3; }
         #monhint { color: #3a322a; padding: 0 1; }
         #cfgview, #periphst, #toolsst, #stazst { padding: 1 2; }
         .grp { color: #00ff9c; text-style: bold; padding: 0 1; height: 1; }
+        /* titolo di SEZIONE: colore diverso + stacco dalla sezione precedente */
+        .sect { color: #39c0ff; text-style: bold; padding: 0 1; height: 1; margin: 1 0 0 0; }
         .hdrrow { height: 1; margin: 1 0 0 0; }
         .hdr { height: 1; width: 1fr; padding: 0 1; color: #00ff9c; text-style: bold; }
         #toolsscroll { height: 1fr; }
@@ -246,14 +241,14 @@ def main() -> int:
                 with TabPane(i18n.t("tabs.peripherals"), id="periph"):
                     with Horizontal(id="periphcols"):
                         with VerticalScroll(id="periphscroll"):
-                            yield Static("RILEVA (hardware PC · dispositivi LAN/WiFi)", classes="grp")
+                            yield Static("RILEVA (hardware PC · dispositivi LAN/WiFi)", classes="sect")
                             with Horizontal(classes="row"):
                                 yield Button("RILEVA", id="detect")
                                 yield Button("SCAN RETE", id="net-scan")
-                            yield Static("DISPOSITIVI IN RETE — SCAN RETE", classes="grp")
+                            yield Static("DISPOSITIVI IN RETE — SCAN RETE", classes="sect")
                             yield Vertical(id="netlist")
                             yield Static("INTERFACCE LOCALI — ● attiva · ○ disponibile · – assente",
-                                         classes="grp")
+                                         classes="sect")
                             with Horizontal(classes="hdrrow"):
                                 yield Static("AUDIO", id="audiohdr", classes="hdr")
                                 yield Button("ATTIVA", id="if-audio", classes="act")
@@ -721,7 +716,14 @@ def main() -> int:
                     continue
                 items = []
                 if kind == "adsb":
-                    items.append(Button("USO FEED", id=f"netfeed-{i}"))
+                    a = self.cfg.get("adsb") or {}
+                    ports = s.get("ports") or ([s.get("port")] if s.get("port") else [30005])
+                    names = {30003: "30003 SBS", 30005: "30005 Beast"}
+                    for p in sorted({int(x) for x in ports if x}):
+                        sel = (a.get("host") == s.get("host")
+                               and int(a.get("port") or 0) == p)
+                        items.append(Button(names.get(p, str(p)), id=f"netfeed-{i}-{p}",
+                                            classes="b-on" if sel else ""))
                 elif kind == "lora-aprs":
                     if s.get("web_port"):
                         items.append(Button("APRI WEB", id=f"netweb-{i}"))
@@ -1179,16 +1181,11 @@ def main() -> int:
             elif bid == "adsb-open":
                 def _adsb_work() -> str:
                     import webbrowser
-                    from .core import network
-                    url = network.adsb_monitor_url(self.cfg)
-                    if url:
-                        webbrowser.open(url)
-                        return f"ADS-B monitor: {url}"
-                    a = self.cfg.get("adsb") or {}
-                    if a.get("host"):
-                        return (f"feed ADS-B registrato: {a['host']}:{a.get('port')} "
-                                "(nessuna web UI configurata)")
-                    return "nessun feed ADS-B: SCAN RETE → USO FEED"
+                    from .core import sdr
+                    r = sdr.start_adsb_client(self.cfg)
+                    if r.get("ok") and r.get("url"):
+                        webbrowser.open(r["url"])
+                    return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
                 self._bg(_adsb_work, "#toolsst")
             elif bid == "pat-web":
                 def _pat_web_work() -> str:
@@ -1201,6 +1198,38 @@ def main() -> int:
                 self._fldigi(bid[len("fldigi-"):])
             elif bid.startswith("winlink-"):
                 self._winlink(bid[len("winlink-"):])
+            elif bid.startswith("netfeed-"):
+                parts = bid.split("-")
+                try:
+                    i = int(parts[1])
+                except (IndexError, ValueError):
+                    i = 0
+                port = None
+                if len(parts) > 2:
+                    try:
+                        port = int(parts[2])
+                    except ValueError:
+                        port = None
+                rows = getattr(self, "_svc_rows", [])
+                if 0 <= i < len(rows):
+                    s = rows[i]
+                    a = self.cfg.setdefault("adsb", {})
+                    cur_port = int(a.get("port") or 0)
+                    if (a.get("host") == s.get("host")
+                            and cur_port == int(port or s.get("port") or 0)):
+                        a["host"] = ""          # toggle off
+                        msg = "feed ADS-B rimosso"
+                    else:
+                        from .core import network as _net
+                        r = _net.register_adsb_feed(self.cfg, s["host"],
+                                                    port or s.get("port"), s.get("web_port"))
+                        msg = r["detail"]
+                    try:
+                        C.save_config(self.cfg)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    self._render_services(rows)
+                    self.notify(msg)
             elif bid.startswith("if-"):
                 kind = bid[len("if-"):]
                 from .core import availability as _av2

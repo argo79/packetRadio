@@ -105,7 +105,7 @@ fi
 # ------------------------------- Funzioni di installazione -------------------
 CORE_PKGS="direwolf ax25-tools ax25-apps libax25 libax25-dev soundmodem linpac git build-essential cmake curl wget ca-certificates pipx net-tools usbutils psmisc socat libqt5serialport5 libqt5core5a libqt5gui5 libqt5widgets5"
 EXTRA_PKGS="fldigi wsjtx xastir"
-SDR_PKGS="rtl-sdr rtl-433 soapysdr-tools gqrx-sdr dump1090-mutability"
+SDR_PKGS="rtl-sdr rtl-433 soapysdr-tools gqrx-sdr dump1090-mutability readsb"
 
 install_tncattach() {
   step "tncattach (IP over packet radio)"
@@ -347,6 +347,23 @@ install_sdr() {
     ok "Blacklist già presente: $bl"
   fi
   build_aptdec
+  install_adsb
+}
+
+install_adsb() {
+  step "ADS-B: collettore readsb + visualizzatore tar1090 (feed remoto 30003/30005)"
+  if have readsb || have dump1090-fa; then
+    ok "collettore ADS-B già presente ($(command -v readsb || command -v dump1090-fa))"
+  else
+    sudo apt-get install -y readsb \
+      || warn "readsb non disponibile in apt: aggiungi la repo tar1090/readsb (github.com/wiedehopf/adsb-scripts)"
+  fi
+  if [[ -d /usr/local/share/tar1090 || -d /usr/share/tar1090 ]]; then
+    ok "tar1090 (visualizzatore aerei) già presente"
+  else
+    info "tar1090 (mappa aerei): opzionale, installa con:"
+    info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/tar1090/raw/master/install.sh)\""
+  fi
 }
 
 build_aptdec() {

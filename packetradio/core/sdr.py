@@ -117,6 +117,62 @@ def stop_dump1090(timeout: float = 3.0) -> int:
     return len(pids)
 
 
+ADSB_WEB_PORT = 8082
+
+
+def adsb_collector_running() -> list[int]:
+    """PID del collettore ADS-B locale (readsb)."""
+    try:
+        out = subprocess.run(["pgrep", "-x", "readsb"], capture_output=True, text=True,
+                             timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [int(x) for x in out.split() if x.isdigit()]
+
+
+def start_adsb_client(cfg: dict) -> dict:
+    """Avvia readsb locale che legge il feed ADS-B remoto scelto e serve il viewer web.
+
+    Il feed è quello registrato (config `adsb.host` / `adsb.port` / `adsb.protocol`):
+    ``readsb --net-only --net-connector host,porta,protocollo --net-web-port 8082``.
+    Ritorna ``{ok, detail, url}`` con l'URL del visualizzatore aerei locale.
+    """
+    a = (cfg or {}).get("adsb") or {}
+    host = a.get("host")
+    if not host:
+        return {"ok": False, "detail": "nessun feed ADS-B: SCAN RETE → ATTIVA → scegli 30003/30005"}
+    exe = _which("readsb")
+    if not exe:
+        return {"ok": False,
+                "detail": "readsb non installato (esegui setup_packet.sh / sudo apt install readsb)"}
+    url = f"http://localhost:{ADSB_WEB_PORT}"
+    if adsb_collector_running():
+        return {"ok": True, "detail": f"collettore ADS-B già attivo → {url}", "url": url}
+    port = int(a.get("port") or 30005)
+    proto = a.get("protocol") or ("sbs" if port == 30003 else "beast")
+    cmd = [exe, "--net-only", "--net-connector", f"{host},{port},{proto}",
+           "--net-web-port", str(ADSB_WEB_PORT), "--write-json", "/tmp/readsb",
+           "--net-api-port", "30106"]
+    log = LOG_DIR / "readsb.log"
+    try:
+        fh = open(log, "ab")
+        p = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        return {"ok": False, "detail": str(e)}
+    time.sleep(1.0)
+    if p.poll() is not None:
+        tail = ""
+        try:
+            tail = log.read_text(errors="replace")[-200:]
+        except OSError:
+            pass
+        return {"ok": False, "detail": "readsb terminato: " + tail.strip()}
+    _track("readsb", p.pid)
+    return {"ok": True, "detail": f"collettore ADS-B (feed {host}:{port} {proto}) → {url}",
+            "url": url}
+
+
 def start_rtl433(freqs: str = "", log: Path | None = None,
                  host: str | None = None, port=None) -> dict:
     exe = _which("rtl_433")

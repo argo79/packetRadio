@@ -540,15 +540,11 @@ def main() -> int:
 
     def _adsb_open() -> str:
         import webbrowser
-        from .core import network
-        url = network.adsb_monitor_url(cfg)
-        if url:
-            webbrowser.open(url)
-            return f"ADS-B monitor: {url}"
-        a = cfg.get("adsb") or {}
-        if a.get("host"):
-            return f"feed ADS-B registrato: {a['host']}:{a.get('port')} (nessuna web UI)"
-        return "nessun feed ADS-B: SCAN RETE → USO FEED"
+        from .core import sdr
+        r = sdr.start_adsb_client(cfg)
+        if r.get("ok") and r.get("url"):
+            webbrowser.open(r["url"])
+        return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
 
     fr = card(tf, "sdr", "SDR (GQRX / rtl_433 / ADS-B)")
     small_btn(fr, "ADS-B", lambda: act(_adsb_open), T.FG, "adsb")
@@ -889,9 +885,24 @@ def main() -> int:
             sd["tcp_port"] = int(s.get("port") or 1234)
             C.save_config(cfg)
             return f"SDR via IP attivato: {s['host']}:{sd['tcp_port']} → GQRX/RTL433 in TOOLS"
-        if action == "feed":
+        if action.startswith("feed"):
             from .core import network
-            r = network.register_adsb_feed(cfg, s["host"], s.get("port"), s.get("web_port"))
+            port = None
+            if ":" in action:
+                try:
+                    port = int(action.split(":", 1)[1])
+                except ValueError:
+                    port = None
+            a_cfg = cfg.get("adsb") or {}
+            cur_port = int(a_cfg.get("port") or 0)
+            if (a_cfg.get("host") == s["host"]
+                    and cur_port == int(port or s.get("port") or 0)):
+                a_cfg["host"] = ""
+                cfg["adsb"] = a_cfg
+                C.save_config(cfg)
+                return "feed ADS-B rimosso"
+            r = network.register_adsb_feed(cfg, s["host"], port or s.get("port"),
+                                           s.get("web_port"))
             C.save_config(cfg)
             return r["detail"]
         if action == "kiss":
@@ -952,7 +963,11 @@ def main() -> int:
             kind = str(s.get("kind") or "")
             specs = []
             if kind == "adsb":
-                specs.append(("USO FEED", "feed"))
+                a_cfg = cfg.get("adsb") or {}
+                ports = s.get("ports") or ([s.get("port")] if s.get("port") else [30005])
+                names = {30003: "30003 SBS", 30005: "30005 Beast"}
+                for p in sorted({int(x) for x in ports if x}):
+                    specs.append((names.get(p, str(p)), f"feed:{p}"))
             elif kind == "lora-aprs":
                 if s.get("web_port"):
                     specs.append(("APRI WEB", "web"))
@@ -968,8 +983,17 @@ def main() -> int:
             elif s.get("web_port"):
                 specs.append(("APRI WEB", "web"))
             for text, act_key in reversed(specs):
+                sel = False
+                if act_key.startswith("feed:"):
+                    try:
+                        sel = (cfg.get("adsb", {}).get("host") == s.get("host")
+                               and int(cfg.get("adsb", {}).get("port") or 0)
+                               == int(act_key.split(":", 1)[1]))
+                    except ValueError:
+                        sel = False
                 tk.Button(row, text=text, command=lambda a=act_key, i=i: act(_svc_action, a, i),
-                          bg=T.PANEL, fg=T.FG, activebackground=T.FG, activeforeground=T.BG,
+                          bg=(T.ORANGE if sel else T.PANEL), fg=(T.BG if sel else T.FG),
+                          activebackground=T.FG, activeforeground=T.BG,
                           **BTN).pack(side="right", padx=4, pady=2)
 
     def _net_scan() -> str:

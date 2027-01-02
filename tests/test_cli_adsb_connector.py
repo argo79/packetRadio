@@ -51,6 +51,26 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestAdsbLocCli(unittest.TestCase):
+    def test_parser_adsb_loc(self):
+        args = cli.build_parser().parse_args(["adsb-loc"])
+        self.assertEqual(args.cmd, "adsb-loc")
+
+    def test_chiama_apply_interattivo(self):
+        cfg = {"identity": {"locator": "JN65CO"}}
+        with mock.patch.object(sdr, "apply_adsb_location",
+                              return_value={"ok": True, "detail": "ok"}) as ap:
+            rc = _quiet(cli.cmd_adsb_loc, types.SimpleNamespace(), cfg)
+        self.assertEqual(rc, 0)
+        ap.assert_called_once_with(cfg, interactive=True)
+
+    def test_fallimento_esce_1(self):
+        with mock.patch.object(sdr, "apply_adsb_location",
+                              return_value={"ok": False, "detail": "coordinate mancanti"}):
+            rc = _quiet(cli.cmd_adsb_loc, types.SimpleNamespace(), {})
+        self.assertEqual(rc, 1)
+
+
 class TestAdsbPermsCli(unittest.TestCase):
     def test_parser_adsb_perms(self):
         args = cli.build_parser().parse_args(["adsb-perms"])

@@ -28,6 +28,8 @@ DEFAULTS: dict = {
         "callsign": "N0CALL",
         "ssid": 0,
         "locator": "",
+        "lat": "",
+        "lon": "",
         "aprs_passcode": "",
         "callsign_aprs": "",
     },

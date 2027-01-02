@@ -95,11 +95,21 @@ def cardinal(deg: float) -> str:
 
 
 def origin(cfg: dict):
-    """(lat, lon) del locator dell'operatore (`identity.locator`) oppure None."""
+    """(lat, lon) dell'operatore: `identity.lat/lon` (decimali) o dal QRA `identity.locator`.
+
+    Le coordinate esplicite (se impostate) hanno la precedenza sul grid Maidenhead.
+    """
     try:
-        loc = (cfg.get("identity", {}) or {}).get("locator") or ""
+        ident = cfg.get("identity", {}) or {}
     except AttributeError:
-        loc = ""
+        ident = {}
+    lat, lon = ident.get("lat"), ident.get("lon")
+    if lat not in (None, "") and lon not in (None, ""):
+        try:
+            return float(lat), float(lon)
+        except (TypeError, ValueError):
+            pass
+    loc = ident.get("locator") or ""
     return maidenhead_to_latlon(loc) if loc else None
 
 

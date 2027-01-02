@@ -125,6 +125,7 @@ python3 -m packetradio gen
 | `packetradio net` | **NET**: solo interfacce radio (**configurati + rilevati** sulla LAN), riga `IP porta:ruolo … [tipo]` (host con solo web 80/8080 scartati) |
 | `packetradio scan [subnet]` | **scansione LAN**: KISS :8001, AGWPE :8000, SDR rtl_tcp :1234 / spyserver :5555, ADS-B :30003/:30005, RNode :7633, Reticulum :4242, web :80/:8080 |
 | `packetradio device list\|add\|rm` | gestione dispositivi di rete (`add <nome> <lora-aprs\|adsb\|rnode-wifi\|reticulum-tcp\|sdr\|spyserver\|agwpe\|kiss-tnc\|direwolf> <ip> [--port] [--web-port]`) |
+| `packetradio adsb-loc` | **posiziona readsb/tar1090**: scrive `--lat/--lon` in `RECEIVER_OPTIONS` di `/etc/default/readsb` da `identity.lat/lon` o dal QRA `identity.locator` (sudo interattivo) → `receiver.json` con `lat/lon`, tar1090 centra sulla stazione |
 | `packetradio adsb-perms` | ripara i **permessi del dongle SDR** per `readsb.service`: regola udev 0bda:283x → gruppo `plugdev`, utente del servizio (`User=readsb`) in `plugdev`, reload+trigger udev, restart readsb (sudo interattivo) |
 | `packetradio adsb-connector [host] [porta] [--proto beast_in\|sbs_in]` | collega il **readsb locale** al feed ADS-B remoto (`--net-connector` in `/etc/default/readsb`, sudo interattivo) e apre/indica il tar1090 locale |
 | `packetradio map [--port N] [--no-auto]` | avvia la mappa web (Leaflet) con tile **offline** da `maps/`, filtri sorgente + **auto-collect** stazioni |
@@ -186,6 +187,12 @@ parametri `RNodeInterface` letti da `~/.reticulum/config` (mostrati come riferim
     **`User=readsb`** mentre udev assegna il dongle al gruppo `kismet` → `sudo reboot` non serve;
     si risolve con **`packetradio adsb-perms`** (regola udev `0bda:283x` → `GROUP="plugdev"`
     + `usermod -aG plugdev readsb` + `udevadm trigger` + restart).
+  - **posizione del ricevitore (tar1090)**: tar1090 **non ha** un campo coordinate nella sua
+    web UI (il suo default è New York); la posizione arriva da `receiver.json` di readsb, cioè da
+    `--lat/--lon`. `packetradio adsb-loc` li scrive in `RECEIVER_OPTIONS` prendendoli da
+    `identity.lat/lon` (decimali) o dal QRA `identity.locator` (JN65CO → 45.6042, 12.2083).
+    `setup_packet.sh` chiede **QRA + coordinate** all'utente e li salva nel config generale
+    (`identity.locator`, `identity.lat`, `identity.lon`), poi esegue `adsb-loc` da solo.
 - **Contatti Reticulum**: salvati in `config.json` → `reticulum.contacts` (`name`,`destination`).
   Gestione: pulsante **CONTATTI** (GUI) o CLI `packetradio contacts list|add <nome> <hash>|rm <nome>`.
 - **RNS STATUS**: esegue `rnstatus` e mostra l'**output completo** (Shared Instance, interfacce,

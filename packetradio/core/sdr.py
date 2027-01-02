@@ -255,6 +255,84 @@ def start_adsb_client(cfg: dict) -> dict:
     return {"ok": True, "detail": r["detail"], "url": TAR1090_URL}
 
 
+def adsb_location(cfg: dict):
+    """(lat, lon) del ricevitore ADS-B: `identity.lat/lon` o dal QRA `identity.locator`."""
+    from . import locator
+    return locator.origin(cfg or {})
+
+
+def apply_adsb_location(cfg: dict, interactive: bool = False) -> dict:
+    """Scrive `--lat <lat> --lon <lon>` in RECEIVER_OPTIONS di /etc/default/readsb e riavvia.
+
+    Senza coordinate readsb non scrive `lat/lon` in `receiver.json` e **tar1090** apre sul
+    suo centro di default (New York). Con `--lat/--lon` il viewer centra sulla stazione.
+    """
+    latlon = adsb_location(cfg)
+    if not latlon:
+        return {"ok": False,
+                "detail": "coordinate mancanti: imposta il QRA (`identity.locator`) o "
+                          "`identity.lat`/`identity.lon` in CONFIGURAZIONE → IDENTITÀ"}
+    lat, lon = round(float(latlon[0]), 4), round(float(latlon[1]), 4)
+    sud = _sudo(interactive)
+    p = _READSB_DEFAULTS
+    try:
+        text = p.read_text(encoding="utf-8") if p.is_file() else ""
+    except OSError as e:  # noqa: BLE001
+        return {"ok": False, "detail": str(e)}
+    changed = False
+    if f"--lat {lat}" in text and f"--lon {lon}" in text:
+        pass
+    else:
+        changed = True
+        lines = text.splitlines()
+        out: list[str] = []
+        found = False
+        for ln in lines:
+            if ln.startswith("RECEIVER_OPTIONS="):
+                found = True
+                val = ln[len("RECEIVER_OPTIONS="):].strip().strip('"')
+                parts = val.split()
+                keep: list[str] = []
+                i = 0
+                while i < len(parts):
+                    if parts[i] in ("--lat", "--lon"):
+                        i += 2
+                        continue
+                    if parts[i].startswith("--lat=") or parts[i].startswith("--lon="):
+                        i += 1
+                        continue
+                    keep.append(parts[i])
+                    i += 1
+                ln = ('RECEIVER_OPTIONS="'
+                      + " ".join(keep + ["--lat", str(lat), "--lon", str(lon)]) + '"')
+            out.append(ln)
+        if not found:
+            out.append(f'RECEIVER_OPTIONS="--lat {lat} --lon {lon}"')
+        text = "\n".join(out) + "\n"
+        try:
+            subprocess.run(sud + ["cp", str(p), str(p) + ".bak"],
+                           capture_output=True, timeout=30 if interactive else 5)
+            w = subprocess.run(sud + ["tee", str(p)], input=text.encode(),
+                               capture_output=True, timeout=30 if interactive else 5)
+        except (OSError, subprocess.SubprocessError) as e:  # noqa: BLE001
+            return {"ok": False, "detail": str(e)}
+        if w.returncode != 0:
+            return {"ok": False,
+                    "detail": "serve sudo per /etc/default/readsb: aggiungi a mano "
+                              f"`--lat {lat} --lon {lon}` in RECEIVER_OPTIONS e "
+                              "'sudo systemctl restart readsb'"}
+    try:
+        r2 = subprocess.run(sud + ["systemctl", "restart", "readsb"],
+                            capture_output=True, timeout=30 if interactive else 10)
+        if r2.returncode != 0:
+            return {"ok": False,
+                    "detail": "config aggiornata ma serve 'sudo systemctl restart readsb'"}
+    except (OSError, subprocess.SubprocessError) as e:  # noqa: BLE001
+        return {"ok": False, "detail": str(e)}
+    return {"ok": True, "changed": changed,
+            "detail": f"readsb posizionato su {lat}, {lon} · viewer {TAR1090_URL}"}
+
+
 _RTL_RULE_PATH = "/etc/udev/rules.d/rtl-sdr.rules"
 _RTL_RULE_LINES = [
     "# RTL-SDR (dongle ADS-B/SDR) al gruppo plugdev — packetRadio",
@@ -349,8 +427,9 @@ def start_adsb_local(cfg: dict) -> dict:
     return {"ok": False,
             "detail": "readsb non attivo: il servizio gira come utente 'readsb' e spesso "
                       "non ha accesso al dongle → esegui `packetradio adsb-perms` "
-                      "(regola udev + gruppo plugdev, sudo interattivo); "
-                      "altrimenti 'sudo systemctl start readsb'", "url": TAR1090_URL}
+                      "(regola udev + gruppo plugdev); coordinate/QRA del viewer: "
+                      "`packetradio adsb-loc`; altrimenti 'sudo systemctl start readsb'",
+            "url": TAR1090_URL}
 
 
 def start_rtl433(freqs: str = "", log: Path | None = None,

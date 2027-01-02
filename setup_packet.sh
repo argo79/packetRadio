@@ -27,6 +27,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="${HOME}/packetradio-src"
 REAL_USER="${SUDO_USER:-$USER}"
 
+# Identità stazione (chiesta da prompt_identity, salvata nel config generale)
+QRA=""
+LAT=""
+LON=""
+
 # Colori (solo se stdout è un terminale)
 if [[ -t 1 ]]; then
   C_RED=$'\033[0;31m'; C_GRN=$'\033[0;32m'; C_YEL=$'\033[0;33m'
@@ -93,6 +98,8 @@ plan() {
    8. SDR/ADS-B (saltati con --minimal): rtl-sdr, rtl_433, gqrx, dump1090,
       collettore readsb + visualizzatore tar1090 (per feed ADS-B remoto 30003/30005)
    9. Template      direwolf.conf.example in ${SCRIPT_DIR}
+  10. Identità      chiede QRA + coordinate → config generale (identity.locator/lat/lon)
+                    e posiziona readsb/tar1090 (--lat/--lon)
 
    Opzioni: --upgrade (apt-get upgrade) · --minimal
 
@@ -331,7 +338,11 @@ summary() {
     - IP packet :  sudo tncattach -T -H localhost -P 8001 --ethernet --mtu 576 --noipv6 --ipv4 10.92.0.10/24
     - Winlink   :  pat configure  (ax25 engine = agwpe -> localhost:8000)
 
- 4) Se hai aggiunto i gruppi ora, esci e rientra (oppure: newgrp dialout).
+ 4) QRA/coordinate (per mappa, APRS e viewer ADS-B tar1090):
+       packetradio config set identity.locator JN65CO   # oppure in CONFIGURAZIONE → IDENTITÀ
+       packetradio adsb-loc                             # posiziona readsb/tar1090
+
+ 5) Se hai aggiunto i gruppi ora, esci e rientra (oppure: newgrp dialout).
 
 ====================================================================
 EOF
@@ -481,7 +492,66 @@ build_aptdec() {
   fi
 }
 
+prompt_identity() {
+  step "Identità stazione: QRA (locator) e coordinate"
+  local cfg="${HOME}/.config/packetradio/config.json"
+  local cur_qra="" cur_lat="" cur_lon=""
+  if [[ -f "$cfg" ]] && have python3; then
+    local line
+    line=$(python3 - "$cfg" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    d = {}
+i = d.get("identity", {}) or {}
+print(i.get("locator", "") or "-", i.get("lat", "") or "-", i.get("lon", "") or "-")
+PY
+)
+    read -r cur_qra cur_lat cur_lon <<< "$line" || true
+    [[ "$cur_qra" == "-" ]] && cur_qra=""
+    [[ "$cur_lat" == "-" ]] && cur_lat=""
+    [[ "$cur_lon" == "-" ]] && cur_lon=""
+  fi
+  if [[ ! -t 0 ]]; then
+    info "nessun terminale interattivo: salto QRA/coordinate (le imposti in CONFIGURAZIONE)."
+    return 0
+  fi
+  local q="" coords=""
+  read -r -p "Locator QRA (es. JN65CO)${cur_qra:+ [$cur_qra]}: " q || true
+  QRA="${q:-$cur_qra}"
+  read -r -p "Coordinate lat,lon decimali (es. 45.6042,12.2083)${cur_lat:+ [$cur_lat,$cur_lon]} [Invio = dal QRA]: " coords || true
+  if [[ "$coords" == *,* ]]; then
+    LAT="${coords%%,*}"; LON="${coords##*,}"
+  elif [[ -n "$cur_lat" && -n "$cur_lon" ]]; then
+    LAT="$cur_lat"; LON="$cur_lon"
+  fi
+  [[ -n "$QRA" ]] && ok "QRA: $QRA"
+  [[ -n "$LAT" && -n "$LON" ]] && ok "coordinate: $LAT, $LON"
+  return 0
+}
+
+apply_identity_to_config() {
+  local pr
+  pr="$(command -v packetradio 2>/dev/null || echo "${HOME}/.local/bin/packetradio")"
+  if [[ ! -x "$pr" ]]; then
+    warn "comando packetradio non trovato: QRA/coordinate non salvati nel config"
+    return 0
+  fi
+  step "Salvo QRA/coordinate nel config generale + posiziono readsb/tar1090"
+  [[ -n "$QRA" ]] && { "$pr" config set identity.locator "$QRA" >/dev/null 2>&1 || true; }
+  [[ -n "$LAT" ]] && { "$pr" config set identity.lat "$LAT" >/dev/null 2>&1 || true; }
+  [[ -n "$LON" ]] && { "$pr" config set identity.lon "$LON" >/dev/null 2>&1 || true; }
+  if [[ -n "$QRA" || ( -n "$LAT" && -n "$LON" ) ]]; then
+    ok "config aggiornato: identity.locator=${QRA:-} lat=${LAT:-} lon=${LON:-}"
+    "$pr" adsb-loc || warn "readsb non posizionato: esegui 'packetradio adsb-loc'"
+  fi
+  return 0
+}
+
 main() {
+  prompt_identity
+
   step "Aggiornamento indici apt"
   sudo apt-get update
 
@@ -529,6 +599,7 @@ main() {
   install_yaac
   install_configs
   install_app
+  apply_identity_to_config
   install_sudoers
 
   summary

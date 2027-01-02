@@ -430,6 +430,18 @@ def cmd_adsb_connector(args, cfg) -> int:
     return 0 if r.get("ok") else 1
 
 
+def cmd_adsb_loc(args, cfg) -> int:
+    """Posiziona readsb (e quindi tar1090) sulle coordinate/QRA del config."""
+    from .core import sdr
+    ll = sdr.adsb_location(cfg)
+    if ll:
+        print(f"posizione dal config: {ll[0]:.4f}, {ll[1]:.4f} "
+              f"(QRA {((cfg.get('identity') or {}).get('locator') or '-')})")
+    r = sdr.apply_adsb_location(cfg, interactive=True)
+    print(("[OK] " if r.get("ok") else "[--] ") + str(r.get("detail")))
+    return 0 if r.get("ok") else 1
+
+
 def cmd_adsb_perms(args, cfg) -> int:
     """Ripara i permessi del dongle SDR per readsb.service (utente `readsb` in plugdev)."""
     from .core import sdr
@@ -725,6 +737,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("host", nargs="?", help="host del feed (default: adsb.host in config)")
     sp.add_argument("port", nargs="?", type=int, help="porta del feed (default 30005)")
     sp.add_argument("--proto", help="protocollo readsb: beast_in (30005) / sbs_in (30003)")
+    sub.add_parser("adsb-loc",
+                   help="posiziona readsb/tar1090 sulle coordinate (identity.lat/lon o QRA)")
     sub.add_parser("adsb-perms",
                    help="ripara i permessi del dongle SDR per readsb.service (udev + plugdev)")
     sp = sub.add_parser("device", help="gestione dispositivi di rete (list/add/rm)")
@@ -819,7 +833,7 @@ def main(argv=None) -> int:
         "logs": cmd_logs, "rnode": cmd_rnode,
         "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map, "gps": cmd_gps,
         "scan": cmd_scan, "device": cmd_device, "adsb-connector": cmd_adsb_connector,
-        "adsb-perms": cmd_adsb_perms,
+        "adsb-perms": cmd_adsb_perms, "adsb-loc": cmd_adsb_loc,
         "contacts": cmd_contacts, "rnsync": cmd_rnsync,
         "tui": cmd_tui, "gui": cmd_gui,
     }

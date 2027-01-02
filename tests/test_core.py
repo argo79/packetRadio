@@ -93,6 +93,19 @@ class TestLocator(unittest.TestCase):
         self.assertEqual(locator.fmt_rel({}), "")
         self.assertIsNone(locator.origin({"identity": {"locator": ""}}))
 
+    def test_origin_preferisce_coordinate_esplicite(self):
+        """`identity.lat/lon` (decimali) hanno la precedenza sul QRA."""
+        cfg = C.deep_merge(C.DEFAULTS, {"identity": {"locator": "JN65CO",
+                                                     "lat": "45.6042", "lon": "12.2083"}})
+        self.assertAlmostEqual(locator.origin(cfg)[0], 45.6042, places=4)
+        self.assertAlmostEqual(locator.origin(cfg)[1], 12.2083, places=4)
+        cfg2 = C.deep_merge(C.DEFAULTS, {"identity": {"locator": "JN65CO",
+                                                      "lat": 41.9028, "lon": 12.4964}})
+        self.assertAlmostEqual(locator.origin(cfg2)[0], 41.9028, places=4)   # coordinate vinte
+        # senza coordinate -> dal QRA
+        cfg3 = C.deep_merge(C.DEFAULTS, {"identity": {"locator": "JN65CO"}})
+        self.assertAlmostEqual(locator.origin(cfg3)[0], 45.6042, places=3)
+
     def test_sort_by_distance(self):
         st = {"FAR": {"call": "FAR", "lat": 45.4642, "lon": 9.19},
               "NEAR": {"call": "NEAR", "lat": 45.605, "lon": 12.243}}

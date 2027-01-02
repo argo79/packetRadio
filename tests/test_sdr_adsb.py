@@ -101,6 +101,65 @@ class TestAdsbProto(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("manuale", r["detail"])
 
+    def test_apply_location_scrive_receiver_options(self):
+        """`--lat/--lon` in RECEIVER_OPTIONS (PRIMA di --ppm/altre opzioni conservate)."""
+        import types
+        sample = ('RECEIVER_OPTIONS="--device 0 --device-type rtlsdr --gain auto --ppm 0"\n'
+                  'NET_OPTIONS="--net --net-bo-port 30005"\n')
+        cfg = {"identity": {"locator": "JN65CO"}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "readsb"
+            p.write_text(sample, encoding="utf-8")
+
+            def fake_run(cmd, input=None, **kw):
+                if "tee" in cmd:
+                    Path(cmd[-1]).write_bytes(input or b"")
+                return types.SimpleNamespace(returncode=0, stderr=b"")
+
+            with mock.patch.object(sdr, "_READSB_DEFAULTS", p), \
+                    mock.patch.object(sdr.subprocess, "run", side_effect=fake_run):
+                r = sdr.apply_adsb_location(cfg)
+                self.assertTrue(r["ok"])
+                self.assertTrue(r["changed"])
+                txt = p.read_text(encoding="utf-8")
+                self.assertIn("--lat 45.6042 --lon 12.2083", txt)
+                self.assertIn("--device 0", txt)          # opzioni conservate
+                self.assertIn("--ppm 0", txt)
+                r2 = sdr.apply_adsb_location(cfg)
+                self.assertFalse(r2["changed"])           # idempotente
+
+    def test_apply_location_sostituisce_vecchie_coordinate(self):
+        import types
+        sample = 'RECEIVER_OPTIONS="--device 0 --lat 1.0 --lon 2.0 --gain auto"\n'
+        cfg = {"identity": {"lat": 45.6042, "lon": 12.2083}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "readsb"
+            p.write_text(sample, encoding="utf-8")
+
+            def fake_run(cmd, input=None, **kw):
+                if "tee" in cmd:
+                    Path(cmd[-1]).write_bytes(input or b"")
+                return types.SimpleNamespace(returncode=0, stderr=b"")
+
+            with mock.patch.object(sdr, "_READSB_DEFAULTS", p), \
+                    mock.patch.object(sdr.subprocess, "run", side_effect=fake_run):
+                sdr.apply_adsb_location(cfg)
+            txt = p.read_text(encoding="utf-8")
+        self.assertNotIn("--lat 1.0", txt)
+        self.assertEqual(txt.count("--lat"), 1)
+        self.assertIn("--lat 45.6042 --lon 12.2083", txt)
+        self.assertIn("--gain auto", txt)
+
+    def test_apply_location_senza_coordinate(self):
+        r = sdr.apply_adsb_location({"identity": {"locator": ""}})
+        self.assertFalse(r["ok"])
+        self.assertIn("coordinate", r["detail"].lower())
+
+    def test_adsb_location_da_locator(self):
+        ll = sdr.adsb_location({"identity": {"locator": "JN65CO"}})
+        self.assertAlmostEqual(ll[0], 45.6042, places=3)
+        self.assertIsNone(sdr.adsb_location({}))
+
     def test_interactive_usa_sudo_semplice(self):
         """In CLI (`interactive=True`) si usa `sudo` senza -n, così chiede la password."""
         import types

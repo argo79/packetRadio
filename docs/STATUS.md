@@ -71,6 +71,19 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **v0.2.31 — posizione del ricevitore: `--lat/--lon` in readsb + QRA/coordinate nel config**:
+  tar1090 apriva a New York perché il suo default è `DefaultCenterLat 40.56 / -73.66` e non
+  trovava coordinate (readsb senza `--lat/--lon` → `receiver.json` senza `lat/lon`; la web UI di
+  tar1090 **non** ha un campo coordinate). Ora: `identity.lat`/`identity.lon` (nuovi campi nel
+  config generale, decimali) e `locator.origin()` che preferisce le coordinate esplicite al QRA;
+  `sdr.apply_adsb_location(cfg)` scrive `--lat <lat> --lon <lon>` in `RECEIVER_OPTIONS` di
+  `/etc/default/readsb` (idempotente, `.bak`, sostituisce vecchie coordinate, conserva le altre
+  opzioni) + `systemctl restart readsb` → `receiver.json` ha `lat/lon` → tar1090 centra sulla
+  stazione. CLI **`packetradio adsb-loc`**. `setup_packet.sh`: `prompt_identity()` chiede
+  **QRA + coordinate** (default: valori attuali, coordinate derivabili dal QRA) e
+  `apply_identity_to_config()` li salva con `packetradio config set identity.locator|lat|lon`
+  + `packetradio adsb-loc`. Applicato dal vivo: `--lat 45.6042 --lon 12.2083` (JN65CO),
+  `receiver.json` → `lat 45.604200, lon 12.208300`.
 - **v0.2.30 — causa vera del readsb in auto-restart: `User=readsb` senza accesso al dongle**:
   il servizio (`/usr/lib/systemd/system/readsb.service`) gira come **`User=readsb`** (uid 134,
   gruppo `nogroup`/`dialout`/`plugdev`); il dongle `0bda:2838` è però assegnato da udev al gruppo

@@ -112,7 +112,7 @@ fi
 # ------------------------------- Funzioni di installazione -------------------
 CORE_PKGS="direwolf ax25-tools ax25-apps libax25 libax25-dev soundmodem linpac git build-essential cmake curl wget ca-certificates pipx net-tools usbutils psmisc socat libqt5serialport5 libqt5core5a libqt5gui5 libqt5widgets5"
 EXTRA_PKGS="fldigi wsjtx xastir"
-SDR_PKGS="rtl-sdr rtl-433 soapysdr-tools gqrx-sdr dump1090-mutability readsb"
+SDR_PKGS="rtl-sdr rtl-433 soapysdr-tools gqrx-sdr dump1090-mutability"
 
 install_tncattach() {
   step "tncattach (IP over packet radio)"
@@ -359,29 +359,37 @@ install_sdr() {
 
 install_adsb() {
   step "ADS-B: collettore readsb (servizio) + visualizzatore tar1090"
-  # --- collettore readsb (fallback dump1090-fa) ---
-  if have readsb || have dump1090-fa; then
-    ok "collettore ADS-B già presente ($(command -v readsb || command -v dump1090-fa))"
+  # --- collettore readsb: NON è nei repo apt -> script ufficiale wiedehopf ---
+  if have readsb; then
+    ok "readsb già presente ($(command -v readsb))"
   else
-    set +e
-    sudo apt-get install -y readsb
-    have readsb || sudo apt-get install -y dump1090-fa
-    set -e
+    if have wget; then
+      info "installo readsb (script wiedehopf adsb-scripts)…"
+      set +e
+      sudo bash -c "$(wget -qO - https://github.com/wiedehopf/adsb-scripts/raw/master/readsb-install.sh)" </dev/null
+      set -e
+    fi
+    if ! have readsb; then
+      set +e
+      sudo apt-get install -y readsb 2>/dev/null || sudo apt-get install -y dump1090-fa 2>/dev/null
+      set -e
+    fi
     if have readsb || have dump1090-fa; then
       ok "collettore ADS-B installato ($(command -v readsb || command -v dump1090-fa))"
     else
-      warn "readsb/dump1090-fa non disponibili in apt: aggiungi la repo readsb/tar1090"
-      info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/adsb-scripts/raw/master/update-repo.sh)\""
+      warn "readsb non installato automaticamente; comando manuale:"
+      info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/adsb-scripts/raw/master/readsb-install.sh)\""
     fi
   fi
 
-  # --- servizio systemd readsb (sempre attivo su 1090 MHz) ---
-  if have readsb; then
-    local unit=/etc/systemd/system/readsb.service
-    if [[ -f "$unit" ]]; then
-      ok "servizio readsb già presente: $unit"
+  # --- servizio locale systemd (se non già fornito da readsb/tar1090) ---
+  if have readsb && have systemctl; then
+    if systemctl list-unit-files 2>/dev/null | grep -q '^readsb\.service'; then
+      ok "servizio readsb già fornito dal pacchetto"
     else
-      sudo tee "$unit" >/dev/null <<EOF
+      local unit=/etc/systemd/system/readsb.service
+      if [[ ! -f "$unit" ]]; then
+        sudo tee "$unit" >/dev/null <<EOF
 [Unit]
 Description=readsb ADS-B receiver (1090 MHz)
 After=network.target
@@ -394,16 +402,13 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 EOF
-      ok "creato servizio systemd: $unit"
-    fi
-    if have systemctl; then
-      sudo systemctl daemon-reload || true
-      if sudo systemctl enable --now readsb 2>/dev/null; then
-        ok "readsb.service abilitato e avviato (1090 MHz, viewer :8082)"
-      else
-        warn "readsb.service non avviato (controlla: systemctl status readsb)"
+        ok "creato servizio systemd: $unit"
       fi
+      sudo systemctl daemon-reload || true
     fi
+    sudo systemctl enable --now readsb 2>/dev/null \
+      && ok "readsb.service abilitato e avviato (1090 MHz, viewer :8082)" \
+      || warn "readsb.service non avviato (controlla: systemctl status readsb)"
   fi
 
   # --- visualizzatore web tar1090 (mappa aerei) ---

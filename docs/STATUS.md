@@ -71,6 +71,11 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **fix v0.2.22 — installazione readsb**:
+  `readsb` **non è nei repo apt** (c'è `dump1090-mutability`). `install_adsb()` ora usa lo script
+  ufficiale **wiedehopf `readsb-install.sh`** (compila readsb + crea/abilita `readsb.service`),
+  fallback apt `dump1090-fa`; tolto `readsb` da `SDR_PKGS` (non faceva fallire più l'install SDR).
+  Il codice accetta `readsb` **o** `dump1090-fa` (`sdr._adsb_exe()`); messaggio guida aggiornato.
 - **UI v0.2.20 — GPSD toggle, strip con online, ADS-B locale 1090**:
   **GPSD** = un solo pulsante toggle (verde se attivo; click avvia/ferma) — TUI e GUI.
   **strip IFACE**: aggiunge le interfacce **online** con nome breve e pallino

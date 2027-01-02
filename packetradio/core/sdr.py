@@ -123,6 +123,16 @@ ADSB_LOCAL_WEB_PORT = 8083
 
 
 
+_ADSB_MISSING = ("readsb non installato: esegui `bash setup_packet.sh` (installa readsb dal "
+                 "repo wiedehopf) oppure `sudo bash -c \"$(wget -qO - "
+                 "https://github.com/wiedehopf/adsb-scripts/raw/master/readsb-install.sh)\"`")
+
+
+def _adsb_exe():
+    """Eseguibile del collettore ADS-B: readsb (preferito) o dump1090-fa."""
+    return _which("readsb") or _which("dump1090-fa")
+
+
 def adsb_collector_running() -> list[int]:
     """PID del collettore ADS-B locale (readsb)."""
     try:
@@ -144,10 +154,9 @@ def start_adsb_client(cfg: dict) -> dict:
     host = a.get("host")
     if not host:
         return {"ok": False, "detail": "nessun feed ADS-B: SCAN RETE → ATTIVA → scegli 30003/30005"}
-    exe = _which("readsb")
+    exe = _adsb_exe()
     if not exe:
-        return {"ok": False,
-                "detail": "readsb non installato (esegui setup_packet.sh / sudo apt install readsb)"}
+        return {"ok": False, "detail": _ADSB_MISSING}
     url = f"http://localhost:{ADSB_WEB_PORT}"
     if adsb_collector_running():
         return {"ok": True, "detail": f"collettore ADS-B già attivo → {url}", "url": url}
@@ -178,10 +187,9 @@ def start_adsb_client(cfg: dict) -> dict:
 
 def start_adsb_local(cfg: dict) -> dict:
     """Avvia readsb sul dongle SDR locale (1090 MHz, ricezione aerei) + viewer web."""
-    exe = _which("readsb")
+    exe = _adsb_exe()
     if not exe:
-        return {"ok": False,
-                "detail": "readsb non installato (esegui setup_packet.sh / sudo apt install readsb)"}
+        return {"ok": False, "detail": _ADSB_MISSING}
     url = f"http://localhost:{ADSB_LOCAL_WEB_PORT}"
     if adsb_collector_running():
         return {"ok": True, "detail": f"readsb già attivo → {url}", "url": url}

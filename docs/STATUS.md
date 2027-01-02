@@ -71,6 +71,13 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.17 — pallino = attivazione, tool nascosti se spenta**:
+  il **pallino** delle interfacce (header + strip `IFACE`) riflette l'**attivazione nell'app**
+  (`interfaces.*`): ● attiva · ○ disponibile · – assente (non più i processi di sistema: un `gpsd`
+  o `rnsd` esterno NON colora più verde GPS/RNODE). I **pulsanti dei tool** dei blocchi locali
+  sono in contenitori (`#audbox`, `#rnodebox`, `#gpsbox`, `#sdrsel`) e sono **assenti** finché
+  l'interfaccia non è attivata (ATTIVA), come i dispositivi online (uniforme). I pulsanti dei tool
+  restano verdi quando il processo è in esecuzione (`pgrep`).
 - **UI v0.2.16 — attivazione interfacce, colori invertiti**:
   **demoni di nuovo via `pgrep`** (processi esistenti, anche avviati da altri): se una sessione
   `rnsd` esiste → RNSD/RNode verdi. **RNODE**: ○ se rilevato (seriale/WiFi), ● se **connesso/attivo**

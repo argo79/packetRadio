@@ -483,14 +483,12 @@ packetradio gen --overwrite                               # applica (con backup)
 - `BUTTON_ACTIONS` = tabella condivisa **id pulsante → chiave azione** (TUI); la GUI usa le
   stesse chiavi come `akey`.
 
-Non c'è alcun gating/permesso (`interfaces.*` non viene più usato): **rilevato = utilizzabile**,
-i pulsanti delle periferiche compaiono attivi appena il device è presente (locale) o rilevato
-(SCAN RETE). Si sceglie soltanto **quale istanza** AUDIO/SDR usare.
-Il **pallino** di ogni interfaccia (colonna sinistra di INTERFACCE) è verde **solo se una NOSTRA
-istanza** (avviata da packetRadio, tracciata con `process.track`/`our_running` su PID file in
-`STATE_DIR/pids/`) sta usando l'interfaccia: audio→Direwolf/modi digitali, RNODE→rnsd, GPS→gpsd,
-SDR→app SDR/ADS-B. Processi avviati da altri programmi NON colorano verde. Anche i pulsanti:
-verde pieno (`b-on`) = nostra istanza in esecuzione; neutro (`b-ready`, bordo spento) = disponibile.
+Ogni interfaccia ha un'**attivazione** (`interfaces.audio|rnode|gps|sdr`, pulsante **ATTIVA/SPEGNI**
+nel blocco; per i dispositivi di rete `net_active`): se non è attivata, i **pulsanti dei suoi tool
+sono assenti**. Il **pallino** dell'interfaccia riflette l'attivazione nell'app:
+**● attiva · ○ disponibile · – assente** (i processi di sistema esterni non lo colorano).
+I **pulsanti dei tool** diventano **verdi pieni (`b-on`, arancio)** quando il processo è in
+esecuzione (`pgrep`), altrimenti neutri (`b-ready`).
 
 Regole:
 - **Start** (`dw_aprs`/`dw_2400`/`dw_tnc1200`/`dw_tnc2400`, `pat`, `rnsd`, `yaac`, app

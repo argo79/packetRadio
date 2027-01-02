@@ -118,15 +118,16 @@ def stop_dump1090(timeout: float = 3.0) -> int:
 
 
 TAR1090_URL = "http://localhost/tar1090"     # viewer web (tar1090) del servizio readsb locale
-ADSB_PROTO = {30003: "sbs_out", 30005: "beast_out"}
+# `--net-connector` di readsb: `_in` = RICEVI dal feed remoto, `_out` = invii a lui.
+ADSB_PROTO = {30003: "sbs_in", 30005: "beast_in"}
 
 
 def _adsb_proto(port: int, proto: str | None = None) -> str:
-    """Protocollo per `--net-connector` di readsb (beast_out / sbs_out)."""
+    """Protocollo per `--net-connector` di readsb (ricezione: beast_in / sbs_in)."""
     if int(port) in ADSB_PROTO:
         return ADSB_PROTO[int(port)]
     p = str(proto or "beast").lower()
-    return {"beast": "beast_out", "sbs": "sbs_out", "raw": "raw_out"}.get(p, "beast_out")
+    return {"beast": "beast_in", "sbs": "sbs_in", "raw": "raw_in"}.get(p, "beast_in")
 
 
 
@@ -161,6 +162,22 @@ def adsb_remote_running() -> list[int]:
     return [int(x) for x in out.split() if x.isdigit()]
 
 
+def _remote_matches(host: str, port: int, proto: str) -> bool:
+    """True se il collettore remoto attivo usa già `host,port,proto` (altrimenti è stantio)."""
+    pids = adsb_remote_running()
+    if not pids:
+        return False
+    target = f"{host},{port},{proto}"
+    for pid in pids:
+        try:
+            raw = open(f"/proc/{pid}/cmdline", "rb").read().decode(errors="replace")
+        except OSError:
+            return False
+        if target not in raw.replace("\x00", " "):
+            return False
+    return True
+
+
 def start_adsb_client(cfg: dict) -> dict:
     """Collettore readsb net-only sul feed ADS-B remoto (`adsb.host` / `port` / `protocol`)."""
     a = (cfg or {}).get("adsb") or {}
@@ -173,8 +190,16 @@ def start_adsb_client(cfg: dict) -> dict:
     port = int(a.get("port") or 30005)
     proto = _adsb_proto(port, a.get("protocol"))
     if adsb_remote_running():
-        return {"ok": True, "detail": f"collettore del feed già attivo ({host}:{port} {proto})",
-                "url": TAR1090_URL}
+        if _remote_matches(host, port, proto):
+            return {"ok": True, "detail": f"collettore del feed già attivo ({host}:{port} {proto})",
+                    "url": TAR1090_URL}
+        # collettore stantio (protocollo/feed diversi): lo fermo e riavvio con i parametri giusti
+        for pid in adsb_remote_running():
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+        time.sleep(0.5)
     cmd = [exe, "--net-only", "--net", "--net-connector", f"{host},{port},{proto}",
            "--write-json", "/tmp/readsb-remote", "--net-api-port", "30106"]
     log = LOG_DIR / "readsb-remote.log"
@@ -212,8 +237,9 @@ def start_adsb_local(cfg: dict) -> dict:
         return {"ok": True, "detail": f"readsb attivo (dongle 1090) → {TAR1090_URL}",
                 "url": TAR1090_URL}
     return {"ok": False,
-            "detail": "readsb non attivo: avvia il servizio ('sudo systemctl start readsb') "
-                      "o esegui setup_packet.sh", "url": TAR1090_URL}
+            "detail": "readsb non attivo: se il servizio fallisce per permessi SDR fai "
+                      "'sudo reboot' (gruppo plugdev + udev); altrimenti "
+                      "'sudo systemctl start readsb'", "url": TAR1090_URL}
 
 
 def start_rtl433(freqs: str = "", log: Path | None = None,

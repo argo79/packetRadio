@@ -71,6 +71,12 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **fix v0.2.26 — protocolli `--net-connector` invertiti**:
+  in readsb `_in` = **ricevi** dal feed, `_out` = invii → usavo `beast_out`/`sbs_out` (riceveva 0
+  messaggi). Ora `30005 → beast_in`, `30003 → sbs_in` (verificato: `beast_in` 91 msg, `sbs_in`
+  40 msg, 1 aereo). Un collettore remoto stantio con protocollo sbagliato viene fermato e
+  riavviato (`_remote_matches`). Messaggio locale: se `readsb.service` fallisce per permessi →
+  `sudo reboot`.
 - **v0.2.25 — viewer ADS-B online + mappa aggregata (APRS + ADS-B)**:
   `mapserver._adsb_positions()` legge gli `aircraft.json` di readsb **locale** (`/run/readsb`) e
   **online** (`/tmp/readsb-remote`) → gli aerei compaiono sulla **mappa nostra** come sorgenti

@@ -1,4 +1,4 @@
-"""Test ADS-B/sdr: protocolli readsb corretti (beast_out/sbs_out) e viewer tar1090."""
+"""Test ADS-B/sdr: protocolli readsb corretti (beast_in/sbs_in) e viewer tar1090."""
 import unittest
 from unittest import mock
 
@@ -7,9 +7,10 @@ from packetradio.core import sdr
 
 class TestAdsbProto(unittest.TestCase):
     def test_protocollo_beast_sbs(self):
-        self.assertEqual(sdr._adsb_proto(30005), "beast_out")
-        self.assertEqual(sdr._adsb_proto(30003), "sbs_out")
-        self.assertEqual(sdr._adsb_proto(1234, "beast"), "beast_out")
+        # `_in` = RICEVI dal feed remoto (era sbagliato `_out` -> 0 messaggi)
+        self.assertEqual(sdr._adsb_proto(30005), "beast_in")
+        self.assertEqual(sdr._adsb_proto(30003), "sbs_in")
+        self.assertEqual(sdr._adsb_proto(1234, "beast"), "beast_in")
 
     def test_viewer_tar1090(self):
         self.assertEqual(sdr.TAR1090_URL, "http://localhost/tar1090")
@@ -20,7 +21,7 @@ class TestAdsbProto(unittest.TestCase):
         self.assertIn("nessun feed", r["detail"].lower())
 
     def test_client_flag_validi(self):
-        """readsb: --net-connector con beast_out, NIENTE --net-web-port."""
+        """readsb: --net-connector con beast_in, NIENTE --net-web-port."""
         cfg = {"adsb": {"host": "192.168.1.23", "port": 30005, "protocol": "beast"}}
         cap = {}
 
@@ -41,7 +42,7 @@ class TestAdsbProto(unittest.TestCase):
             sdr.start_adsb_client(cfg)
         cmd = cap["cmd"]
         self.assertIn("--net-connector", cmd)
-        self.assertIn("192.168.1.23,30005,beast_out", ",".join(cmd))
+        self.assertIn("192.168.1.23,30005,beast_in", ",".join(cmd))
         self.assertNotIn("--net-web-port", cmd)
 
 

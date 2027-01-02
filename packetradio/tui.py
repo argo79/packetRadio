@@ -66,6 +66,7 @@ def cfg_text(cfg: dict) -> str:
         f"  ssid          : {i['ssid']}",
         f"  callsign_aprs : {i.get('callsign_aprs','')}",
         f"  locator       : {i['locator']}",
+        f"  coordinate    : {i.get('lat', '')}, {i.get('lon', '')}",
         f"  aprs_passcode : {pc}",
         "== AUDIO / PTT ==",
         f"  device        : {a['device']}  channels {a.get('channels')}",

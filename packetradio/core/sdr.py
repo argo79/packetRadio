@@ -261,11 +261,13 @@ def adsb_location(cfg: dict):
     return locator.origin(cfg or {})
 
 
-def apply_adsb_location(cfg: dict, interactive: bool = False) -> dict:
+def apply_adsb_location(cfg: dict, interactive: bool = False,
+                        restart_if_unchanged: bool = True) -> dict:
     """Scrive `--lat <lat> --lon <lon>` in RECEIVER_OPTIONS di /etc/default/readsb e riavvia.
 
     Senza coordinate readsb non scrive `lat/lon` in `receiver.json` e **tar1090** apre sul
     suo centro di default (New York). Con `--lat/--lon` il viewer centra sulla stazione.
+    `restart_if_unchanged=False`: riavvia solo se la config è cambiata.
     """
     latlon = adsb_location(cfg)
     if not latlon:
@@ -321,6 +323,9 @@ def apply_adsb_location(cfg: dict, interactive: bool = False) -> dict:
                     "detail": "serve sudo per /etc/default/readsb: aggiungi a mano "
                               f"`--lat {lat} --lon {lon}` in RECEIVER_OPTIONS e "
                               "'sudo systemctl restart readsb'"}
+    if not changed and not restart_if_unchanged:
+        return {"ok": True, "changed": False,
+                "detail": f"readsb già posizionato su {lat}, {lon} · viewer {TAR1090_URL}"}
     try:
         r2 = subprocess.run(sud + ["systemctl", "restart", "readsb"],
                             capture_output=True, timeout=30 if interactive else 10)
@@ -414,6 +419,9 @@ def start_adsb_local(cfg: dict) -> dict:
     """ADS-B da dongle locale: readsb.service (già attivo, 1090 MHz) + viewer tar1090."""
     if not _adsb_exe():
         return {"ok": False, "detail": _ADSB_MISSING}
+    # posiziona readsb (--lat/--lon) dal config: senza coordinate tar1090 apre a New York
+    loc = apply_adsb_location(cfg, restart_if_unchanged=False)
+    note = "" if loc.get("ok") else f" · posizione: {loc.get('detail')}"
     if not adsb_collector_running():
         try:
             subprocess.run(["sudo", "-n", "systemctl", "start", "readsb"],
@@ -422,13 +430,14 @@ def start_adsb_local(cfg: dict) -> dict:
             pass
         time.sleep(1.0)
     if adsb_collector_running():
-        return {"ok": True, "detail": f"readsb attivo (dongle 1090) → {TAR1090_URL}",
+        return {"ok": True, "detail": f"readsb attivo (dongle 1090) → {TAR1090_URL}{note}",
                 "url": TAR1090_URL}
     return {"ok": False,
             "detail": "readsb non attivo: il servizio gira come utente 'readsb' e spesso "
                       "non ha accesso al dongle → esegui `packetradio adsb-perms` "
                       "(regola udev + gruppo plugdev); coordinate/QRA del viewer: "
-                      "`packetradio adsb-loc`; altrimenti 'sudo systemctl start readsb'",
+                      "`packetradio adsb-loc`; altrimenti 'sudo systemctl start readsb'"
+                      + note,
             "url": TAR1090_URL}
 
 

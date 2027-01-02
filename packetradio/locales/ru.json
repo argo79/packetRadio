@@ -48,6 +48,8 @@
   "f.identity.ssid": "SSID",
   "f.identity.callsign_aprs": "APRS/Direwolf MYCALL (с SSID)",
   "f.identity.locator": "Локатор",
+  "f.identity.lat": "Широта (десятичная, напр. 45.6042)",
+  "f.identity.lon": "Долгота (десятичная, напр. 12.2083)",
   "f.identity.aprs_passcode": "APRS код",
   "f.aprs.igserver": "Сервер iGate (APRS-IS)",
   "f.aprs.lat": "Широта (PBEACON)",

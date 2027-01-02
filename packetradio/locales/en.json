@@ -48,6 +48,8 @@
   "f.identity.ssid": "SSID",
   "f.identity.callsign_aprs": "APRS/Direwolf MYCALL (with SSID)",
   "f.identity.locator": "Locator",
+  "f.identity.lat": "Latitude (decimal, e.g. 45.6042)",
+  "f.identity.lon": "Longitude (decimal, e.g. 12.2083)",
   "f.identity.aprs_passcode": "APRS passcode",
   "f.aprs.igserver": "iGate server (APRS-IS)",
   "f.aprs.lat": "Latitude (PBEACON)",

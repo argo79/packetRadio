@@ -71,6 +71,18 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **v0.2.32 — percorso "nuovo utente" per la posizione (senza CLI)**:
+  - `start_adsb_local(cfg)` (pulsante **ADS-B 1090** in TUI/GUI) ora chiama
+    `apply_adsb_location(cfg, restart_if_unchanged=False)`: riapplica `--lat/--lon` a readsb
+    dal config se è cambiato (nessun restart inutile) e, se mancano le coordinate, lo dice
+    nel messaggio ("posizione: coordinate mancanti…"). Il nuovo `restart_if_unchanged=False`
+    di `apply_adsb_location` evita restart quando la config è già a posto.
+  - GUI **CONFIGURAZIONE → IDENTITÀ**: aggiunti i campi **`identity.lat`** e **`identity.lon`**
+    (+ etichette i18n it/en/ru); la TUI mostra la riga `coordinate`.
+  - README (quickstart) e `docs/CONTROL.md` (sezione IDENTITÀ): percorso completo per chi
+    scarica il repo → `setup_packet.sh` chiede **QRA + coordinate** e le salva nel config
+    eseguendo `adsb-loc`; in alternativa `packetradio config set identity.locator JN65CO`
+    (+ `identity.lat`/`identity.lon`) e `packetradio adsb-loc`, oppure il pulsante **ADS-B 1090**.
 - **v0.2.31 — posizione del ricevitore: `--lat/--lon` in readsb + QRA/coordinate nel config**:
   tar1090 apriva a New York perché il suo default è `DefaultCenterLat 40.56 / -73.66` e non
   trovava coordinate (readsb senza `--lat/--lon` → `receiver.json` senza `lat/lon`; la web UI di

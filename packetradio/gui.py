@@ -1221,6 +1221,8 @@ def main() -> int:
             ("f", "identity.ssid", "f.identity.ssid"),
             ("f", "identity.callsign_aprs", "f.identity.callsign_aprs"),
             ("f", "identity.locator", "f.identity.locator"),
+            ("f", "identity.lat", "f.identity.lat"),
+            ("f", "identity.lon", "f.identity.lon"),
             ("f", "identity.aprs_passcode", "f.identity.aprs_passcode"),
         ]),
         ("sec.audio", [

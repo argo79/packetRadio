@@ -265,6 +265,13 @@ parametri `RNodeInterface` letti da `~/.reticulum/config` (mostrati come riferim
 TRASPORTO · APRS · PACKET IP · PAT (Winlink) · RETICULUM**
 (ognuna con i propri campi e checkbox `aprs.enabled`, `aprs.beacon_rf`,
 `winlink.listen_ax25`, `reticulum.enabled`).
+- **IDENTITÀ**: `callsign`, `ssid`, `callsign_aprs`, **`locator` (QRA)**, **`lat`/`lon`**
+  (decimali, opzionali: se vuoti si ricavano dal QRA). QRA/coordinate servono a mappa,
+  distanza/azimut APRS e **posizione del ricevitore ADS-B** (tar1090). Per un utente nuovo:
+  `setup_packet.sh` le **chiede** e le salva nel config + esegue `packetradio adsb-loc`;
+  in alternativa a mano: `packetradio config set identity.locator JN65CO` poi
+  `packetradio adsb-loc` (oppure il pulsante **ADS-B 1090**, che riapplica la posizione a
+  readsb se è cambiata).
 - **SALVA CONFIG** → `~/.config/packetradio/config.json`;
   **SALVA & RIGENERA** → salva, chiede conferma, **riscrive i file generati**
   (`gen --overwrite`, con backup) e **riavvia Pat** se attivo → applica le modifiche

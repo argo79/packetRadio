@@ -160,6 +160,29 @@ class TestAdsbProto(unittest.TestCase):
         self.assertAlmostEqual(ll[0], 45.6042, places=3)
         self.assertIsNone(sdr.adsb_location({}))
 
+    def test_adsb_local_applica_posizione(self):
+        """ADS-B 1090 (pulsante) riapplica la posizione a readsb senza restart inutile."""
+        cfg = {"identity": {"locator": "JN65CO"}}
+        with mock.patch.object(sdr, "_adsb_exe", return_value="/usr/bin/readsb"), \
+                mock.patch.object(sdr, "apply_adsb_location",
+                                  return_value={"ok": True, "changed": False,
+                                                "detail": "ok"}) as ap, \
+                mock.patch.object(sdr, "adsb_collector_running", return_value=[1234]):
+            r = sdr.start_adsb_local(cfg)
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["url"], sdr.TAR1090_URL)
+        ap.assert_called_once_with(cfg, restart_if_unchanged=False)
+
+    def test_adsb_local_senza_coordinate_avvisa(self):
+        with mock.patch.object(sdr, "_adsb_exe", return_value="/usr/bin/readsb"), \
+                mock.patch.object(sdr, "apply_adsb_location",
+                                  return_value={"ok": False,
+                                                "detail": "coordinate mancanti"}), \
+                mock.patch.object(sdr, "adsb_collector_running", return_value=[1234]):
+            r = sdr.start_adsb_local({"identity": {"locator": ""}})
+        self.assertTrue(r["ok"])
+        self.assertIn("coordinate mancanti", r["detail"])
+
     def test_interactive_usa_sudo_semplice(self):
         """In CLI (`interactive=True`) si usa `sudo` senza -n, così chiede la password."""
         import types

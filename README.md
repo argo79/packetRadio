@@ -39,6 +39,8 @@ python3 -m packetradio gui      # dashboard desktop (Tkinter, verde/arancio neon
 python3 -m packetradio tui      # TUI terminale (serve: pipx install textual)
 python3 -m packetradio status   # stato componenti (direwolf, pat, ax0, rnsd, yaac)
 python3 -m packetradio config init && python3 -m packetradio gen   # profilo unico -> config personali
+python3 -m packetradio config set identity.locator JN65CO   # QRA (o coordinate: identity.lat / identity.lon)
+python3 -m packetradio adsb-loc                              # posiziona readsb/tar1090 (--lat/--lon)
 python3 -m packetradio map      # mappa web APRS (tile offline, auto-collect, km/azimut dal locator)
 python3 -m packetradio map layers               # mappe offline in maps/ (cartelle XYZ e *.mbtiles)
 python3 -m packetradio map download --bbox "11.5,44.5,13.5,46.5" --zoom 8-12 --source topo

@@ -353,6 +353,23 @@ install_sdr() {
   else
     ok "Blacklist già presente: $bl"
   fi
+  # regola udev RTL-SDR (accesso al dongle senza root: gruppo plugdev)
+  local rule=/etc/udev/rules.d/rtl-sdr.rules
+  if [[ ! -f "$rule" ]]; then
+    sudo tee "$rule" >/dev/null <<'EOF'
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2838", MODE="0660", GROUP="plugdev"
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2832", MODE="0660", GROUP="plugdev"
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2831", MODE="0660", GROUP="plugdev"
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2830", MODE="0660", GROUP="plugdev"
+EOF
+    ok "regola udev RTL-SDR installata: $rule"
+  else
+    ok "regola udev RTL-SDR già presente: $rule"
+  fi
+  if have udevadm; then
+    sudo udevadm control --reload-rules || true
+    sudo udevadm trigger || true
+  fi
   build_aptdec
   install_adsb
 }
@@ -406,9 +423,15 @@ EOF
       fi
       sudo systemctl daemon-reload || true
     fi
-    sudo systemctl enable --now readsb 2>/dev/null \
-      && ok "readsb.service abilitato e avviato (1090 MHz, viewer :8082)" \
-      || warn "readsb.service non avviato (controlla: systemctl status readsb)"
+    if sudo systemctl enable --now readsb 2>/dev/null; then
+      ok "readsb.service abilitato e avviato (1090 MHz, viewer :8082)"
+    else
+      warn "readsb.service non avviato (controlla: systemctl status readsb)"
+    fi
+    if have journalctl && sudo journalctl -u readsb --no-pager -n 20 2>/dev/null \
+        | grep -q 'Permission denied'; then
+      warn "readsb non accede al dongle SDR (permessi): riavvia con 'sudo reboot' (gruppo plugdev + udev)"
+    fi
   fi
 
   # --- visualizzatore web tar1090 (mappa aerei) ---
@@ -473,7 +496,7 @@ main() {
   fi
 
   step "Gruppi utente (dialout per seriale, audio per ALSA)"
-  sudo usermod -aG dialout,audio "${REAL_USER}" 2>/dev/null || true
+  sudo usermod -aG dialout,audio,plugdev "${REAL_USER}" 2>/dev/null || true
   ok "Utente '${REAL_USER}' aggiunto a dialout,audio (ri-loggati per applicare)"
 
   step "Regola udev PTT (Digirig Lite AB13X 001f:0b21 -> hidraw al gruppo audio)"

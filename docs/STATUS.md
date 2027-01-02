@@ -71,6 +71,11 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **fix v0.2.23 — permessi SDR (readsb)**:
+  `setup_packet.sh` aggiunge l'utente al gruppo **`plugdev`** (`usermod -aG dialout,audio,plugdev`),
+  installa la **regola udev RTL-SDR** (`/etc/udev/rules.d/rtl-sdr.rules`, VID `0bda:283x`,
+  `GROUP="plugdev"`) + `udevadm reload/trigger`, e se `readsb.service` fallisce con
+  "Permission denied" avvisa di **riavviare** (`sudo reboot`).
 - **fix v0.2.22 — installazione readsb**:
   `readsb` **non è nei repo apt** (c'è `dump1090-mutability`). `install_adsb()` ora usa lo script
   ufficiale **wiedehopf `readsb-install.sh`** (compila readsb + crea/abilita `readsb.service`),

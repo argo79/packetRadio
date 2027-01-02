@@ -26,7 +26,6 @@ Nel repo ci sono **solo script generici e template `*.example`**. Al primo avvio
 ```bash
 bash setup_packet.sh        # installa tutto + crea i config dai template (chiede sudo)
 bash setup_packet.sh --upgrade   # aggiorna il sistema (apt-get update + upgrade) e poi installa
-bash setup_packet.sh --adsb      # (re)installa lo stack ADS-B (readsb + tar1090)
 # modifica i TUOI valori: ~/direwolf.conf (MYCALL, ADEVICE), configs/packetnet.conf (IP/callsign), ...
 start_packet                # avvia Direwolf + bridge; log: /tmp/direwolf-<user>.log
 ```

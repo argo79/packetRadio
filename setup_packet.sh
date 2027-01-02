@@ -47,7 +47,6 @@ have()  { command -v "$1" >/dev/null 2>&1; }
 MINIMAL=0
 DRY_RUN=0
 UPGRADE=0
-FORCE_ADSB=0
 
 usage() {
   cat <<EOF
@@ -59,7 +58,6 @@ Pat/Winlink, QtTermTCP ed extra) per un soundcard TNC su Linux.
 Opzioni:
   --minimal    salta gli extra pesanti (fldigi, wsjtx, xastir)
   --upgrade    aggiorna il sistema (apt-get update + upgrade) prima di installare
-  --adsb       (re)installa lo stack ADS-B (readsb + tar1090) anche se già presente
   --dry-run    mostra il piano senza eseguire nulla
   -h, --help   mostra questo aiuto
 EOF
@@ -69,7 +67,6 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --minimal) MINIMAL=1 ;;
     --upgrade) UPGRADE=1 ;;
-    --adsb) FORCE_ADSB=1 ;;
     --dry-run) DRY_RUN=1 ;;
     -h|--help) usage; exit 0 ;;
     *) err "Opzione sconosciuta: $1"; usage; exit 2 ;;
@@ -97,7 +94,7 @@ plan() {
       collettore readsb + visualizzatore tar1090 (per feed ADS-B remoto 30003/30005)
    9. Template      direwolf.conf.example in ${SCRIPT_DIR}
 
-   Opzioni: --upgrade (apt-get upgrade) · --adsb (reinstalla stack ADS-B) · --minimal
+   Opzioni: --upgrade (apt-get upgrade) · --minimal
 
 EOF
 }
@@ -361,41 +358,72 @@ install_sdr() {
 }
 
 install_adsb() {
-  step "ADS-B: collettore readsb + visualizzatore tar1090 (feed remoto 30003/30005)"
-  local has_col=0 has_view=0
-  { have readsb || have dump1090-fa; } && has_col=1
-  { [[ -d /usr/local/share/tar1090 || -d /usr/share/tar1090 ]]; } && has_view=1
-  if [[ ${FORCE_ADSB} -eq 0 && ${has_col} -eq 1 && ${has_view} -eq 1 ]]; then
-    ok "stack ADS-B già presente (readsb + tar1090)"
-    return 0
-  fi
-  # --- collettore ADS-B (readsb o dump1090-fa), legge il feed remoto ---
-  if [[ ${has_col} -eq 0 || ${FORCE_ADSB} -eq 1 ]]; then
+  step "ADS-B: collettore readsb (servizio) + visualizzatore tar1090"
+  # --- collettore readsb (fallback dump1090-fa) ---
+  if have readsb || have dump1090-fa; then
+    ok "collettore ADS-B già presente ($(command -v readsb || command -v dump1090-fa))"
+  else
     set +e
-    sudo apt-get install -y readsb && has_col=1
-    [[ ${has_col} -eq 1 ]] || { sudo apt-get install -y dump1090-fa && has_col=1; }
+    sudo apt-get install -y readsb
+    have readsb || sudo apt-get install -y dump1090-fa
     set -e
-    if [[ ${has_col} -eq 1 ]]; then
+    if have readsb || have dump1090-fa; then
       ok "collettore ADS-B installato ($(command -v readsb || command -v dump1090-fa))"
     else
       warn "readsb/dump1090-fa non disponibili in apt: aggiungi la repo readsb/tar1090"
       info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/adsb-scripts/raw/master/update-repo.sh)\""
     fi
   fi
+
+  # --- servizio systemd readsb (sempre attivo su 1090 MHz) ---
+  if have readsb; then
+    local unit=/etc/systemd/system/readsb.service
+    if [[ -f "$unit" ]]; then
+      ok "servizio readsb già presente: $unit"
+    else
+      sudo tee "$unit" >/dev/null <<EOF
+[Unit]
+Description=readsb ADS-B receiver (1090 MHz)
+After=network.target
+
+[Service]
+ExecStart=$(command -v readsb) --device 0 --gain auto --net --net-web-port 8082 --write-json /tmp/readsb --net-api-port 30106
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+      ok "creato servizio systemd: $unit"
+    fi
+    if have systemctl; then
+      sudo systemctl daemon-reload || true
+      if sudo systemctl enable --now readsb 2>/dev/null; then
+        ok "readsb.service abilitato e avviato (1090 MHz, viewer :8082)"
+      else
+        warn "readsb.service non avviato (controlla: systemctl status readsb)"
+      fi
+    fi
+  fi
+
   # --- visualizzatore web tar1090 (mappa aerei) ---
-  if [[ ${has_view} -eq 0 || ${FORCE_ADSB} -eq 1 ]]; then
-    if have wget; then
-      info "installo tar1090 (visualizzatore aerei)…"
-      set +e
-      sudo bash -c "$(wget -qO - https://github.com/wiedehopf/tar1090/raw/master/install.sh)" </dev/null
-      local rc=$?
-      set -e
-      [[ $rc -eq 0 ]] && { has_view=1; ok "tar1090 installato"; }
-    fi
-    if [[ ${has_view} -eq 0 ]]; then
-      warn "tar1090 non installato automaticamente; comando manuale:"
-      info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/tar1090/raw/master/install.sh)\""
-    fi
+  local has_view=0
+  { [[ -d /usr/local/share/tar1090 || -d /usr/share/tar1090 ]]; } && has_view=1
+  if [[ ${has_view} -eq 1 ]]; then
+    ok "tar1090 (visualizzatore aerei) già presente"
+    return 0
+  fi
+  if have wget; then
+    info "installo tar1090 (visualizzatore aerei)…"
+    set +e
+    sudo bash -c "$(wget -qO - https://github.com/wiedehopf/tar1090/raw/master/install.sh)" </dev/null
+    local rc=$?
+    set -e
+    [[ $rc -eq 0 ]] && { has_view=1; ok "tar1090 installato"; }
+  fi
+  if [[ ${has_view} -eq 0 ]]; then
+    warn "tar1090 non installato automaticamente; comando manuale:"
+    info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/tar1090/raw/master/install.sh)\""
   fi
   return 0
 }

@@ -125,6 +125,7 @@ python3 -m packetradio gen
 | `packetradio net` | **NET**: solo interfacce radio (**configurati + rilevati** sulla LAN), riga `IP porta:ruolo … [tipo]` (host con solo web 80/8080 scartati) |
 | `packetradio scan [subnet]` | **scansione LAN**: KISS :8001, AGWPE :8000, SDR rtl_tcp :1234 / spyserver :5555, ADS-B :30003/:30005, RNode :7633, Reticulum :4242, web :80/:8080 |
 | `packetradio device list\|add\|rm` | gestione dispositivi di rete (`add <nome> <lora-aprs\|adsb\|rnode-wifi\|reticulum-tcp\|sdr\|spyserver\|agwpe\|kiss-tnc\|direwolf> <ip> [--port] [--web-port]`) |
+| `packetradio adsb-connector [host] [porta] [--proto beast_in\|sbs_in]` | collega il **readsb locale** al feed ADS-B remoto (`--net-connector` in `/etc/default/readsb`, sudo interattivo) e apre/indica il tar1090 locale |
 | `packetradio map [--port N] [--no-auto]` | avvia la mappa web (Leaflet) con tile **offline** da `maps/`, filtri sorgente + **auto-collect** stazioni |
 | `packetradio map layers` | elenca i layer offline rilevati in `maps/` (cartelle XYZ e `*.mbtiles`) |
 | `packetradio map download --bbox "W,S,E,N" --zoom 8-12 --source topo\|osm [--out DIR]` | scarica i tile (OpenTopoMap/OSM) in `maps/<source>` per l'uso offline |
@@ -170,6 +171,16 @@ parametri `RNodeInterface` letti da `~/.reticulum/config` (mostrati come riferim
   (se Direwolf usa la scheda audio → avviso "fermalo prima": `core/audio.py`).
 - **SDR**: **GQRX** (ricevitore) · **RTL433 / RTL433 STOP** (`rtl_433` sensori ISM 433/868/915,
   output JSON in `/tmp/rtl_433.json`; senza dongle → errore chiaro "device SDR assente").
+- **ADS-B** (readsb locale → `/run/readsb/aircraft.json` → **tar1090** locale `http://localhost/tar1090`):
+  - **ADS-B 1090** apre il **tar1090 locale** (dongle SDR locale, `readsb.service`);
+  - **ADS-B** (feed online) aggiunge `--net-connector <host>,<porta>,<proto>` in `NET_OPTIONS`
+    di `/etc/default/readsb` (backup `.bak`, idempotente; **30005 → `beast_in`**, **30003 → `sbs_in`**),
+    riavvia `readsb.service` e apre il **tar1090 locale**, che così mostra anche gli aerei del feed
+    remoto (niente più collettore net-only separato in `/tmp/readsb-remote`). TUI/GUI usano `sudo -n`:
+    se sudo chiede la password il messaggio riporta il comando esatto, oppure in terminale:
+    `packetradio adsb-connector [host] [porta] [--proto beast_in|sbs_in]` (sudo interattivo);
+  - la **nostra MAPPA** legge **solo** `/run/readsb/aircraft.json` (sorgente unica `ADS-B`,
+    aggregata agli APRS) con retry + last-good e cache 20 s dello snapshot APRS (niente flicker).
 - **Contatti Reticulum**: salvati in `config.json` → `reticulum.contacts` (`name`,`destination`).
   Gestione: pulsante **CONTATTI** (GUI) o CLI `packetradio contacts list|add <nome> <hash>|rm <nome>`.
 - **RNS STATUS**: esegue `rnstatus` e mostra l'**output completo** (Shared Instance, interfacce,

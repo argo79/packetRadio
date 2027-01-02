@@ -411,6 +411,25 @@ def cmd_scan(args, cfg) -> int:
     return 0
 
 
+def cmd_adsb_connector(args, cfg) -> int:
+    """Collega il readsb locale (tar1090) al feed ADS-B remoto: `--net-connector` in /etc/default/readsb."""
+    from .core import sdr
+    a = (cfg or {}).get("adsb") or {}
+    host = args.host or a.get("host")
+    if not host:
+        print("nessun feed ADS-B in config: passa l'host "
+              "(`packetradio adsb-connector <host> [porta]`) o usa SCAN RETE → USO FEED")
+        return 2
+    port = int(args.port or a.get("port") or 30005)
+    proto = args.proto or sdr._adsb_proto(port, a.get("protocol"))
+    print(f"collego readsb locale al feed {host}:{port} ({proto}) — serve sudo …")
+    r = sdr.apply_adsb_connector(host, port, proto, interactive=True)
+    print(("[OK] " if r.get("ok") else "[--] ") + str(r.get("detail")))
+    if r.get("ok"):
+        print(f"viewer: {sdr.TAR1090_URL}")
+    return 0 if r.get("ok") else 1
+
+
 def cmd_device(args, cfg) -> int:
     from .core import network
     a = args.action
@@ -691,6 +710,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("net", help="probe dei dispositivi di rete configurati")
     sp = sub.add_parser("scan", help="scansione LAN per LoRa APRS / ADS-B")
     sp.add_argument("subnet", nargs="?")
+    sp = sub.add_parser("adsb-connector",
+                        help="collega il readsb locale al feed ADS-B remoto (--net-connector)")
+    sp.add_argument("host", nargs="?", help="host del feed (default: adsb.host in config)")
+    sp.add_argument("port", nargs="?", type=int, help="porta del feed (default 30005)")
+    sp.add_argument("--proto", help="protocollo readsb: beast_in (30005) / sbs_in (30003)")
     sp = sub.add_parser("device", help="gestione dispositivi di rete (list/add/rm)")
     sp.add_argument("action", choices=["list", "add", "rm"])
     sp.add_argument("name", nargs="?")
@@ -782,7 +806,8 @@ def main(argv=None) -> int:
         "ax25": cmd_ax25, "lang": cmd_lang, "backup": cmd_backup, "sync": cmd_sync,
         "logs": cmd_logs, "rnode": cmd_rnode,
         "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map, "gps": cmd_gps,
-        "scan": cmd_scan, "device": cmd_device, "contacts": cmd_contacts, "rnsync": cmd_rnsync,
+        "scan": cmd_scan, "device": cmd_device, "adsb-connector": cmd_adsb_connector,
+        "contacts": cmd_contacts, "rnsync": cmd_rnsync,
         "tui": cmd_tui, "gui": cmd_gui,
     }
     return handlers[args.cmd](args, cfg)

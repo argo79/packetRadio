@@ -164,12 +164,19 @@ def adsb_collector_running() -> list[int]:
 _READSB_DEFAULTS = Path("/etc/default/readsb")
 
 
-def apply_adsb_connector(host: str, port: int, proto: str) -> dict:
+def _sudo(interactive: bool) -> list[str]:
+    """`sudo -n` (non interattivo, TUI/GUI) oppure `sudo` con prompt (CLI in terminale)."""
+    return ["sudo"] if interactive else ["sudo", "-n"]
+
+
+def apply_adsb_connector(host: str, port: int, proto: str, interactive: bool = False) -> dict:
     """Aggiunge `--net-connector host,port,proto` al readsb locale e lo riavvia.
 
     Così il **tar1090 locale** mostra anche gli aerei del feed remoto (30003/30005).
     Modifica `/etc/default/readsb` (con backup) e fa `systemctl restart readsb`.
+    `interactive=True` (CLI): usa `sudo` normale, chiedendo la password nel terminale.
     """
+    sud = _sudo(interactive)
     if not host:
         return {"ok": False, "detail": "host mancante"}
     target = f"{host},{int(port)},{proto}"
@@ -208,10 +215,10 @@ def apply_adsb_connector(host: str, port: int, proto: str) -> dict:
             out.append(f'NET_OPTIONS="--net --net-connector {target}"')
         text = "\n".join(out) + "\n"
         try:
-            subprocess.run(["sudo", "-n", "cp", str(p), str(p) + ".bak"],
-                           capture_output=True, timeout=5)
-            w = subprocess.run(["sudo", "-n", "tee", str(p)], input=text.encode(),
-                               capture_output=True, timeout=5)
+            subprocess.run(sud + ["cp", str(p), str(p) + ".bak"],
+                           capture_output=True, timeout=30 if interactive else 5)
+            w = subprocess.run(sud + ["tee", str(p)], input=text.encode(),
+                               capture_output=True, timeout=30 if interactive else 5)
         except (OSError, subprocess.SubprocessError) as e:  # noqa: BLE001
             return {"ok": False, "detail": str(e)}
         if w.returncode != 0:
@@ -220,8 +227,8 @@ def apply_adsb_connector(host: str, port: int, proto: str) -> dict:
                               f"`--net-connector {target}` in NET_OPTIONS e "
                               "'sudo systemctl restart readsb'"}
     try:
-        r2 = subprocess.run(["sudo", "-n", "systemctl", "restart", "readsb"],
-                            capture_output=True, timeout=10)
+        r2 = subprocess.run(sud + ["systemctl", "restart", "readsb"],
+                            capture_output=True, timeout=30 if interactive else 10)
         if r2.returncode != 0:
             return {"ok": False,
                     "detail": "config aggiornata ma serve 'sudo systemctl restart readsb'"}

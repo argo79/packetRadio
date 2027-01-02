@@ -55,6 +55,35 @@ class TestAdsbProto(unittest.TestCase):
                 r2 = sdr.apply_adsb_connector("192.168.1.23", 30005, "beast_in")
                 self.assertFalse(r2["changed"])               # idempotente
 
+    def test_interactive_usa_sudo_semplice(self):
+        """In CLI (`interactive=True`) si usa `sudo` senza -n, così chiede la password."""
+        import types
+        self.assertEqual(sdr._sudo(True), ["sudo"])
+        self.assertEqual(sdr._sudo(False), ["sudo", "-n"])
+        seen: list[list[str]] = []
+        sample = 'NET_OPTIONS="--net"\n'
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "readsb"
+            p.write_text(sample, encoding="utf-8")
+
+            def fake_run(cmd, input=None, **kw):
+                seen.append(list(cmd))
+                if "-n" in cmd:
+                    return types.SimpleNamespace(returncode=1)     # sudo -n negato
+                if "tee" in cmd:
+                    Path(cmd[-1]).write_bytes(input or b"")
+                return types.SimpleNamespace(returncode=0)
+
+            with mock.patch.object(sdr, "_READSB_DEFAULTS", p), \
+                    mock.patch.object(sdr.subprocess, "run", side_effect=fake_run):
+                r = sdr.apply_adsb_connector("192.168.1.23", 30005, "beast_in",
+                                             interactive=True)
+                txt = p.read_text(encoding="utf-8")
+        self.assertTrue(r["ok"])
+        self.assertTrue(seen)
+        self.assertTrue(all("-n" not in c for c in seen))          # nessun sudo -n
+        self.assertIn("--net-connector 192.168.1.23,30005,beast_in", txt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -71,6 +71,13 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **v0.2.29 — CLI `adsb-connector` (sudo interattivo) + doc ADS-B**:
+  nuovo sottocomando `packetradio adsb-connector [host] [porta] [--proto beast_in|sbs_in]`:
+  `sdr.apply_adsb_connector(..., interactive=True)` usa `sudo` **normale** (chiede la password
+  nel terminale) invece di `sudo -n` → così il connector si può applicare anche quando sudo
+  non è passwordless (TUI/GUI restano su `sudo -n` e mostrano il comando da copiare).
+  Rimane in docs/CONTROL.md lo schema ADS-B (readsb locale → `/run/readsb/aircraft.json` →
+  tar1090 locale + nostra mappa). Rimossa la directory residua `/tmp/readsb-remote`.
 - **v0.2.28 — tar1090 LOCALE collegato al feed remoto 30003/30005**:
   `sdr.apply_adsb_connector()` aggiunge `--net-connector host,port,proto` a `/etc/default/readsb`
   (`NET_OPTIONS`, con `.bak`, idempotente) e fa `systemctl restart readsb`: il **tar1090 locale**

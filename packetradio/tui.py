@@ -168,34 +168,40 @@ def main() -> int:
     class RadioApp(App):
         CSS = """
         Screen { background: #050505; color: #00ff9c; }
-        #ident { color: #ff7a00; text-style: bold; padding: 0 1; height: 1; }
+        #ident { color: #00ff9c; text-style: bold; padding: 0 1; height: 1; }
         #strip { color: #00ff9c; padding: 0 1; height: 3; }
         TabbedContent { height: 1fr; }
         TabPane { padding: 0; }
-        #monitor { height: 1fr; background: #050505; border: round #123014; }
-        Button { min-width: 10; margin: 0 1 0 0; background: #0b0f0b; color: #6f9a80;
-                 border: round #1a2e1f; }
-        Button.-style-default { background: #0b0f0b; color: #6f9a80; border: round #1a2e1f; }
-        /* 3 stati: b-on = ATTIVO (verde pieno), b-ready = disponibile (neutro, bordo
-           spento: NON sembra attivo), :disabled = assente (grigio). Il focus NON cambia
-           il colore: Textual di default usa "reverse" sul focus (sembrava verde),
-           qui forzato a bold e tinta di sfondo trasparente. */
-        Button:focus { background: #0b0f0b; color: #c8ffd8; border: round #2f5a38;
+        #monitor { height: 1fr; background: #050505; border: round #4a3320; }
+        Button { min-width: 10; margin: 0 1 0 0; background: #0b0a08; color: #b5865e;
+                 border: round #4a3320; }
+        Button.-style-default { background: #0b0a08; color: #b5865e; border: round #4a3320; }
+        /* colori invertiti (verde<->arancio): ATTIVO = arancio pieno (b-on),
+           disponibile = neutro (b-ready, bordo spento), assente = grigio (:disabled).
+           Le intestazioni (.grp) ora sono verdi. */
+        Button:focus { background: #0b0a08; color: #ffd9b0; border: round #7a4a1f;
                        text-style: bold; background-tint: transparent; }
-        Button.b-ready { background: #0b0f0b; color: #6f9a80; border: round #1a2e1f; }
-        Button.b-ready:focus { background: #0b0f0b; color: #c8ffd8; border: round #2f5a38;
+        Button.b-ready { background: #0b0a08; color: #b5865e; border: round #4a3320; }
+        Button.b-ready:focus { background: #0b0a08; color: #ffd9b0; border: round #7a4a1f;
                                text-style: bold; background-tint: transparent; }
-        Button.b-on { background: #00ff9c; color: #050505; border: round #00ff9c; }
-        Button.b-on:focus { background: #00ff9c; color: #050505; border: round #050505;
+        Button.b-on { background: #ff7a00; color: #050505; border: round #ff7a00; }
+        Button.b-on:focus { background: #ff7a00; color: #050505; border: round #050505;
                             text-style: bold; background-tint: transparent; }
-        Button.b-on:hover { background: #00e08a; color: #050505; }
-        Button:disabled { background: #050505; color: #37503a; border: round #123014; }
-        Button:disabled:focus { background: #050505; color: #37503a; border: round #123014;
+        Button.b-on:hover { background: #ff9a3c; color: #050505; }
+        Button:disabled { background: #050505; color: #3a322a; border: round #1a1512; }
+        Button:disabled:focus { background: #050505; color: #3a322a; border: round #1a1512;
                                 text-style: bold; background-tint: transparent; }
+        /* pulsante di ATTIVAZIONE compatto (inline con il titolo) */
+        Button.act { height: 1; min-width: 8; margin: 0; padding: 0 1; border: none;
+                     background: #1a2e1f; color: #00ff9c; }
+        Button.act-on { background: #ff7a00; color: #050505; }
+        Button.act:focus, Button.act-on:focus { text-style: bold; background-tint: transparent; }
         .row { height: 3; }
-        #monhint { color: #37503a; padding: 0 1; }
+        #monhint { color: #3a322a; padding: 0 1; }
         #cfgview, #periphst, #toolsst, #stazst { padding: 1 2; }
-        .grp { color: #ff7a00; text-style: bold; padding: 0 1; height: 1; }
+        .grp { color: #00ff9c; text-style: bold; padding: 0 1; height: 1; }
+        .hdrrow { height: 1; margin: 1 0 0 0; }
+        .hdr { height: 1; width: 1fr; padding: 0 1; color: #00ff9c; text-style: bold; }
         #toolsscroll { height: 1fr; }
         #toolscols { height: auto; }
         .col { width: 1fr; height: auto; padding: 0 1; }
@@ -204,9 +210,8 @@ def main() -> int:
         #periphright { width: 1fr; height: 1fr; padding: 0 1; }
         #periphlog { height: 1fr; }
         #audsel, #sdrsel, #netlist { height: auto; }
-        #periphlog { height: 1fr; }
-        .netrow { height: auto; }
-        .netlbl { width: 1fr; color: #ff7a00; text-style: bold; padding: 0 1; }
+        .netrow { height: 1; margin: 1 0 0 0; }
+        .netlbl { width: 1fr; color: #00ff9c; text-style: bold; padding: 0 1; }
         """
         BINDINGS = [
             ("q", "quit", "Quit"),
@@ -246,9 +251,11 @@ def main() -> int:
                                 yield Button("SCAN RETE", id="net-scan")
                             yield Static("DISPOSITIVI IN RETE — SCAN RETE", classes="grp")
                             yield Vertical(id="netlist")
-                            yield Static("INTERFACCE LOCALI — ● in uso da un tool · ○ disponibile · – assente",
+                            yield Static("INTERFACCE LOCALI — ● in uso · ○ disponibile · – assente",
                                          classes="grp")
-                            yield Static("AUDIO", id="audiohdr", classes="grp")
+                            with Horizontal(classes="hdrrow"):
+                                yield Static("AUDIO", id="audiohdr", classes="hdr")
+                                yield Button("ATTIVA", id="if-audio", classes="act")
                             with Vertical(id="audsel"):
                                 with Horizontal(classes="row"):
                                     yield Button("AUDIO 1", id="aud-0")
@@ -264,7 +271,9 @@ def main() -> int:
                             with Horizontal(classes="row"):
                                 yield Button("DW TNC 2400", id="dw-tnc2400")
                                 yield Button("DW STOP", id="stop-direwolf")
-                            yield Static("RNODE", id="rnodeinfo", classes="grp")
+                            with Horizontal(classes="hdrrow"):
+                                yield Static("RNODE", id="rnodeinfo", classes="hdr")
+                                yield Button("ATTIVA", id="if-rnode", classes="act")
                             with Horizontal(classes="row"):
                                 yield Button("INFO", id="rnode-info")
                                 yield Button("TNC", id="rnode-tnc")
@@ -272,13 +281,17 @@ def main() -> int:
                             with Horizontal(classes="row"):
                                 yield Button("WIFI", id="rnode-wifi")
                                 yield Button("BT", id="rnode-bt")
-                            yield Static("GPS", id="gpsinfo", classes="grp")
+                            with Horizontal(classes="hdrrow"):
+                                yield Static("GPS", id="gpsinfo", classes="hdr")
+                                yield Button("ATTIVA", id="if-gps", classes="act")
                             with Horizontal(classes="row"):
                                 yield Button("STATUS", id="gps-status")
                                 yield Button("GPSD START", id="gps-start")
                                 yield Button("GPSD STOP", id="gps-stop")
                                 yield Button("CGPS", id="gps-cgps")
-                            yield Static("SDR", id="sdrhdr", classes="grp")
+                            with Horizontal(classes="hdrrow"):
+                                yield Static("SDR", id="sdrhdr", classes="hdr")
+                                yield Button("ATTIVA", id="if-sdr", classes="act")
                             with Vertical(id="sdrsel"):
                                 with Horizontal(classes="row"):
                                     yield Button("SDR 1", id="sdr-0")
@@ -679,7 +692,7 @@ def main() -> int:
             self._bg(work, "#periphst")
 
         def _render_services(self, rows: list) -> None:
-            """Una riga compatta per servizio radio: info + pulsanti inline."""
+            """Blocco per servizio radio (come quelli locali): titolo + ATTIVA + tool."""
             from .core import network
             box = self.query_one("#netlist")
             try:
@@ -687,9 +700,20 @@ def main() -> int:
             except Exception:  # noqa: BLE001
                 pass
             self._svc_rows = rows
+            active_list = self.cfg.setdefault("net_active", [])
             for i, s in enumerate(rows):
                 kind = str(s.get("kind") or "")
-                items = [Static(f"○ {network.service_label(s)}", markup=False, classes="netlbl")]
+                key = f"{s.get('host')}:{s.get('port')}"
+                on = key in active_list
+                box.mount(Horizontal(
+                    Static(f"{'●' if on else '○'} {network.service_label(s)}",
+                           markup=False, classes="netlbl"),
+                    Button("SPEGNI" if on else "ATTIVA", id=f"netact-{i}",
+                           classes="act act-on" if on else "act"),
+                    classes="netrow"))
+                if not on:
+                    continue
+                items = []
                 if kind == "adsb":
                     items.append(Button("USO FEED", id=f"netfeed-{i}"))
                 elif kind == "lora-aprs":
@@ -706,7 +730,8 @@ def main() -> int:
                     items.append(Button("PACKET", id=f"netpkt-{i}"))
                 elif s.get("web_port"):
                     items.append(Button("APRI WEB", id=f"netweb-{i}"))
-                box.mount(Horizontal(*items, classes="netrow"))
+                if items:
+                    box.mount(Horizontal(*items, classes="row"))
 
         def _svc_do(self, action: str, idx: int) -> None:
             from .core import network  # noqa: F401
@@ -816,7 +841,7 @@ def main() -> int:
                 except Exception:  # noqa: BLE001
                     continue
                 self._style_btn(b, a.get("state", "absent"))
-            # titoli interfacce: pallino = ● IN USO da un tool (running) · ○ disponibile · – assente
+            # titoli interfacce: pallino = ● IN USO · ○ disponibile · – assente
             mk = availability.mark
             rc = self.cfg.get("rnode") or {}
             rmode = str(rc.get("mode") or "").lower()
@@ -836,10 +861,23 @@ def main() -> int:
                 self._set_static(wid, txt)
 
             _hdr("#audiohdr", "audio", "AUDIO")
-            _hdr("#rnodeinfo", "rnode", "RNODE",
-                 f" · {rmode} · PIN {pin}" if rmode else f" · PIN {pin}")
+            _hdr("#rnodeinfo", "rnode", "RNODE", f" · {rmode}" if rmode else "")
             _hdr("#gpsinfo", "gps", "GPS")
             _hdr("#sdrhdr", "sdr", "SDR")
+
+            # pulsanti ATTIVA/SPEGNI delle interfacce locali (toggle interfaces.*)
+            for kind, bid in (("audio", "if-audio"), ("rnode", "if-rnode"),
+                              ("gps", "if-gps"), ("sdr", "if-sdr")):
+                try:
+                    b = self.query_one(f"#{bid}", Button)
+                except Exception:  # noqa: BLE001
+                    continue
+                on = availability.iface_on(self.cfg, kind)
+                b.label = "SPEGNI" if on else "ATTIVA"
+                try:
+                    b.set_class(on, "act-on")
+                except Exception:  # noqa: BLE001
+                    pass
 
             # selettore istanza AUDIO / SDR: visibile SOLO se ci sono più device
             for kind, tag, box in (("audio", "aud", "#audsel"), ("sdr", "sdr", "#sdrsel")):
@@ -1148,6 +1186,39 @@ def main() -> int:
                 self._fldigi(bid[len("fldigi-"):])
             elif bid.startswith("winlink-"):
                 self._winlink(bid[len("winlink-"):])
+            elif bid.startswith("if-"):
+                kind = bid[len("if-"):]
+                from .core import availability as _av2
+                cur = _av2.iface_on(self.cfg, kind)
+                _av2.set_iface(self.cfg, kind, not cur)
+                try:
+                    C.save_config(self.cfg)
+                except Exception:  # noqa: BLE001
+                    pass
+                self._apply_availability()
+                self.notify(f"interfaccia {kind}: {'attivata' if not cur else 'disattivata'}")
+            elif bid.startswith("netact-"):
+                _, _, idx = bid.partition("-")
+                try:
+                    i = int(idx)
+                except ValueError:
+                    i = 0
+                rows = getattr(self, "_svc_rows", [])
+                if 0 <= i < len(rows):
+                    s = rows[i]
+                    key = f"{s.get('host')}:{s.get('port')}"
+                    act = self.cfg.setdefault("net_active", [])
+                    if key in act:
+                        act.remove(key)
+                    else:
+                        act.append(key)
+                    try:
+                        C.save_config(self.cfg)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    self._render_services(rows)
+                    self.notify(f"{s.get('kind')} {key}: "
+                                + ("attivata" if key in act else "disattivata"))
             elif bid.startswith("rnode-"):
                 self._rnode(bid[len("rnode-"):])
             elif bid.startswith(("netweb-", "netsdr-", "netrns-", "netpkt-",

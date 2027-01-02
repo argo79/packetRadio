@@ -71,6 +71,16 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.16 — attivazione interfacce, colori invertiti**:
+  **demoni di nuovo via `pgrep`** (processi esistenti, anche avviati da altri): se una sessione
+  `rnsd` esiste → RNSD/RNode verdi. **RNODE**: ○ se rilevato (seriale/WiFi), ● se **connesso/attivo**
+  (`rnsd` attivo oppure `rnode.mode` TNC/NORMAL/WIFI/BT).
+  **Gating di attivazione** ripristinato (`interfaces.*`): interfaccia spenta → tool dipendenti
+  grigi (`fldigi` richiede audio, `gqrx/rtl433/dump1090` richiedono SDR…). Ogni blocco locale ha il
+  pulsante **ATTIVA/SPEGNI** inline nel titolo (classi `.act`/`.act-on`); i **dispositivi di rete**
+  hanno **ATTIVA/SPEGNI** che sblocca i loro tool (stato in `net_active`), impaginati come i locali.
+  **Spaziatura** maggiore tra le sezioni (`.hdrrow`/`.netrow` margin). **Colori invertiti**:
+  attivo = **arancio pieno** (`b-on`), intestazioni = **verde** (esperimento leggibilità).
 - **UI v0.2.15 — verde solo per le NOSTRE istanze**:
   `process.track(tool,pid)` / `our_running(tool)` con PID file in `STATE_DIR/pids/<tool>.pid`
   (registrati in `_spawn` di direwolf/pat/rnsd/yaac/socat, `apps.launch`, `sdr.start_rtl433/

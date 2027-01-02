@@ -121,6 +121,7 @@ DEFAULTS: dict = {
          "protocol": "kiss-tcp", "port": 8001, "web_port": 80},
     ],
     "interfaces": {"audio": True, "rnode": True, "gps": True, "sdr": True},
+    "net_active": [],
     "iface_sel": {"audio": 0, "sdr": 0, "rnode": 0, "gps": 0},
     "map_port": 8088,
     "map_auto_seconds": 30,

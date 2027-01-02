@@ -194,12 +194,17 @@ class TestAvailabilitySdrRete(unittest.TestCase):
                 mock.patch("packetradio.core.gps.gpsd_running", return_value={"pids": []}):
             self.assertTrue(availability.hw()["audio"])
 
-    def test_interfaces_ignorate(self):
-        """`interfaces.*` non maschera più: rilevato = utilizzabile, i tool restano attivi."""
+    def test_interfaces_off_maschera(self):
+        """interfaccia non attivata (interfaces.*=false) -> tool dipendenti grigi."""
         cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"audio": False, "sdr": False,
                                                        "rnode": False, "gps": False}})
         a = acts(cfg=cfg)
         for k in ("dw_aprs", "fldigi", "rtl433", "rnode_tnc", "gpsd", "ptt_test"):
+            self.assertEqual(a[k]["state"], "absent", k)
+
+    def test_interfaces_on_tools_attivi(self):
+        a = acts()
+        for k in ("dw_aprs", "fldigi", "rtl433", "rnode_tnc", "gpsd"):
             self.assertNotEqual(a[k]["state"], "absent", k)
 
     def test_hw_assente_resta_grigio(self):

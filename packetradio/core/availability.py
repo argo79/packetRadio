@@ -26,6 +26,31 @@ def sdr_net_devices(cfg: dict) -> list:
     return out
 
 
+def iface_on(cfg: dict, kind: str) -> bool:
+    """True se l'interfaccia è attivata (`interfaces.<kind>` nel profilo)."""
+    ic = cfg.get("interfaces", {}) if isinstance(cfg, dict) else {}
+    v = ic.get(kind) if isinstance(ic, dict) else None
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, list):
+        if not v:
+            return True
+        return any((bool(x.get("active", True)) if isinstance(x, dict) else bool(x)) for x in v)
+    return True
+
+
+def set_iface(cfg: dict, kind: str, active: bool) -> bool:
+    """Attiva/disattiva un'interfaccia (audio|rnode|gps|sdr) nel profilo."""
+    if kind not in ("audio", "rnode", "gps", "sdr"):
+        return False
+    ic = cfg.setdefault("interfaces", {})
+    if not isinstance(ic, dict):
+        ic = {}
+        cfg["interfaces"] = ic
+    ic[kind] = bool(active)
+    return True
+
+
 def hw_cached(ttl: float = 30.0) -> dict:
     """Come hw() ma con cache (evita udevadm a ogni refresh)."""
     import time
@@ -189,6 +214,21 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     for k, flag in (("igate", ap.get("enabled")), ("beacon_rf", ap.get("beacon_rf")),
                     ("digipeat", ap.get("digipeat"))):
         put(k, dw, "richiede Direwolf attivo", active=bool(dw and flag))
+    # --- gating di ATTIVAZIONE: interfaccia spenta -> tool dipendenti grigi ---
+    deps = {
+        "audio": ("dw_aprs", "dw_tnc1200", "dw_2400", "dw_tnc2400", "fldigi", "flmsg",
+                  "js8call", "wsjtx", "freedv", "qsstv", "ptt_test", "tone_test"),
+        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"),
+        "rnode": ("rnode_normal", "rnode_tnc", "rnode_wifi", "rnode_bt", "rnode_info",
+                  "rnode_wifi_off"),
+        "gps": ("gpsd", "gpsd_stop", "gps_status", "gps_cgps"),
+    }
+    for kind, keys in deps.items():
+        if iface_on(cfg, kind):
+            continue
+        for k in keys:
+            if k in res:
+                put(k, False, f"interfaccia {kind} non attivata (premi ATTIVA)")
     return res
 
 
@@ -405,11 +445,14 @@ def iface_devices(cfg: dict, st: dict | None = None) -> dict:
             return dev
         return dev
 
+    rmode = str((cfg.get("rnode") or {}).get("mode") or "").lower()
     busy = {
         "audio": dw or bool(sc_app),
-        "rnode": bool(st["rnsd"]["running"]) and bool(ifs.get("rnode")),
+        # RNODE: dispositivo esterno -> "in uso" se rnsd lo usa oppure una nostra
+        # modalita' RNode (TNC/NORMAL/WIFI/BT) e' attiva
+        "rnode": bool(ifs.get("rnode")) and (bool(st["rnsd"]["running"]) or bool(rmode)),
         "gps": bool(st["gpsd"]["running"]),
-        "sdr": bool(sdr_app) and _running_x(sdr_app),
+        "sdr": bool(sdr_app),
     }
     out = {}
     for kind in ("audio", "rnode", "gps", "sdr"):
@@ -426,9 +469,11 @@ def iface_devices(cfg: dict, st: dict | None = None) -> dict:
 
 
 def _running_x(name: str) -> bool:
-    """True se l'app è una NOSTRA istanza in esecuzione (tracciata da `process.track`)."""
+    """True se l'app è in esecuzione (qualsiasi processo, via pgrep)."""
+    import subprocess
     try:
-        from . import process
-        return process.our_is_running(name)
+        out = subprocess.run(["pgrep", "-x", name[:15]], capture_output=True, text=True,
+                             timeout=3).stdout
     except Exception:  # noqa: BLE001
         return False
+    return bool(out.strip())

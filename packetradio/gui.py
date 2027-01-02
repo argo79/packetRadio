@@ -914,16 +914,41 @@ def main() -> int:
             return f"PACKET: KISS {s['host']}:{pi['kiss_port']} impostato"
         return "azione sconosciuta"
 
+    def _net_toggle(i: int) -> None:
+        rows = svc_state["rows"]
+        if not (0 <= i < len(rows)):
+            return
+        s = rows[i]
+        key = f"{s.get('host')}:{s.get('port')}"
+        act_list = cfg.setdefault("net_active", [])
+        if key in act_list:
+            act_list.remove(key)
+        else:
+            act_list.append(key)
+        C.save_config(cfg)
+        root.after(0, lambda: _render_services(rows))
+
     def _render_services(rows) -> None:
         from .core import network
         svc_state["rows"] = rows
         for w in netlist.winfo_children():
             w.destroy()
+        act_list = cfg.setdefault("net_active", [])
         for i, s in enumerate(rows):
             row = tk.Frame(netlist, bg=T.PANEL, highlightbackground=T.BORDER, highlightthickness=1)
             row.pack(fill="x", pady=1)
-            tk.Label(row, text="○ " + network.service_label(s), bg=T.PANEL, fg=T.ORANGE,
+            key = f"{s.get('host')}:{s.get('port')}"
+            on = key in act_list
+            tk.Label(row, text=("● " if on else "○ ") + network.service_label(s),
+                     bg=T.PANEL, fg=T.FG if on else T.ORANGE,
                      font=T.SMALL, anchor="w").pack(side="left", padx=6)
+            tk.Button(row, text="SPEGNI" if on else "ATTIVA",
+                      command=lambda i=i: _net_toggle(i),
+                      bg=(T.ORANGE if on else T.PANEL), fg=(T.BG if on else T.FG),
+                      activebackground=T.FG, activeforeground=T.BG,
+                      **BTN).pack(side="right", padx=4, pady=2)
+            if not on:
+                continue
             kind = str(s.get("kind") or "")
             specs = []
             if kind == "adsb":
@@ -1174,6 +1199,12 @@ def main() -> int:
             ("f", "transport.serial_baud", "f.transport.serial_baud"),
             ("f", "transport.rnode_host", "f.transport.rnode_host"),
             ("f", "transport.rnode_port", "f.transport.rnode_port"),
+        ]),
+        ("sec.interfacce", [
+            ("b", "interfaces.audio", "f.interfaces.audio"),
+            ("b", "interfaces.rnode", "f.interfaces.rnode"),
+            ("b", "interfaces.gps", "f.interfaces.gps"),
+            ("b", "interfaces.sdr", "f.interfaces.sdr"),
         ]),
         ("sec.rnode", [
             ("f", "rnode.wifi_mode", "f.rnode.wifi_mode"),

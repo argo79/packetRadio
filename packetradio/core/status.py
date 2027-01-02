@@ -84,7 +84,7 @@ def _modem_lines() -> list[str]:
 
 
 def direwolf_status(cfg: dict) -> dict:
-    pids = P.our_running("direwolf")
+    pids = P.running("direwolf")
     try:
         kport, aport = P.dw_ports(cfg)       # porte dell'istanza selezionata
     except Exception:  # noqa: BLE001
@@ -104,7 +104,7 @@ def direwolf_status(cfg: dict) -> dict:
 
 
 def pat_status(cfg: dict) -> dict:
-    pids = P.our_running("pat")
+    pids = P.running("pat")
     log = Path.home() / ".local" / "state" / "pat" / "pat.log"
     return {
         "running": bool(pids),
@@ -121,7 +121,7 @@ def ax25_status(cfg: dict) -> dict:
 
 
 def rnsd_status(cfg: dict) -> dict:
-    pids = P.our_running("rnsd")
+    pids = P.running("rnsd")
     return {"running": bool(pids), "pids": pids}
 
 
@@ -138,7 +138,7 @@ def rns_status_text(cfg: dict, timeout: int = 8) -> str:
 
 
 def yaac_status(cfg: dict) -> dict:
-    pids = P.our_running("yaac")
+    pids = P.running("yaac")
     return {"running": bool(pids), "pids": pids}
 
 
@@ -161,8 +161,8 @@ def collect(cfg: dict) -> dict:
         "ax25": ax25_status(cfg),
         "rnsd": rnsd_status(cfg),
         "yaac": yaac_status(cfg),
-        "gpsd": {"running": P.our_is_running("gpsd")},
-        "rtl433": {"running": P.our_is_running("rtl_433")},
-        "dump1090": {"running": P.our_is_running("dump1090")},
+        "gpsd": {"running": bool(_gps.gpsd_running().get("pids"))},
+        "rtl433": {"running": bool(_sdr.rtl433_running()) if _sdr else False},
+        "dump1090": {"running": bool(_sdr.dump1090_running()) if _sdr else False},
         "tncattach": tncattach_status(cfg),
     }

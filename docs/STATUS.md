@@ -71,6 +71,13 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **v0.2.28 — tar1090 LOCALE collegato al feed remoto 30003/30005**:
+  `sdr.apply_adsb_connector()` aggiunge `--net-connector host,port,proto` a `/etc/default/readsb`
+  (`NET_OPTIONS`, con `.bak`, idempotente) e fa `systemctl restart readsb`: il **tar1090 locale**
+  mostra così anche gli aerei del feed remoto (insieme al dongle locale).
+  **TOOLS `ADS-B`** (online) applica il connector e apre il **tar1090 locale**; rimosso il
+  collettore net-only separato (`/tmp/readsb-remote`). La nostra mappa legge `/run/readsb/aircraft.json`
+  (sorgente unica `ADS-B`). **Flicker APRS**: cache 20s dell'ultimo `positions.snapshot()` non vuoto.
 - **v0.2.27 — viewer online = tar1090 del device + lettura stabile**:
   **TOOLS `ADS-B`** (feed online) ora apre il **tar1090 del device remoto** (`http://<host>/tar1090/`,
   `sdr.adsb_remote_viewer_url`) — non più la nostra mappa; `ADS-B 1090` resta il tar1090 locale.

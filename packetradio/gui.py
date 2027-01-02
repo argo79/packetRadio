@@ -542,11 +542,10 @@ def main() -> int:
         import webbrowser
         from .core import sdr
         r = sdr.start_adsb_client(cfg)
-        url = sdr.adsb_remote_viewer_url(cfg)
-        if url:
+        url = r.get("url") or sdr.TAR1090_URL
+        if r.get("ok"):
             webbrowser.open(url)
-        return (("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
-                + (f" · viewer {url}" if url else ""))
+        return (("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"])
 
     def _adsb_local() -> str:
         import webbrowser

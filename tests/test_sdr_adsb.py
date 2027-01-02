@@ -1,5 +1,7 @@
 """Test ADS-B/sdr: protocolli readsb corretti (beast_in/sbs_in) e viewer tar1090."""
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from packetradio.core import sdr
@@ -20,30 +22,38 @@ class TestAdsbProto(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("nessun feed", r["detail"].lower())
 
-    def test_client_flag_validi(self):
-        """readsb: --net-connector con beast_in, NIENTE --net-web-port."""
+    def test_client_usa_connector_beast_in(self):
+        """Il feed online collega il readsb locale con --net-connector ... beast_in."""
         cfg = {"adsb": {"host": "192.168.1.23", "port": 30005, "protocol": "beast"}}
-        cap = {}
-
-        class P:
-            pid = 999999
-
-            def poll(self):
-                return 1          # termina subito (fail) ma il comando è catturato
-
-        def fake_popen(cmd, **kw):
-            cap["cmd"] = list(cmd)
-            return P()
-
         with mock.patch.object(sdr, "_adsb_exe", return_value="/usr/bin/readsb"), \
-                mock.patch.object(sdr, "adsb_remote_running", return_value=[]), \
-                mock.patch.object(sdr.subprocess, "Popen", side_effect=fake_popen), \
-                mock.patch.object(sdr.time, "sleep", return_value=None):
-            sdr.start_adsb_client(cfg)
-        cmd = cap["cmd"]
-        self.assertIn("--net-connector", cmd)
-        self.assertIn("192.168.1.23,30005,beast_in", ",".join(cmd))
-        self.assertNotIn("--net-web-port", cmd)
+                mock.patch.object(sdr, "apply_adsb_connector",
+                                  return_value={"ok": True, "detail": "ok"}) as ap:
+            r = sdr.start_adsb_client(cfg)
+        self.assertTrue(r["ok"])
+        ap.assert_called_once_with("192.168.1.23", 30005, "beast_in")
+
+    def test_apply_connector_scrive_net_options(self):
+        import types
+        sample = 'RECEIVER_OPTIONS="--device 0"\nNET_OPTIONS="--net --net-bo-port 30005"\n'
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "readsb"
+            p.write_text(sample, encoding="utf-8")
+
+            def fake_run(cmd, input=None, **kw):
+                if len(cmd) >= 4 and cmd[:2] == ["sudo", "-n"] and cmd[2] == "tee":
+                    Path(cmd[3]).write_bytes(input or b"")
+                return types.SimpleNamespace(returncode=0)
+
+            with mock.patch.object(sdr, "_READSB_DEFAULTS", p), \
+                    mock.patch.object(sdr.subprocess, "run", side_effect=fake_run):
+                r = sdr.apply_adsb_connector("192.168.1.23", 30005, "beast_in")
+                self.assertTrue(r["ok"])
+                self.assertTrue(r["changed"])
+                txt = p.read_text(encoding="utf-8")
+                self.assertIn("--net-connector 192.168.1.23,30005,beast_in", txt)
+                self.assertIn("--net-bo-port 30005", txt)     # opzioni esistenti conservate
+                r2 = sdr.apply_adsb_connector("192.168.1.23", 30005, "beast_in")
+                self.assertFalse(r2["changed"])               # idempotente
 
 
 if __name__ == "__main__":

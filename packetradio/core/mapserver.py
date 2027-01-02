@@ -264,8 +264,7 @@ class _Handler(BaseHTTPRequestHandler):
         return self._send(HTML.encode(), "text/html; charset=utf-8")
 
 
-_ADSB_JSON_SOURCES = (("ADS-B locale", "/run/readsb/aircraft.json"),
-                      ("ADS-B online", "/tmp/readsb-remote/aircraft.json"))
+_ADSB_JSON_SOURCES = (("ADS-B", "/run/readsb/aircraft.json"),)
 
 
 _ADSB_LAST: dict[str, dict] = {}
@@ -288,7 +287,11 @@ def _load_aircraft_json(path: str) -> dict | None:
 
 
 def _adsb_positions(sources=None) -> list[dict]:
-    """Aerei ADS-B dai JSON di readsb: **locale** (`/run/readsb`) e **online** (`/tmp/readsb-remote`)."""
+    """Aerei ADS-B dal JSON del readsb locale (`/run/readsb/aircraft.json`).
+
+    Il readsb locale, con `--net-connector`, riceve anche il feed remoto: tutti gli aerei
+    (dongle locale + feed online) stanno in un unico `aircraft.json`.
+    """
     import time as _t
     out: list[dict] = []
     now = _t.time()
@@ -327,14 +330,25 @@ def _adsb_positions(sources=None) -> list[dict]:
     return out
 
 
+_SNAP_CACHE = {"t": 0.0, "v": []}     # ultimo snapshot non vuoto (evita flicker su letture vuote)
+
+
 def _raw_positions(cfg: dict) -> list[dict]:
     """Posizioni da tutte le sorgenti: APRS (`positions` + `aprs_ingest`) + aerei ADS-B."""
+    import time as _t
     data: list[dict] = []
+    snap = None
     try:
-        for p in (positions.snapshot(cfg) or []):
-            data.append(dict(p, source=p.get("source") or "APRS"))
+        snap = positions.snapshot(cfg) or []
     except Exception:  # noqa: BLE001
-        pass
+        snap = []
+    if snap:
+        _SNAP_CACHE["t"] = _t.time()
+        _SNAP_CACHE["v"] = list(snap)
+    elif (not snap) and _SNAP_CACHE["v"] and (_t.time() - _SNAP_CACHE["t"] < 20.0):
+        snap = _SNAP_CACHE["v"]      # lettura vuota transitoria: mantieni l'ultimo valido
+    for p in (snap or []):
+        data.append(dict(p, source=p.get("source") or "APRS"))
     try:
         from . import aprs_ingest
         for s in aprs_ingest.STATIONS.values():

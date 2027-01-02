@@ -161,74 +161,90 @@ def adsb_collector_running() -> list[int]:
     return [int(x) for x in out.split() if x.isdigit()]
 
 
-def adsb_remote_running() -> list[int]:
-    """PID del nostro collettore net-only per il feed remoto (`--write-json /tmp/readsb-remote`)."""
+_READSB_DEFAULTS = Path("/etc/default/readsb")
+
+
+def apply_adsb_connector(host: str, port: int, proto: str) -> dict:
+    """Aggiunge `--net-connector host,port,proto` al readsb locale e lo riavvia.
+
+    Così il **tar1090 locale** mostra anche gli aerei del feed remoto (30003/30005).
+    Modifica `/etc/default/readsb` (con backup) e fa `systemctl restart readsb`.
+    """
+    if not host:
+        return {"ok": False, "detail": "host mancante"}
+    target = f"{host},{int(port)},{proto}"
+    p = _READSB_DEFAULTS
     try:
-        out = subprocess.run(["pgrep", "-f", "readsb-remote"], capture_output=True, text=True,
-                             timeout=3).stdout
-    except (OSError, subprocess.SubprocessError):
-        return []
-    return [int(x) for x in out.split() if x.isdigit()]
-
-
-def _remote_matches(host: str, port: int, proto: str) -> bool:
-    """True se il collettore remoto attivo usa già `host,port,proto` (altrimenti è stantio)."""
-    pids = adsb_remote_running()
-    if not pids:
-        return False
-    target = f"{host},{port},{proto}"
-    for pid in pids:
+        text = p.read_text(encoding="utf-8") if p.is_file() else ""
+    except OSError as e:  # noqa: BLE001
+        return {"ok": False, "detail": str(e)}
+    changed = False
+    if (f"--net-connector {target}" in text or f"--net-connector={target}" in text):
+        pass
+    else:
+        changed = True
+        lines = text.splitlines()
+        out: list[str] = []
+        found = False
+        for ln in lines:
+            if ln.startswith("NET_OPTIONS="):
+                found = True
+                val = ln[len("NET_OPTIONS="):].strip().strip('"')
+                parts = val.split()
+                keep: list[str] = []
+                i = 0
+                while i < len(parts):
+                    if parts[i] == "--net-connector":
+                        i += 2
+                        continue
+                    if parts[i].startswith("--net-connector="):
+                        i += 1
+                        continue
+                    keep.append(parts[i])
+                    i += 1
+                ln = 'NET_OPTIONS="' + " ".join(keep + ["--net-connector", target]) + '"'
+            out.append(ln)
+        if not found:
+            out.append(f'NET_OPTIONS="--net --net-connector {target}"')
+        text = "\n".join(out) + "\n"
         try:
-            raw = open(f"/proc/{pid}/cmdline", "rb").read().decode(errors="replace")
-        except OSError:
-            return False
-        if target not in raw.replace("\x00", " "):
-            return False
-    return True
+            subprocess.run(["sudo", "-n", "cp", str(p), str(p) + ".bak"],
+                           capture_output=True, timeout=5)
+            w = subprocess.run(["sudo", "-n", "tee", str(p)], input=text.encode(),
+                               capture_output=True, timeout=5)
+        except (OSError, subprocess.SubprocessError) as e:  # noqa: BLE001
+            return {"ok": False, "detail": str(e)}
+        if w.returncode != 0:
+            return {"ok": False,
+                    "detail": "serve sudo per /etc/default/readsb: aggiungi a mano "
+                              f"`--net-connector {target}` in NET_OPTIONS e "
+                              "'sudo systemctl restart readsb'"}
+    try:
+        r2 = subprocess.run(["sudo", "-n", "systemctl", "restart", "readsb"],
+                            capture_output=True, timeout=10)
+        if r2.returncode != 0:
+            return {"ok": False,
+                    "detail": "config aggiornata ma serve 'sudo systemctl restart readsb'"}
+    except (OSError, subprocess.SubprocessError) as e:  # noqa: BLE001
+        return {"ok": False, "detail": str(e)}
+    return {"ok": True, "changed": changed,
+            "detail": f"readsb collegato al feed {target} · viewer {TAR1090_URL}"}
 
 
 def start_adsb_client(cfg: dict) -> dict:
-    """Collettore readsb net-only sul feed ADS-B remoto (`adsb.host` / `port` / `protocol`)."""
+    """Collega il readsb locale (tar1090) al feed ADS-B remoto (30003/30005)."""
     a = (cfg or {}).get("adsb") or {}
     host = a.get("host")
     if not host:
         return {"ok": False, "detail": "nessun feed ADS-B: SCAN RETE → ATTIVA → scegli 30003/30005"}
-    exe = _adsb_exe()
-    if not exe:
+    if not _adsb_exe():
         return {"ok": False, "detail": _ADSB_MISSING}
     port = int(a.get("port") or 30005)
     proto = _adsb_proto(port, a.get("protocol"))
-    if adsb_remote_running():
-        if _remote_matches(host, port, proto):
-            return {"ok": True, "detail": f"collettore del feed già attivo ({host}:{port} {proto})",
-                    "url": TAR1090_URL}
-        # collettore stantio (protocollo/feed diversi): lo fermo e riavvio con i parametri giusti
-        for pid in adsb_remote_running():
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except OSError:
-                pass
-        time.sleep(0.5)
-    cmd = [exe, "--net-only", "--net", "--net-connector", f"{host},{port},{proto}",
-           "--write-json", "/tmp/readsb-remote", "--net-api-port", "30106"]
-    log = LOG_DIR / "readsb-remote.log"
-    try:
-        fh = open(log, "ab")
-        p = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, start_new_session=True)
-    except OSError as e:
-        return {"ok": False, "detail": str(e)}
-    time.sleep(1.0)
-    if p.poll() is not None:
-        tail = ""
-        try:
-            tail = log.read_text(errors="replace")[-200:]
-        except OSError:
-            pass
-        return {"ok": False, "detail": "readsb terminato: " + tail.strip()}
-    _track("readsb", p.pid)
-    return {"ok": True, "detail": f"collettore ADS-B (feed {host}:{port} {proto}) → {TAR1090_URL}",
-            "url": TAR1090_URL}
+    r = apply_adsb_connector(host, port, proto)
+    if not r.get("ok"):
+        return r
+    return {"ok": True, "detail": r["detail"], "url": TAR1090_URL}
 
 
 def start_adsb_local(cfg: dict) -> dict:

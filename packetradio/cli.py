@@ -430,6 +430,16 @@ def cmd_adsb_connector(args, cfg) -> int:
     return 0 if r.get("ok") else 1
 
 
+def cmd_adsb_perms(args, cfg) -> int:
+    """Ripara i permessi del dongle SDR per readsb.service (utente `readsb` in plugdev)."""
+    from .core import sdr
+    print(f"utente servizio readsb: {sdr.adsb_service_user() or '?'} — applico regola udev "
+          "+ gruppo plugdev (serve sudo) …")
+    r = sdr.adsb_perms_fix(interactive=True)
+    print(("[OK] " if r.get("ok") else "[--] ") + str(r.get("detail")))
+    return 0 if r.get("ok") else 1
+
+
 def cmd_device(args, cfg) -> int:
     from .core import network
     a = args.action
@@ -715,6 +725,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("host", nargs="?", help="host del feed (default: adsb.host in config)")
     sp.add_argument("port", nargs="?", type=int, help="porta del feed (default 30005)")
     sp.add_argument("--proto", help="protocollo readsb: beast_in (30005) / sbs_in (30003)")
+    sub.add_parser("adsb-perms",
+                   help="ripara i permessi del dongle SDR per readsb.service (udev + plugdev)")
     sp = sub.add_parser("device", help="gestione dispositivi di rete (list/add/rm)")
     sp.add_argument("action", choices=["list", "add", "rm"])
     sp.add_argument("name", nargs="?")
@@ -807,6 +819,7 @@ def main(argv=None) -> int:
         "logs": cmd_logs, "rnode": cmd_rnode,
         "check": cmd_check, "detect": cmd_detect, "net": cmd_net, "map": cmd_map, "gps": cmd_gps,
         "scan": cmd_scan, "device": cmd_device, "adsb-connector": cmd_adsb_connector,
+        "adsb-perms": cmd_adsb_perms,
         "contacts": cmd_contacts, "rnsync": cmd_rnsync,
         "tui": cmd_tui, "gui": cmd_gui,
     }

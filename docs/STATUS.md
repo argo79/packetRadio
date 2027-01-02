@@ -71,6 +71,16 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **v0.2.30 — causa vera del readsb in auto-restart: `User=readsb` senza accesso al dongle**:
+  il servizio (`/usr/lib/systemd/system/readsb.service`) gira come **`User=readsb`** (uid 134,
+  gruppo `nogroup`/`dialout`/`plugdev`); il dongle `0bda:2838` è però assegnato da udev al gruppo
+  **`kismet`** (`root:kismet 0660` + ACL `gary`) → "Permission denied" → `activating (auto-restart)`:
+  **`sudo reboot` non c'entra e non risolve**. Nuovo `sdr.adsb_perms_fix()`: scrive
+  `/etc/udev/rules.d/rtl-sdr.rules` (0bda:283x → `GROUP="plugdev"`, `MODE="0660"`),
+  `usermod -aG plugdev readsb`, `udevadm control --reload-rules` + `udevadm trigger
+  --action=change --subsystem-match=usb`, `systemctl restart readsb` — un solo `sudo`.
+  CLI: **`packetradio adsb-perms`** (sudo interattivo). `setup_packet.sh` aggiunge anche
+  `usermod -aG plugdev <User= del unit>` e il messaggio di errore rimanda a `packetradio adsb-perms`.
 - **v0.2.29 — CLI `adsb-connector` (sudo interattivo) + doc ADS-B**:
   nuovo sottocomando `packetradio adsb-connector [host] [porta] [--proto beast_in|sbs_in]`:
   `sdr.apply_adsb_connector(..., interactive=True)` usa `sudo` **normale** (chiede la password

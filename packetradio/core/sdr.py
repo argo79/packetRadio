@@ -6,6 +6,7 @@ Senza un dongle SDR collegato i comandi rispondono con un errore chiaro
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -254,6 +255,83 @@ def start_adsb_client(cfg: dict) -> dict:
     return {"ok": True, "detail": r["detail"], "url": TAR1090_URL}
 
 
+_RTL_RULE_PATH = "/etc/udev/rules.d/rtl-sdr.rules"
+_RTL_RULE_LINES = [
+    "# RTL-SDR (dongle ADS-B/SDR) al gruppo plugdev — packetRadio",
+    'SUBSYSTEMS=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2838", '
+    'MODE="0660", GROUP="plugdev"',
+    'SUBSYSTEMS=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2832", '
+    'MODE="0660", GROUP="plugdev"',
+    'SUBSYSTEMS=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2831", '
+    'MODE="0660", GROUP="plugdev"',
+    'SUBSYSTEMS=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2830", '
+    'MODE="0660", GROUP="plugdev"',
+]
+_READSB_UNITS = ("/etc/systemd/system/readsb.service",
+                 "/usr/lib/systemd/system/readsb.service",
+                 "/lib/systemd/system/readsb.service")
+
+
+def adsb_service_user() -> str:
+    """Utente del servizio readsb (`User=` nel unit, di solito `readsb`)."""
+    for u in _READSB_UNITS:
+        try:
+            txt = Path(u).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for ln in txt.splitlines():
+            if ln.strip().startswith("User="):
+                return ln.split("=", 1)[1].strip()
+    return ""
+
+
+def adsb_perms_fix(interactive: bool = False) -> dict:
+    """Ripara i permessi del dongle SDR per readsb.service (servizio come utente `readsb`).
+
+    Causa tipica del servizio in **auto-restart**: readsb gira come `User=readsb` ma udev
+    assegna il dongle a un altro gruppo (es. `kismet`) → "Permission denied" sul device.
+    Qui: regola udev 0bda:283x → gruppo `plugdev`, utente del servizio in `plugdev`,
+    reload+trigger udev e `systemctl restart readsb` (un solo `sudo`, una password).
+    """
+    sud = _sudo(interactive)
+    svc_user = adsb_service_user()
+    rule = "\n".join(_RTL_RULE_LINES) + "\n"
+    try:
+        current = Path(_RTL_RULE_PATH).read_text(encoding="utf-8")
+    except OSError:
+        current = ""
+    parts: list[str] = []
+    if current.strip() != rule.strip():
+        q = " ".join(shlex.quote(ln) for ln in _RTL_RULE_LINES)
+        parts.append(f"printf '%s\\n' {q} > {shlex.quote(_RTL_RULE_PATH)}")
+        parts.append(f"chmod 0644 {shlex.quote(_RTL_RULE_PATH)}")
+    if svc_user and svc_user != "root":
+        parts.append(f"usermod -aG plugdev {shlex.quote(svc_user)}")
+    parts.append("udevadm control --reload-rules || true")
+    parts.append("udevadm trigger --action=change --subsystem-match=usb || true")
+    parts.append("systemctl restart readsb")
+    script = "; ".join(parts)
+    try:
+        r = subprocess.run(sud + ["bash", "-c", script], capture_output=True,
+                           timeout=60 if interactive else 20)
+    except (OSError, subprocess.SubprocessError) as e:  # noqa: BLE001
+        return {"ok": False, "detail": str(e)}
+    if r.returncode != 0:
+        err = (r.stderr or b"").decode(errors="replace").strip().splitlines()
+        msg = err[-1] if err else f"rc={r.returncode}"
+        return {"ok": False,
+                "detail": "permessi non applicati (serve sudo): " + msg +
+                          f" · manuale: sudo bash -c \"{script}\""}
+    time.sleep(1.5)
+    if adsb_collector_running():
+        return {"ok": True, "detail": f"readsb attivo (dongle SDR, utente "
+                                     f"'{svc_user or '?'}' in plugdev) → {TAR1090_URL}",
+                "url": TAR1090_URL}
+    return {"ok": False,
+            "detail": "permessi aggiornati ma readsb non parte ancora: controlla "
+                      "'journalctl -u readsb' (dongle occupato da altro processo SDR?)"}
+
+
 def start_adsb_local(cfg: dict) -> dict:
     """ADS-B da dongle locale: readsb.service (già attivo, 1090 MHz) + viewer tar1090."""
     if not _adsb_exe():
@@ -269,9 +347,10 @@ def start_adsb_local(cfg: dict) -> dict:
         return {"ok": True, "detail": f"readsb attivo (dongle 1090) → {TAR1090_URL}",
                 "url": TAR1090_URL}
     return {"ok": False,
-            "detail": "readsb non attivo: se il servizio fallisce per permessi SDR fai "
-                      "'sudo reboot' (gruppo plugdev + udev); altrimenti "
-                      "'sudo systemctl start readsb'", "url": TAR1090_URL}
+            "detail": "readsb non attivo: il servizio gira come utente 'readsb' e spesso "
+                      "non ha accesso al dongle → esegui `packetradio adsb-perms` "
+                      "(regola udev + gruppo plugdev, sudo interattivo); "
+                      "altrimenti 'sudo systemctl start readsb'", "url": TAR1090_URL}
 
 
 def start_rtl433(freqs: str = "", log: Path | None = None,

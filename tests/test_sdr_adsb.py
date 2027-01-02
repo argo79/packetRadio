@@ -55,6 +55,52 @@ class TestAdsbProto(unittest.TestCase):
                 r2 = sdr.apply_adsb_connector("192.168.1.23", 30005, "beast_in")
                 self.assertFalse(r2["changed"])               # idempotente
 
+    def test_service_user_dal_unit(self):
+        with tempfile.TemporaryDirectory() as d:
+            u = Path(d) / "readsb.service"
+            u.write_text("[Service]\nUser=readsb\nExecStart=/usr/bin/readsb\n", encoding="utf-8")
+            with mock.patch.object(sdr, "_READSB_UNITS", (str(u),)):
+                self.assertEqual(sdr.adsb_service_user(), "readsb")
+        with mock.patch.object(sdr, "_READSB_UNITS", ("/nope/x.service",)):
+            self.assertEqual(sdr.adsb_service_user(), "")
+
+    def test_perms_fix_script(self):
+        """adsb-perms: regola udev plugdev + usermod readsb + reload/trigger + restart."""
+        import types
+        cap = {}
+        with tempfile.TemporaryDirectory() as d:
+            rule = Path(d) / "rtl-sdr.rules"
+
+            def fake_run(cmd, input=None, **kw):
+                cap["cmd"] = list(cmd)
+                return types.SimpleNamespace(returncode=0, stderr=b"")
+
+            with mock.patch.object(sdr, "_RTL_RULE_PATH", str(rule)), \
+                    mock.patch.object(sdr, "adsb_service_user", return_value="readsb"), \
+                    mock.patch.object(sdr.subprocess, "run", side_effect=fake_run), \
+                    mock.patch.object(sdr, "adsb_collector_running", return_value=[1234]), \
+                    mock.patch.object(sdr.time, "sleep", return_value=None):
+                r = sdr.adsb_perms_fix(interactive=True)
+        self.assertTrue(r["ok"])
+        script = cap["cmd"][-1]
+        self.assertEqual(cap["cmd"][:3], ["sudo", "bash", "-c"])     # sudo interattivo
+        self.assertIn('GROUP="plugdev"', script)
+        self.assertIn("usermod -aG plugdev readsb", script)
+        self.assertIn("udevadm control --reload-rules", script)
+        self.assertIn("udevadm trigger", script)
+        self.assertIn("systemctl restart readsb", script)
+
+    def test_perms_fix_sudo_negato(self):
+        import types
+        with mock.patch.object(sdr, "_RTL_RULE_PATH", "/etc/udev/rules.d/rtl-sdr.rules"), \
+                mock.patch.object(sdr, "adsb_service_user", return_value="readsb"), \
+                mock.patch.object(sdr.subprocess, "run",
+                                  return_value=types.SimpleNamespace(
+                                      returncode=1, stderr=b"sudo: password required\n")):
+            r = sdr.adsb_perms_fix()
+        self.assertFalse(r["ok"])
+        self.assertIn("manuale", r["detail"])
+
     def test_interactive_usa_sudo_semplice(self):
         """In CLI (`interactive=True`) si usa `sudo` senza -n, così chiede la password."""
         import types

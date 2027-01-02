@@ -49,3 +49,22 @@ class TestAdsbConnectorCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAdsbPermsCli(unittest.TestCase):
+    def test_parser_adsb_perms(self):
+        args = cli.build_parser().parse_args(["adsb-perms"])
+        self.assertEqual(args.cmd, "adsb-perms")
+
+    def test_chiama_fix_interattivo(self):
+        with mock.patch.object(sdr, "adsb_perms_fix",
+                              return_value={"ok": True, "detail": "ok"}) as ap:
+            rc = _quiet(cli.cmd_adsb_perms, types.SimpleNamespace(), {})
+        self.assertEqual(rc, 0)
+        ap.assert_called_once_with(interactive=True)
+
+    def test_fallimento_esce_1(self):
+        with mock.patch.object(sdr, "adsb_perms_fix",
+                              return_value={"ok": False, "detail": "serve sudo"}):
+            rc = _quiet(cli.cmd_adsb_perms, types.SimpleNamespace(), {})
+        self.assertEqual(rc, 1)

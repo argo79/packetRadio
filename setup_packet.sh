@@ -428,9 +428,18 @@ EOF
     else
       warn "readsb.service non avviato (controlla: systemctl status readsb)"
     fi
+    # il servizio gira come utente `readsb` (User=readsb): deve stare in plugdev
+    local svc_user
+    svc_user=$(grep -h '^User=' /etc/systemd/system/readsb.service \
+                 /usr/lib/systemd/system/readsb.service 2>/dev/null | head -1 | cut -d= -f2)
+    if [[ -n "$svc_user" && "$svc_user" != "root" ]]; then
+      if sudo usermod -aG plugdev "$svc_user" 2>/dev/null; then
+        ok "utente del servizio readsb ('$svc_user') aggiunto al gruppo plugdev"
+      fi
+    fi
     if have journalctl && sudo journalctl -u readsb --no-pager -n 20 2>/dev/null \
         | grep -q 'Permission denied'; then
-      warn "readsb non accede al dongle SDR (permessi): riavvia con 'sudo reboot' (gruppo plugdev + udev)"
+      warn "readsb non accede al dongle SDR (permessi): esegui 'packetradio adsb-perms' (regola udev + plugdev) oppure 'sudo reboot'"
     fi
   fi
 

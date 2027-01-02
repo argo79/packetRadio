@@ -46,6 +46,8 @@ have()  { command -v "$1" >/dev/null 2>&1; }
 # ------------------------------- Argomenti -----------------------------------
 MINIMAL=0
 DRY_RUN=0
+UPGRADE=0
+FORCE_ADSB=0
 
 usage() {
   cat <<EOF
@@ -56,6 +58,8 @@ Pat/Winlink, QtTermTCP ed extra) per un soundcard TNC su Linux.
 
 Opzioni:
   --minimal    salta gli extra pesanti (fldigi, wsjtx, xastir)
+  --upgrade    aggiorna il sistema (apt-get update + upgrade) prima di installare
+  --adsb       (re)installa lo stack ADS-B (readsb + tar1090) anche se già presente
   --dry-run    mostra il piano senza eseguire nulla
   -h, --help   mostra questo aiuto
 EOF
@@ -64,6 +68,8 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --minimal) MINIMAL=1 ;;
+    --upgrade) UPGRADE=1 ;;
+    --adsb) FORCE_ADSB=1 ;;
     --dry-run) DRY_RUN=1 ;;
     -h|--help) usage; exit 0 ;;
     *) err "Opzione sconosciuta: $1"; usage; exit 2 ;;
@@ -87,7 +93,11 @@ plan() {
    5. Pat (Winlink) .deb da GitHub releases
    6. QtTermTCP     binario da cantab.net -> /usr/local/bin
    7. Reticulum rns via pipx -> ~/.local/bin/rnsd
-   8. Template      direwolf.conf.example in ${SCRIPT_DIR}
+   8. SDR/ADS-B (saltati con --minimal): rtl-sdr, rtl_433, gqrx, dump1090,
+      collettore readsb + visualizzatore tar1090 (per feed ADS-B remoto 30003/30005)
+   9. Template      direwolf.conf.example in ${SCRIPT_DIR}
+
+   Opzioni: --upgrade (apt-get upgrade) · --adsb (reinstalla stack ADS-B) · --minimal
 
 EOF
 }
@@ -352,18 +362,42 @@ install_sdr() {
 
 install_adsb() {
   step "ADS-B: collettore readsb + visualizzatore tar1090 (feed remoto 30003/30005)"
-  if have readsb || have dump1090-fa; then
-    ok "collettore ADS-B già presente ($(command -v readsb || command -v dump1090-fa))"
-  else
-    sudo apt-get install -y readsb \
-      || warn "readsb non disponibile in apt: aggiungi la repo tar1090/readsb (github.com/wiedehopf/adsb-scripts)"
+  local has_col=0 has_view=0
+  { have readsb || have dump1090-fa; } && has_col=1
+  { [[ -d /usr/local/share/tar1090 || -d /usr/share/tar1090 ]]; } && has_view=1
+  if [[ ${FORCE_ADSB} -eq 0 && ${has_col} -eq 1 && ${has_view} -eq 1 ]]; then
+    ok "stack ADS-B già presente (readsb + tar1090)"
+    return 0
   fi
-  if [[ -d /usr/local/share/tar1090 || -d /usr/share/tar1090 ]]; then
-    ok "tar1090 (visualizzatore aerei) già presente"
-  else
-    info "tar1090 (mappa aerei): opzionale, installa con:"
-    info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/tar1090/raw/master/install.sh)\""
+  # --- collettore ADS-B (readsb o dump1090-fa), legge il feed remoto ---
+  if [[ ${has_col} -eq 0 || ${FORCE_ADSB} -eq 1 ]]; then
+    set +e
+    sudo apt-get install -y readsb && has_col=1
+    [[ ${has_col} -eq 1 ]] || { sudo apt-get install -y dump1090-fa && has_col=1; }
+    set -e
+    if [[ ${has_col} -eq 1 ]]; then
+      ok "collettore ADS-B installato ($(command -v readsb || command -v dump1090-fa))"
+    else
+      warn "readsb/dump1090-fa non disponibili in apt: aggiungi la repo readsb/tar1090"
+      info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/adsb-scripts/raw/master/update-repo.sh)\""
+    fi
   fi
+  # --- visualizzatore web tar1090 (mappa aerei) ---
+  if [[ ${has_view} -eq 0 || ${FORCE_ADSB} -eq 1 ]]; then
+    if have wget; then
+      info "installo tar1090 (visualizzatore aerei)…"
+      set +e
+      sudo bash -c "$(wget -qO - https://github.com/wiedehopf/tar1090/raw/master/install.sh)" </dev/null
+      local rc=$?
+      set -e
+      [[ $rc -eq 0 ]] && { has_view=1; ok "tar1090 installato"; }
+    fi
+    if [[ ${has_view} -eq 0 ]]; then
+      warn "tar1090 non installato automaticamente; comando manuale:"
+      info "  sudo bash -c \"\$(wget -qO - https://github.com/wiedehopf/tar1090/raw/master/install.sh)\""
+    fi
+  fi
+  return 0
 }
 
 build_aptdec() {
@@ -385,6 +419,11 @@ build_aptdec() {
 main() {
   step "Aggiornamento indici apt"
   sudo apt-get update
+
+  if [[ ${UPGRADE} -eq 1 ]]; then
+    step "Aggiornamento di sistema (apt-get upgrade)"
+    sudo apt-get upgrade -y
+  fi
 
   step "Installazione pacchetti core"
   sudo apt-get install -y ${CORE_PKGS}

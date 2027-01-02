@@ -152,7 +152,6 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
         else:
             put(key, True, active=_running_x({"flmsg": "flmsg"}.get(key, key)))
     # --- SDR ---
-    sdr_net = sdr_net_devices(cfg)
     sdr_remote = bool((cfg.get("sdr") or {}).get("tcp_host"))
     for key, app in (("rtl433", "rtl_433"), ("dump1090", "dump1090"), ("gqrx", "gqrx")):
         if not (h["sdr"] or sdr_remote):
@@ -161,11 +160,10 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
             put(key, False, f"SDR occupato da {sdr_app}")
         else:
             put(key, True, active=(sdr_app == app))
-    # --- ADS-B: device adsb configurato oppure feed registrato (adsb.host) ---
-    adsb_devs = [d for d in sdr_net if str(d.get("type") or "").lower() == "adsb"]
+    # --- ADS-B: solo dopo aver registrato il feed (adsb.host, USO FEED) ---
     adsb_feed = bool((cfg.get("adsb") or {}).get("host"))
-    put("adsb", bool(adsb_devs) or adsb_feed,
-        "nessun feed ADS-B (SCAN RETE -> USO FEED)")
+    put("adsb", adsb_feed,
+        "nessun feed ADS-B registrato (SCAN RETE → ATTIVA → scegli 30003/30005)")
     # --- RNode: modalità MUTUAMENTE ESCLUSIVE (TNC/NORMAL/WIFI/BT) ---
     rmode = str((cfg.get("rnode") or {}).get("mode") or "").lower()
     for key, name in (("rnode_tnc", "tnc"), ("rnode_normal", "normal"),
@@ -218,7 +216,7 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     deps = {
         "audio": ("dw_aprs", "dw_tnc1200", "dw_2400", "dw_tnc2400", "fldigi", "flmsg",
                   "js8call", "wsjtx", "freedv", "qsstv", "ptt_test", "tone_test"),
-        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"),
+        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop", "adsb"),
         "rnode": ("rnode_normal", "rnode_tnc", "rnode_wifi", "rnode_bt", "rnode_info",
                   "rnode_wifi_off"),
         "gps": ("gpsd", "gpsd_stop", "gps_status", "gps_cgps"),

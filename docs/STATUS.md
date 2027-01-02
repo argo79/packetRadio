@@ -71,6 +71,12 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.19 — ADS-B gating + setup**:
+  tool **ADS-B** disponibile **solo** se: interfaccia **SDR attivata** (`interfaces.sdr`) **e** feed
+  registrato (`adsb.host`, da `USO FEED`) — non più per il solo device configurato.
+  **`setup_packet.sh`**: nuove opzioni **`--upgrade`** (apt-get update + upgrade del sistema) e
+  **`--adsb`** (reinstalla stack ADS-B); `install_adsb()` installa **readsb** (fallback dump1090-fa)
+  + **tar1090** (script ufficiale wiedehopf, non interattivo) con fallback manuale.
 - **UI v0.2.18 — ADS-B con scelta porta, collettore+viewer, focus fix**:
   **focus**: i pulsanti non cambiano aspetto su `:focus` (niente più "selezione" che
   evidenziava entrambe le colonne). **Titoli di sezione** con classe `.sect` (colore azzurro

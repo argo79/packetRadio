@@ -71,6 +71,13 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **fix v0.2.24 — flag readsb + viewer tar1090**:
+  `--net-connector` protocollo corretto (**`beast_out`** per 30005, **`sbs_out`** per 30003) e
+  **rimosso `--net-web-port`** (non esiste in readsb → causava "readsb --usage … valid parameters").
+  **ADS-B 1090 (locale)**: readsb è un servizio (`readsb.service`, dongle 1090) → apre il viewer
+  **tar1090** (`http://localhost/tar1090`), non avvia un secondo readsb.
+  **ADS-B online**: readsb **net-only** sul feed remoto (`--write-json /tmp/readsb-remote`,
+  API 30106, nessun conflitto col servizio locale); rilevato via `pgrep -f readsb-remote`.
 - **fix v0.2.23 — permessi SDR (readsb)**:
   `setup_packet.sh` aggiunge l'utente al gruppo **`plugdev`** (`usermod -aG dialout,audio,plugdev`),
   installa la **regola udev RTL-SDR** (`/etc/udev/rules.d/rtl-sdr.rules`, VID `0bda:283x`,

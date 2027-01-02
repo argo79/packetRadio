@@ -117,8 +117,16 @@ def stop_dump1090(timeout: float = 3.0) -> int:
     return len(pids)
 
 
-ADSB_WEB_PORT = 8082
-ADSB_LOCAL_WEB_PORT = 8083
+TAR1090_URL = "http://localhost/tar1090"     # viewer web (tar1090) del servizio readsb locale
+ADSB_PROTO = {30003: "sbs_out", 30005: "beast_out"}
+
+
+def _adsb_proto(port: int, proto: str | None = None) -> str:
+    """Protocollo per `--net-connector` di readsb (beast_out / sbs_out)."""
+    if int(port) in ADSB_PROTO:
+        return ADSB_PROTO[int(port)]
+    p = str(proto or "beast").lower()
+    return {"beast": "beast_out", "sbs": "sbs_out", "raw": "raw_out"}.get(p, "beast_out")
 
 
 
@@ -134,7 +142,7 @@ def _adsb_exe():
 
 
 def adsb_collector_running() -> list[int]:
-    """PID del collettore ADS-B locale (readsb)."""
+    """PID del collettore ADS-B locale (readsb del servizio)."""
     try:
         out = subprocess.run(["pgrep", "-x", "readsb"], capture_output=True, text=True,
                              timeout=3).stdout
@@ -143,13 +151,18 @@ def adsb_collector_running() -> list[int]:
     return [int(x) for x in out.split() if x.isdigit()]
 
 
-def start_adsb_client(cfg: dict) -> dict:
-    """Avvia readsb locale che legge il feed ADS-B remoto scelto e serve il viewer web.
+def adsb_remote_running() -> list[int]:
+    """PID del nostro collettore net-only per il feed remoto (`--write-json /tmp/readsb-remote`)."""
+    try:
+        out = subprocess.run(["pgrep", "-f", "readsb-remote"], capture_output=True, text=True,
+                             timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [int(x) for x in out.split() if x.isdigit()]
 
-    Il feed è quello registrato (config `adsb.host` / `adsb.port` / `adsb.protocol`):
-    ``readsb --net-only --net-connector host,porta,protocollo --net-web-port 8082``.
-    Ritorna ``{ok, detail, url}`` con l'URL del visualizzatore aerei locale.
-    """
+
+def start_adsb_client(cfg: dict) -> dict:
+    """Collettore readsb net-only sul feed ADS-B remoto (`adsb.host` / `port` / `protocol`)."""
     a = (cfg or {}).get("adsb") or {}
     host = a.get("host")
     if not host:
@@ -157,15 +170,14 @@ def start_adsb_client(cfg: dict) -> dict:
     exe = _adsb_exe()
     if not exe:
         return {"ok": False, "detail": _ADSB_MISSING}
-    url = f"http://localhost:{ADSB_WEB_PORT}"
-    if adsb_collector_running():
-        return {"ok": True, "detail": f"collettore ADS-B già attivo → {url}", "url": url}
     port = int(a.get("port") or 30005)
-    proto = a.get("protocol") or ("sbs" if port == 30003 else "beast")
-    cmd = [exe, "--net-only", "--net-connector", f"{host},{port},{proto}",
-           "--net-web-port", str(ADSB_WEB_PORT), "--write-json", "/tmp/readsb",
-           "--net-api-port", "30106"]
-    log = LOG_DIR / "readsb.log"
+    proto = _adsb_proto(port, a.get("protocol"))
+    if adsb_remote_running():
+        return {"ok": True, "detail": f"collettore del feed già attivo ({host}:{port} {proto})",
+                "url": TAR1090_URL}
+    cmd = [exe, "--net-only", "--net", "--net-connector", f"{host},{port},{proto}",
+           "--write-json", "/tmp/readsb-remote", "--net-api-port", "30106"]
+    log = LOG_DIR / "readsb-remote.log"
     try:
         fh = open(log, "ab")
         p = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
@@ -181,41 +193,27 @@ def start_adsb_client(cfg: dict) -> dict:
             pass
         return {"ok": False, "detail": "readsb terminato: " + tail.strip()}
     _track("readsb", p.pid)
-    return {"ok": True, "detail": f"collettore ADS-B (feed {host}:{port} {proto}) → {url}",
-            "url": url}
+    return {"ok": True, "detail": f"collettore ADS-B (feed {host}:{port} {proto}) → {TAR1090_URL}",
+            "url": TAR1090_URL}
 
 
 def start_adsb_local(cfg: dict) -> dict:
-    """Avvia readsb sul dongle SDR locale (1090 MHz, ricezione aerei) + viewer web."""
-    exe = _adsb_exe()
-    if not exe:
+    """ADS-B da dongle locale: readsb.service (già attivo, 1090 MHz) + viewer tar1090."""
+    if not _adsb_exe():
         return {"ok": False, "detail": _ADSB_MISSING}
-    url = f"http://localhost:{ADSB_LOCAL_WEB_PORT}"
-    if adsb_collector_running():
-        return {"ok": True, "detail": f"readsb già attivo → {url}", "url": url}
-    busy = sdr_user(exclude="readsb")
-    if busy:
-        return {"ok": False, "detail": f"SDR occupato da {busy}: chiudilo prima"}
-    cmd = [exe, "--device", "0", "--gain", "auto", "--net",
-           "--net-web-port", str(ADSB_LOCAL_WEB_PORT), "--write-json", "/tmp/readsb",
-           "--net-api-port", "30107"]
-    log = LOG_DIR / "readsb-local.log"
-    try:
-        fh = open(log, "ab")
-        p = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, start_new_session=True)
-    except OSError as e:
-        return {"ok": False, "detail": str(e)}
-    time.sleep(1.0)
-    if p.poll() is not None:
-        tail = ""
+    if not adsb_collector_running():
         try:
-            tail = log.read_text(errors="replace")[-200:]
-        except OSError:
+            subprocess.run(["sudo", "-n", "systemctl", "start", "readsb"],
+                           capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
             pass
-        return {"ok": False, "detail": "readsb (locale) terminato: " + tail.strip()}
-    _track("readsb", p.pid)
-    return {"ok": True, "detail": f"readsb su 1090 MHz (dongle locale) → {url}", "url": url}
+        time.sleep(1.0)
+    if adsb_collector_running():
+        return {"ok": True, "detail": f"readsb attivo (dongle 1090) → {TAR1090_URL}",
+                "url": TAR1090_URL}
+    return {"ok": False,
+            "detail": "readsb non attivo: avvia il servizio ('sudo systemctl start readsb') "
+                      "o esegui setup_packet.sh", "url": TAR1090_URL}
 
 
 def start_rtl433(freqs: str = "", log: Path | None = None,

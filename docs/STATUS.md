@@ -71,6 +71,12 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **v0.2.27 — viewer online = tar1090 del device + lettura stabile**:
+  **TOOLS `ADS-B`** (feed online) ora apre il **tar1090 del device remoto** (`http://<host>/tar1090/`,
+  `sdr.adsb_remote_viewer_url`) — non più la nostra mappa; `ADS-B 1090` resta il tar1090 locale.
+  La **nostra mappa** resta l'aggregata (APRS + ADS-B locale/online con spunte).
+  `mapserver._load_aircraft_json()` legge `aircraft.json` con retry + ultimo valore valido (niente
+  flicker degli aerei su errori transitori di lettura).
 - **fix v0.2.26 — protocolli `--net-connector` invertiti**:
   in readsb `_in` = **ricevi** dal feed, `_out` = invii → usavo `beast_out`/`sbs_out` (riceveva 0
   messaggi). Ora `30005 → beast_in`, `30003 → sbs_in` (verificato: `beast_in` 91 msg, `sbs_in`

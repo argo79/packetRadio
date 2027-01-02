@@ -130,6 +130,15 @@ def _adsb_proto(port: int, proto: str | None = None) -> str:
     return {"beast": "beast_in", "sbs": "sbs_in", "raw": "raw_in"}.get(p, "beast_in")
 
 
+def adsb_remote_viewer_url(cfg: dict) -> str | None:
+    """Viewer tar1090 del device ADS-B remoto (es. http://192.168.1.23/tar1090/)."""
+    a = (cfg or {}).get("adsb") or {}
+    host = a.get("host")
+    if not host:
+        return None
+    return f"http://{host}/tar1090/"
+
+
 
 
 _ADSB_MISSING = ("readsb non installato: esegui `bash setup_packet.sh` (installa readsb dal "

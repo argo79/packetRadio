@@ -19,6 +19,10 @@ CFG = C.deep_merge(C.DEFAULTS, {"identity": {"callsign": "IU3IOK", "ssid": 0,
 
 class TestMapPayload(unittest.TestCase):
     def setUp(self):
+        # isola dagli aircraft.json reali di readsb (potrebbero esistere in /tmp o /run)
+        self._adsb_patch = mock.patch.object(mapserver, "_adsb_positions", return_value=[])
+        self._adsb_patch.start()
+        self.addCleanup(self._adsb_patch.stop)
         aprs_ingest.STATIONS.clear()
         aprs_ingest.STATIONS.update({
             "IU3XYZ-1": {"call": "IU3XYZ-1", "lat": 45.605, "lon": 12.243,

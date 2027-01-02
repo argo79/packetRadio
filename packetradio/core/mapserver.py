@@ -268,15 +268,33 @@ _ADSB_JSON_SOURCES = (("ADS-B locale", "/run/readsb/aircraft.json"),
                       ("ADS-B online", "/tmp/readsb-remote/aircraft.json"))
 
 
+_ADSB_LAST: dict[str, dict] = {}
+
+
+def _load_aircraft_json(path: str) -> dict | None:
+    """Legge aircraft.json con piccoli retry; in caso di errore transitorio usa l'ultimo valido."""
+    import time as _t
+    for attempt in range(3):
+        try:
+            j = json.loads(Path(path).read_text(encoding="utf-8"))
+            if isinstance(j, dict) and isinstance(j.get("aircraft"), list):
+                _ADSB_LAST[path] = j
+                return j
+        except Exception:  # noqa: BLE001
+            pass
+        if attempt < 2:
+            _t.sleep(0.05)
+    return _ADSB_LAST.get(path)
+
+
 def _adsb_positions(sources=None) -> list[dict]:
     """Aerei ADS-B dai JSON di readsb: **locale** (`/run/readsb`) e **online** (`/tmp/readsb-remote`)."""
     import time as _t
     out: list[dict] = []
     now = _t.time()
     for src, path in (sources or _ADSB_JSON_SOURCES):
-        try:
-            j = json.loads(Path(path).read_text(encoding="utf-8"))
-        except Exception:  # noqa: BLE001
+        j = _load_aircraft_json(path)
+        if not j:
             continue
         for a in (j.get("aircraft") or []):
             lat, lon = a.get("lat"), a.get("lon")

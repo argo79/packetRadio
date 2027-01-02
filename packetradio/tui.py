@@ -15,6 +15,14 @@ def onoff(b: bool) -> str:
     return "●" if b else "○"
 
 
+# nomi brevi per le interfacce di rete (strip IFACE)
+_NET_SHORT = {
+    "adsb": "ADSB", "lora-aprs": "LORA", "reticulum-tcp": "RNS",
+    "rnode-wifi": "RNWIFI", "rtl-tcp": "RTLTCP", "spyserver": "SPY",
+    "direwolf": "DW", "kiss-tnc": "KISS", "agwpe": "AGWPE",
+}
+
+
 def _missing() -> int:
     print("Serve la libreria 'textual':  pipx install textual")
     return 1
@@ -232,6 +240,7 @@ def main() -> int:
             self._n = 0
             self._mouse_on = True
             self._frozen = False
+            self._svc_rows = []
 
         def compose(self) -> ComposeResult:
             yield Header(show_clock=True)
@@ -291,8 +300,7 @@ def main() -> int:
                             with Vertical(id="gpsbox"):
                                 with Horizontal(classes="row"):
                                     yield Button("STATUS", id="gps-status")
-                                    yield Button("GPSD START", id="gps-start")
-                                    yield Button("GPSD STOP", id="gps-stop")
+                                    yield Button("GPSD", id="gpsd-toggle")
                                     yield Button("CGPS", id="gps-cgps")
                             with Horizontal(classes="hdrrow"):
                                 yield Static("SDR", id="sdrhdr", classes="hdr")
@@ -374,6 +382,8 @@ def main() -> int:
                                     yield Button("DUMP1090", id="dump1090-start")
                                     yield Button("DUMP STOP", id="dump1090-stop")
                                     yield Button("ADS-B", id="adsb-open")
+                                with Horizontal(classes="row"):
+                                    yield Button("ADS-B 1090", id="adsb-local")
                                 yield Static("EMERGENZA", classes="grp")
                                 with Horizontal(classes="row"):
                                     yield Button("APRS POS", id="aprs-pos")
@@ -405,6 +415,7 @@ def main() -> int:
             self._render_monitor()
             self._apply_availability()
             self.set_interval(0.7, self._tick)
+            self.set_timer(0.6, lambda: self._net("scan"))   # SCAN RETE automatico all'avvio
 
         def refresh_header(self) -> None:
             ident = C.call_with_ssid(self.cfg["identity"].get("callsign"),
@@ -429,8 +440,15 @@ def main() -> int:
                     pres = bool(i.get("present"))
                     return mk(pres, pres and _av.iface_on(self.cfg, k))
 
+                online = []
+                for s in (self._svc_rows or []):
+                    kind = str(s.get("kind") or "")
+                    key = f"{s.get('host')}:{s.get('port')}"
+                    act = key in (self.cfg.get("net_active") or [])
+                    online.append(f"{_NET_SHORT.get(kind, kind[:6].upper())} {mk(True, act)}")
+                net_txt = (" · " + " ".join(online)) if online else ""
                 line1 = (f"IFACE audio {_mif('audio')} rnode {_mif('rnode')} "
-                         f"gps {_mif('gps')} sdr {_mif('sdr')}")
+                         f"gps {_mif('gps')} sdr {_mif('sdr')}{net_txt}")
                 line2 = (f"SERV dw {mk(h['audio'], dw_on)} AGWPE:{onoff(dw['agwpe'])} KISS:{onoff(dw['kiss'])} "
                          f"| pat {mk(dw_on, pat['running'])} | rnsd {mk(dw_on or h['rnode'], st['rnsd']['running'])} "
                          f"| yaac {mk(True, st['yaac']['running'])} | ax0 {mk(dw_on, ax['present'])} "
@@ -668,6 +686,10 @@ def main() -> int:
                     st = gps.gpsd_running()
                     return (f"tty={gps.gps_tty() or '-'}  gpsd="
                             + (f"attivo ({st['device']})" if st["pids"] else "non attivo"))
+                if action == "toggle":
+                    st = gps.gpsd_running()
+                    r = gps.stop() if st["pids"] else gps.start()
+                    return ("OK " if r["ok"] else "FAIL ") + r["detail"]
                 if action == "start":
                     r = gps.start()
                 elif action == "stop":
@@ -1187,6 +1209,15 @@ def main() -> int:
                         webbrowser.open(r["url"])
                     return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
                 self._bg(_adsb_work, "#toolsst")
+            elif bid == "adsb-local":
+                def _adsb_local_work() -> str:
+                    import webbrowser
+                    from .core import sdr
+                    r = sdr.start_adsb_local(self.cfg)
+                    if r.get("ok") and r.get("url"):
+                        webbrowser.open(r["url"])
+                    return ("ADS-B 1090 OK " if r["ok"] else "ADS-B 1090 FAIL ") + r["detail"]
+                self._bg(_adsb_local_work, "#toolsst")
             elif bid == "pat-web":
                 def _pat_web_work() -> str:
                     import webbrowser
@@ -1275,6 +1306,8 @@ def main() -> int:
                 except ValueError:
                     i = 0
                 self._svc_do(act_map.get(tag, "web"), i)
+            elif bid == "gpsd-toggle":
+                self._gps("toggle")
             elif bid.startswith("gps-"):
                 self._gps(bid[len("gps-"):])
             elif bid.startswith("net-"):

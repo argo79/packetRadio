@@ -160,10 +160,13 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
             put(key, False, f"SDR occupato da {sdr_app}")
         else:
             put(key, True, active=(sdr_app == app))
-    # --- ADS-B: solo dopo aver registrato il feed (adsb.host, USO FEED) ---
+    # --- ADS-B: feed online registrato OPPURE SDR locale attiva ---
     adsb_feed = bool((cfg.get("adsb") or {}).get("host"))
-    put("adsb", adsb_feed,
-        "nessun feed ADS-B registrato (SCAN RETE → ATTIVA → scegli 30003/30005)")
+    sdr_on = iface_on(cfg, "sdr")
+    put("adsb", adsb_feed or sdr_on,
+        "nessun feed ADS-B online e SDR locale non attiva")
+    put("adsb_local", sdr_on and bool(h["sdr"]),
+        "serve SDR attiva e un dongle SDR locale")
     # --- RNode: modalità MUTUAMENTE ESCLUSIVE (TNC/NORMAL/WIFI/BT) ---
     rmode = str((cfg.get("rnode") or {}).get("mode") or "").lower()
     for key, name in (("rnode_tnc", "tnc"), ("rnode_normal", "normal"),
@@ -216,7 +219,7 @@ def actions(cfg: dict, st: dict | None = None) -> dict:
     deps = {
         "audio": ("dw_aprs", "dw_tnc1200", "dw_2400", "dw_tnc2400", "fldigi", "flmsg",
                   "js8call", "wsjtx", "freedv", "qsstv", "ptt_test", "tone_test"),
-        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop", "adsb"),
+        "sdr": ("rtl433", "dump1090", "gqrx", "rtl433_stop", "dump1090_stop"),
         "rnode": ("rnode_normal", "rnode_tnc", "rnode_wifi", "rnode_bt", "rnode_info",
                   "rnode_wifi_off"),
         "gps": ("gpsd", "gpsd_stop", "gps_status", "gps_cgps"),
@@ -256,12 +259,12 @@ BUTTON_ACTIONS: dict = {
     # SDR
     "app-gqrx": "gqrx", "rtl433-start": "rtl433", "rtl433-stop": "rtl433_stop",
     "dump1090-start": "dump1090", "dump1090-stop": "dump1090_stop",
-    "adsb-open": "adsb",
+    "adsb-open": "adsb", "adsb-local": "adsb_local",
     # RNode / GPS / test
     "rnode-info": "rnode_info", "rnode-tnc": "rnode_tnc", "rnode-normal": "rnode_normal",
     "rnode-wifi": "rnode_wifi", "rnode-bt": "rnode_bt",
     "rnode-wifi-on": "rnode_wifi", "rnode-wifi-off": "rnode_wifi_off",
-    "gps-start": "gpsd", "gps-stop": "gpsd_stop",
+    "gpsd-toggle": "gpsd",
     "gps-cgps": "gps_cgps", "gps-status": "gps_status",
     "ptt": "ptt_test", "tone": "tone_test", "ptt-off": "ptt_off",
 }

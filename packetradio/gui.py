@@ -546,7 +546,16 @@ def main() -> int:
             webbrowser.open(r["url"])
         return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
 
+    def _adsb_local() -> str:
+        import webbrowser
+        from .core import sdr
+        r = sdr.start_adsb_local(cfg)
+        if r.get("ok") and r.get("url"):
+            webbrowser.open(r["url"])
+        return ("ADS-B 1090 OK " if r["ok"] else "ADS-B 1090 FAIL ") + r["detail"]
+
     fr = card(tf, "sdr", "SDR (GQRX / rtl_433 / ADS-B)")
+    small_btn(fr, "ADS-B 1090", lambda: act(_adsb_local), T.FG, "adsb_local")
     small_btn(fr, "ADS-B", lambda: act(_adsb_open), T.FG, "adsb")
     small_btn(fr, "DUMP1090 STOP", lambda: act(_dump1090_stop), T.ORANGE, "dump1090_stop")
     small_btn(fr, "DUMP1090", lambda: act(_dump1090_start), T.FG, "dump1090")
@@ -841,6 +850,10 @@ def main() -> int:
         if action == "status":
             st = gps.gpsd_running()
             return f"tty={gps.gps_tty() or '-'}  gpsd=" + (f"attivo ({st['device']})" if st["pids"] else "non attivo")
+        if action == "toggle":
+            st = gps.gpsd_running()
+            r = gps.stop() if st["pids"] else gps.start()
+            return ("OK " if r["ok"] else "FAIL ") + r["detail"]
         if action == "start":
             r = gps.start()
         elif action == "stop":
@@ -860,8 +873,7 @@ def main() -> int:
         return b
 
     gbtn("GPS STATUS", "status")
-    gbtn("GPSD START", "start", T.ORANGE, "gpsd")
-    gbtn("GPSD STOP", "stop", T.FG, "gpsd_stop")
+    gbtn("GPSD", "toggle", T.ORANGE, "gpsd")
     gbtn("XGPS", "xgps", T.ORANGE, "gpsd")
 
     # ---- RETE (LoRa APRS / ADS-B) ----

@@ -118,6 +118,9 @@ def stop_dump1090(timeout: float = 3.0) -> int:
 
 
 ADSB_WEB_PORT = 8082
+ADSB_LOCAL_WEB_PORT = 8083
+
+
 
 
 def adsb_collector_running() -> list[int]:
@@ -171,6 +174,40 @@ def start_adsb_client(cfg: dict) -> dict:
     _track("readsb", p.pid)
     return {"ok": True, "detail": f"collettore ADS-B (feed {host}:{port} {proto}) → {url}",
             "url": url}
+
+
+def start_adsb_local(cfg: dict) -> dict:
+    """Avvia readsb sul dongle SDR locale (1090 MHz, ricezione aerei) + viewer web."""
+    exe = _which("readsb")
+    if not exe:
+        return {"ok": False,
+                "detail": "readsb non installato (esegui setup_packet.sh / sudo apt install readsb)"}
+    url = f"http://localhost:{ADSB_LOCAL_WEB_PORT}"
+    if adsb_collector_running():
+        return {"ok": True, "detail": f"readsb già attivo → {url}", "url": url}
+    busy = sdr_user(exclude="readsb")
+    if busy:
+        return {"ok": False, "detail": f"SDR occupato da {busy}: chiudilo prima"}
+    cmd = [exe, "--device", "0", "--gain", "auto", "--net",
+           "--net-web-port", str(ADSB_LOCAL_WEB_PORT), "--write-json", "/tmp/readsb",
+           "--net-api-port", "30107"]
+    log = LOG_DIR / "readsb-local.log"
+    try:
+        fh = open(log, "ab")
+        p = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        return {"ok": False, "detail": str(e)}
+    time.sleep(1.0)
+    if p.poll() is not None:
+        tail = ""
+        try:
+            tail = log.read_text(errors="replace")[-200:]
+        except OSError:
+            pass
+        return {"ok": False, "detail": "readsb (locale) terminato: " + tail.strip()}
+    _track("readsb", p.pid)
+    return {"ok": True, "detail": f"readsb su 1090 MHz (dongle locale) → {url}", "url": url}
 
 
 def start_rtl433(freqs: str = "", log: Path | None = None,

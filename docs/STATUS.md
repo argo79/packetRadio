@@ -71,6 +71,14 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **UI v0.2.20 — GPSD toggle, strip con online, ADS-B locale 1090**:
+  **GPSD** = un solo pulsante toggle (verde se attivo; click avvia/ferma) — TUI e GUI.
+  **strip IFACE**: aggiunge le interfacce **online** con nome breve e pallino
+  (`· ADSB ○ LORA ○ RNS ○ …`, ● = attiva in `net_active`); SCAN RETE automatico all'avvio.
+  **ADS-B gating**: tool ADS-B disponibile se **feed online registrato** (`adsb.host`) **oppure**
+  **SDR locale attiva** (rimosso da dipendenze sdr). Nuovo **`adsb_local`** (SDR attiva + dongle):
+  **`sdr.start_adsb_local()`** = `readsb --device 0 --net --net-web-port 8083` (1090 MHz, dongle
+  locale) + viewer. In TOOLS nuovo pulsante **`ADS-B 1090`**; `ADS-B` resta per il feed online.
 - **UI v0.2.19 — ADS-B gating + setup**:
   tool **ADS-B** disponibile **solo** se: interfaccia **SDR attivata** (`interfaces.sdr`) **e** feed
   registrato (`adsb.host`, da `USO FEED`) — non più per il solo device configurato.

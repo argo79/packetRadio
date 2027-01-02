@@ -157,10 +157,27 @@ class TestAvailabilitySdrRete(unittest.TestCase):
     ADSB = {"devices": [{"name": "ADSB", "type": "adsb", "host": "192.168.1.23",
                          "port": 30005, "web_port": 8080}]}
 
-    def test_adsb_device_configurato_ma_senza_feed(self):
-        """Device adsb configurato ma feed NON registrato -> tool ADS-B non disponibile."""
-        cfg = C.deep_merge(C.DEFAULTS, self.ADSB)
+    def test_adsb_con_sdr_locale(self):
+        """Interfaccia SDR attiva (default) -> tool ADS-B disponibile (ricezione locale 1090)."""
+        self.assertEqual(acts()["adsb"]["state"], "ready")
+
+    def test_adsb_senza_feed_senza_sdr(self):
+        """Né feed online né SDR locale attiva -> tool ADS-B non disponibile."""
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"sdr": False}})
         self.assertEqual(acts(cfg=cfg)["adsb"]["state"], "absent")
+
+    def test_adsb_feed_online_basta(self):
+        """Feed online registrato (USO FEED) -> ADS-B disponibile anche con SDR locale spenta."""
+        cfg = C.deep_merge(C.DEFAULTS, {"adsb": {"host": "192.168.1.23", "port": 30003},
+                                        "interfaces": {"sdr": False}})
+        self.assertEqual(acts(cfg=cfg)["adsb"]["state"], "ready")
+
+    def test_adsb_local_richiede_dongle(self):
+        """ADS-B 1090 locale: serve SDR attiva + dongle locale."""
+        self.assertEqual(acts(hw={"sdr": True})["adsb_local"]["state"], "ready")
+        self.assertEqual(acts(hw={"sdr": False})["adsb_local"]["state"], "absent")
+        cfg = C.deep_merge(C.DEFAULTS, {"interfaces": {"sdr": False}})
+        self.assertEqual(acts(cfg=cfg)["adsb_local"]["state"], "absent")
 
     def test_sdr_via_ip(self):
         """SDR via IP (sdr.tcp_host): RTL433/GQRX disponibili anche senza dongle USB."""
@@ -168,20 +185,6 @@ class TestAvailabilitySdrRete(unittest.TestCase):
         a = acts(cfg=cfg, hw={"sdr": False})
         self.assertEqual(a["rtl433"]["state"], "ready")
         self.assertEqual(a["gqrx"]["state"], "ready")
-
-    def test_adsb_senza_device(self):
-        self.assertEqual(acts()["adsb"]["state"], "absent")
-
-    def test_adsb_feed_registrato(self):
-        """adsb.host registrato (USO FEED) = tool ADS-B disponibile."""
-        cfg = C.deep_merge(C.DEFAULTS, {"adsb": {"host": "192.168.1.23", "port": 30003}})
-        self.assertEqual(acts(cfg=cfg)["adsb"]["state"], "ready")
-
-    def test_adsb_richiede_sdr_attiva(self):
-        """Feed registrato ma interfaccia SDR non attiva -> tool ADS-B grigio."""
-        cfg = C.deep_merge(C.DEFAULTS, {"adsb": {"host": "192.168.1.23", "port": 30005},
-                                        "interfaces": {"sdr": False}})
-        self.assertEqual(acts(cfg=cfg)["adsb"]["state"], "absent")
 
     def test_hw_audio_richiede_digirig(self):
         """hw()['audio'] e' vero solo con Digirig/CM108, non con una scheda audio qualsiasi."""

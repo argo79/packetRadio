@@ -1202,12 +1202,12 @@ def main() -> int:
                 self._rnode_mode(bid[len("rnode-"):])
             elif bid == "adsb-open":
                 def _adsb_work() -> str:
-                    import webbrowser
-                    from .core import sdr
+                    from .core import mapserver, sdr
                     r = sdr.start_adsb_client(self.cfg)
-                    if r.get("ok") and r.get("url"):
-                        webbrowser.open(r["url"])
-                    return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
+                    if not r.get("ok"):
+                        return "ADS-B FAIL " + r["detail"]
+                    m = mapserver.open_map(self.cfg, only="ADS-B online")
+                    return "ADS-B OK " + r["detail"] + " · " + m.get("detail", "")
                 self._bg(_adsb_work, "#toolsst")
             elif bid == "adsb-local":
                 def _adsb_local_work() -> str:

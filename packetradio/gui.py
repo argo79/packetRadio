@@ -539,12 +539,12 @@ def main() -> int:
         return f"dump1090 fermati: {sdr.stop_dump1090()}"
 
     def _adsb_open() -> str:
-        import webbrowser
-        from .core import sdr
+        from .core import mapserver, sdr
         r = sdr.start_adsb_client(cfg)
-        if r.get("ok") and r.get("url"):
-            webbrowser.open(r["url"])
-        return ("ADS-B OK " if r["ok"] else "ADS-B FAIL ") + r["detail"]
+        if not r.get("ok"):
+            return "ADS-B FAIL " + r["detail"]
+        m = mapserver.open_map(cfg, only="ADS-B online")
+        return "ADS-B OK " + r["detail"] + " · " + m.get("detail", "")
 
     def _adsb_local() -> str:
         import webbrowser

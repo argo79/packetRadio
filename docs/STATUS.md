@@ -71,6 +71,13 @@ Ultimo aggiornamento: vedi `git log -1`. File guida: `docs/CONTROL.md`, `docs/EM
   riga `IP  porta:ruolo …  [tipo]` senza `*` né `ping`.
   **Parametri RNode da `~/.reticulum/config`** (`reticulum.rnode_params()`) in TUI CONFIG e GUI.
   INTERFACCE in **due colonne**: sinistra controlli, destra **MAPPA/IMP MAPPA + log** (`#periphst`).
+- **v0.2.25 — viewer ADS-B online + mappa aggregata (APRS + ADS-B)**:
+  `mapserver._adsb_positions()` legge gli `aircraft.json` di readsb **locale** (`/run/readsb`) e
+  **online** (`/tmp/readsb-remote`) → gli aerei compaiono sulla **mappa nostra** come sorgenti
+  `ADS-B locale` / `ADS-B online` con distanza/azimut e **filtro a spunta** automatico;
+  `open_map(..., only="ADS-B online")` apre la mappa già filtrata (`?only=`).
+  **TOOLS `ADS-B`** (feed online) = avvia il collettore net-only e apre la **mappa nostra filtrata**
+  sul feed online; **`ADS-B 1090`** apre il viewer **tar1090** locale.
 - **fix v0.2.24 — flag readsb + viewer tar1090**:
   `--net-connector` protocollo corretto (**`beast_out`** per 30005, **`sbs_out`** per 30003) e
   **rimosso `--net-web-port`** (non esiste in readsb → causava "readsb --usage … valid parameters").

@@ -10,7 +10,7 @@ import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from . import positions, tiles
 
@@ -123,6 +123,8 @@ function setBaseLayers(info){
  if(pick){pick.addTo(map);}
 }
 var layers={},marks={},homeMark=null,home=null,first=true,F={};
+var ONLY=(function(){try{return new URLSearchParams(location.search).get('only')||'';}
+ catch(e){return '';}})();
 function ago(ts){if(!ts)return '-';var d=Math.max(0,Date.now()/1000-ts);
  if(d<60)return Math.round(d)+'s';if(d<3600)return Math.round(d/60)+'m';return Math.round(d/3600)+'h';}
 function fmtKm(p){if(p.km===null||p.km===undefined)return '';
@@ -160,7 +162,7 @@ function panel(data,meta){
  el.innerHTML=h;
  var f=document.getElementById('filters');
  Object.keys(srcs).forEach(function(s){
-  if(F[s]===undefined)F[s]=true;
+  if(F[s]===undefined)F[s]=(ONLY ? (s===ONLY) : true);
   var lab=document.createElement('label');lab.className='row';
   lab.innerHTML='<input type="checkbox" class="src" value="'+s+'"'+(F[s]?' checked':'')+
    ' onchange="F[this.value]=this.checked;load()"><span class="dot" style="background:'+
@@ -262,8 +264,53 @@ class _Handler(BaseHTTPRequestHandler):
         return self._send(HTML.encode(), "text/html; charset=utf-8")
 
 
+_ADSB_JSON_SOURCES = (("ADS-B locale", "/run/readsb/aircraft.json"),
+                      ("ADS-B online", "/tmp/readsb-remote/aircraft.json"))
+
+
+def _adsb_positions(sources=None) -> list[dict]:
+    """Aerei ADS-B dai JSON di readsb: **locale** (`/run/readsb`) e **online** (`/tmp/readsb-remote`)."""
+    import time as _t
+    out: list[dict] = []
+    now = _t.time()
+    for src, path in (sources or _ADSB_JSON_SOURCES):
+        try:
+            j = json.loads(Path(path).read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        for a in (j.get("aircraft") or []):
+            lat, lon = a.get("lat"), a.get("lon")
+            if lat is None or lon is None:
+                continue
+            hexid = str(a.get("hex") or "").strip()
+            flight = str(a.get("flight") or "").strip()
+            call = flight or hexid or "?"
+            alt = a.get("alt_baro")
+            if alt is None:
+                alt = a.get("alt_geom")
+            parts = []
+            if alt == "ground":
+                parts.append("a terra")
+            elif alt is not None:
+                parts.append(f"{alt}ft")
+            gs, trk = a.get("gs"), a.get("track")
+            if gs is not None:
+                parts.append(f"{round(float(gs))}kt")
+            if trk is not None:
+                parts.append(f"{round(float(trk))}°")
+            if hexid:
+                parts.append(hexid)
+            try:
+                ts = now - float(a.get("seen") or 0)
+            except (TypeError, ValueError):
+                ts = now
+            out.append({"call": call, "lat": lat, "lon": lon,
+                        "comment": " ".join(parts)[:120], "source": src, "ts": ts})
+    return out
+
+
 def _raw_positions(cfg: dict) -> list[dict]:
-    """Posizioni da tutte le sorgenti: `positions.snapshot()` + store `aprs_ingest.STATIONS`."""
+    """Posizioni da tutte le sorgenti: APRS (`positions` + `aprs_ingest`) + aerei ADS-B."""
     data: list[dict] = []
     try:
         for p in (positions.snapshot(cfg) or []):
@@ -278,6 +325,7 @@ def _raw_positions(cfg: dict) -> list[dict]:
                          "ts": s.get("ts")})
     except Exception:  # noqa: BLE001
         pass
+    data.extend(_adsb_positions())
     return data
 
 
@@ -341,12 +389,16 @@ def serve(cfg: dict, port: int = 8088):
 
 
 def open_map(cfg: dict, port: int | None = None, open_browser: bool = True,
-             auto: bool = True) -> dict:
-    """Avvia il mapserver (in background), l'auto-collect stazioni e apre il browser."""
+             auto: bool = True, only: str | None = None) -> dict:
+    """Avvia il mapserver (in background), l'auto-collect stazioni e apre il browser.
+
+    ``only`` = nome di una sorgente (es. ``ADS-B online``): la mappa apre con il filtro
+    attivo solo su quella sorgente (le altre spunte sono disattivate).
+    """
     import threading
     import webbrowser
     port = int(port or cfg.get("map_port") or 8088)
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{port}/" + (f"?only={quote(only)}" if only else "")
     extra = ""
     if auto:
         try:

@@ -216,5 +216,31 @@ class TestAutoCollect(unittest.TestCase):
             self.assertIn("fermato", aprs_ingest.stop_auto()["detail"])
 
 
+class TestAggregazioneAdsb(unittest.TestCase):
+    """La mappa aggrega gli aerei ADS-B dai JSON di readsb (locale + online)."""
+
+    def test_aerei_adsb_locale_e_online(self):
+        with tempfile.TemporaryDirectory() as d:
+            p1 = Path(d) / "loc.json"
+            p2 = Path(d) / "rem.json"
+            p1.write_text(json.dumps({"aircraft": [
+                {"hex": "3c6444", "flight": "DLH123 ", "lat": 45.5, "lon": 9.2,
+                 "alt_baro": 35000, "gs": 450.0, "track": 91.2, "seen": 1.0}]}))
+            p2.write_text(json.dumps({"aircraft": [
+                {"hex": "a1b2c3", "flight": "RYR456", "lat": 41.9, "lon": 12.5,
+                 "alt_baro": "ground", "seen": 2.0},
+                {"hex": "ffffff", "flight": "NOPOS"}]}))    # senza posizione: scartato
+            rows = mapserver._adsb_positions(sources=[("ADS-B locale", str(p1)),
+                                                      ("ADS-B online", str(p2))])
+        bys = {r["call"]: r for r in rows}
+        self.assertIn("DLH123", bys)
+        self.assertEqual(bys["DLH123"]["source"], "ADS-B locale")
+        self.assertIn("35000ft", bys["DLH123"]["comment"])
+        self.assertIn("RYR456", bys)
+        self.assertEqual(bys["RYR456"]["source"], "ADS-B online")
+        self.assertIn("a terra", bys["RYR456"]["comment"])
+        self.assertNotIn("NOPOS", bys)
+
+
 if __name__ == "__main__":
     unittest.main()
